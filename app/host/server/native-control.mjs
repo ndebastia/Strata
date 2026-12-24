@@ -1544,7 +1544,8 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
   let timer;const limit=new Promise(resolve=>{timer=setTimeout(resolve,connectWaitMs);timer.unref?.();});
   try{await Promise.race([refresh(false).catch(()=>{}),limit]);}finally{clearTimeout(timer);}
  }
- function operation(kind,args={}){
+ /* Cereb patch 0038: with Cereb, an update runs launchers/strata/cereb_update.py (anchor probe, snapshots, engine rate A/B), never over the patched app. It stops this host: detached, followed through data/strata-update.json. */const CEREB_UPDATE_KINDS=['update-strata','update-engine','rollback'];async function cerebUpdate(job,args){const root=process.env.CEREB_ROOT;const statePath=join(root,'data','strata-update.json');const argv=['-m','launchers.strata.cereb_update','--kind',job.kind,'--token',job.id];if(typeof args?.tag==='string'&&/^v\d+\.\d+\.\d+$/.test(args.tag))argv.push('--tag',args.tag);const child=spawn(join(root,'.venv-stack','Scripts','python.exe'),argv,{cwd:root,detached:true,stdio:'ignore',windowsHide:true});child.unref();const started=Date.now();for(;;){await new Promise(resolve=>setTimeout(resolve,2000));const state=readJson(statePath,null);if(state?.token!==job.id){if(Date.now()-started>60000)throw new Error('The Cereb update did not start (launchers/strata/cereb_update.py).');continue;}if(state.summary&&job.summary!==state.summary){job.summary=state.summary;emit();}if(state.state==='done')return {summary:state.summary};if(state.state==='error')throw new Error(state.summary);}}
+ function operation(kind,args={}){if(process.env.CEREB_ROOT&&CEREB_UPDATE_KINDS.includes(kind))return begin(kind,job=>cerebUpdate(job,args));
   if(snapshot.available||closing||!OPERATION_KINDS.includes(kind)||(packaged&&(COMPONENT_KINDS.includes(kind)||kind==='restart-models')))return operationNow(kind,args);
   return waitForConnection().then(()=>operationNow(kind,args));
  }
