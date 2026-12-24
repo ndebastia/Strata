@@ -10,7 +10,8 @@ export function scopedMonitor(live:MonitorState|null,runtime:RuntimeModels|null,
   const entries=selected?[selected]:runtime.instances;
   const ids=new Set(entries.map(i=>i.id));
   const log=selected?requests.filter(r=>r.instanceId===selected.id):requests;
-  if(runtime.mode==='real')return {...live,requests:log};
+  // The host's own serve log is empty when the engine runs outside it; the measured log already merged into `live` is the real one (2026-11-20).
+ if(runtime.mode==='real')return {...live,requests:log.length?log:(live.requests??[])};
   const current=entries.find(i=>['generating','thinking'].includes(i.phase))??entries.find(i=>i.phase==='reading');
   const done=log.filter(r=>r.state==='done');
   const phase=current?.phase??'idle';

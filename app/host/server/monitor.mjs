@@ -11,9 +11,44 @@ import { state as servingState } from './serving.mjs';
 import { originalDashboard } from './monitor-dashboard.mjs';
 import { get as getStore } from './store.mjs';
 import * as supervisor from './supervisor.mjs';
+import { currentBackend, requiresRealEngine } from './inference.mjs';
 import { clamp, round } from './util.mjs';
 
 const HISTORY = 60;
+/* An engine the host does not own (Strata Desktop keeps its lifecycle) is not
+   probed by the supervisor, so this monitor fell back to its own sensors: the
+   screen said throughput "Unavailable" and gave no PCIe transfer while the
+   engine published /metrics. Read that dashboard from the serving base URL and
+   merge it exactly like a supervised engine. */
+let external = { at: 0, raw: null };
+const EXTERNAL_EVERY_MS = 2000, EXTERNAL_STALE_MS = 15000;
+let externalTicker = null;
+async function readExternalDashboard() {
+  /* A demo host simulates its engine: reading a real one on this machine made the
+     demo Monitor report engine telemetry (test reliability, 2026-12-14). */
+  if (supervisor.status().running || !requiresRealEngine()) { external = { at: 0, raw: null }; return; }
+  const base = currentBackend()?.baseUrl;
+  /* A remote connection points at a front (the Cereb gateway :8012) that has no
+     /metrics: the engine of this stack publishes it on :8095, tried second
+     (measured 2026-12-10: Speed read "Unavailable" while the engine served 70-130
+     tok/s and the Cereb screen showed it). */
+  const roots = [];
+  if (base) roots.push(base.replace(/\/v1$/, ''));
+  if (!roots.includes('http://127.0.0.1:8095')) roots.push('http://127.0.0.1:8095');
+  for (const root of roots) {
+    try {
+      const res = await fetch(`${root}/metrics`, { signal: AbortSignal.timeout(1500) });
+      if (!res.ok) continue;
+      const raw = await res.json();
+      if (!raw || !raw.engine || !raw.live) continue;
+      external = { at: Date.now(), raw };
+      return;
+    } catch {
+      /* next root: the last dashboard is kept only while fresh (snapshot checks the age) */
+    }
+  }
+}
+
 
 const state = {
   phase: 'idle',
@@ -122,6 +157,10 @@ export function init(hub, hardware) {
   if (ticker) clearInterval(ticker);
   ticker = setInterval(tick, 1000);
   ticker.unref?.();
+  if (externalTicker) clearInterval(externalTicker);
+  externalTicker = setInterval(() => { void readExternalDashboard(); }, EXTERNAL_EVERY_MS);
+  externalTicker.unref?.();
+  void readExternalDashboard();
 }
 
 function approach(current, target, factor = 0.22) {
@@ -259,7 +298,13 @@ export function snapshot() {
       logCount: engine.logCount,
     },
   };
-  return engine.running&&engineMetrics.source==='engine'&&engineMetrics.dashboard?originalDashboard(engineMetrics.dashboard,cachedHardware()??hwCache,result):result;
+  if (engine.running&&engineMetrics.source==='engine'&&engineMetrics.dashboard)
+    return originalDashboard(engineMetrics.dashboard,cachedHardware()??hwCache,result);
+  // Same merge for an engine the host does not own: without it the Monitor read
+  // "Unavailable" for throughput and PCIe while /metrics carried both (2026-11-20).
+  if (external.raw&&Date.now()-external.at<EXTERNAL_STALE_MS)
+    return originalDashboard(external.raw,cachedHardware()??hwCache,result);
+  return result;
 }
 
 export function setContextMax(max) {

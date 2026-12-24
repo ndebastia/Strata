@@ -82,7 +82,13 @@ export function withHostSensors(live:MonitorState,host:MonitorState|null):Monito
  const s=host?.hardware,h=live.hardware;if(!s||!h)return live;
  const empty=(g:GpuReading)=>![g.utilizationPct,g.temperatureC,g.memoryUsedGb,g.powerW].some(hasReading);
  const pick=<T,>(a:T,b:T)=>hasReading(a as unknown)?a:b;
- return {...live,hardware:{...h,
+ // An engine the host does not own gives the native path no request log: the
+ // Speed tile then read "-" while /api/monitor carried 12 measured requests
+ // (2026-11-20). The host's log and tps history fill only what is missing.
+ const requests=live.requests?.length?live.requests:(host?.requests??live.requests);
+ const history=(live.history??[]).some(s=>Number.isFinite(s.outputTps as number))?live.history:(host?.history??live.history);
+ const totals=live.totals?.requests?live.totals:(host?.totals??live.totals);
+ return {...live,requests,history,totals,hardware:{...h,
   // The fan and the clock are the host's own readings; the engine's metrics do not carry them (#3628).
   // Field by field, not card by card (#5946 #4660 #3727): an engine that reports one reading of an AMD card on Windows (its memory in use,
   // or a power of 0) kept the host's own load and temperature out of the whole tile, which then read "not available".
