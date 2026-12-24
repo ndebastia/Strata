@@ -1579,7 +1579,13 @@ const sessionWriter = createSessionWriter({
     const was = state.sessionSave;
     if (!was || was.reason !== reason || was.failedIds.join() !== failedIds.join()) set({ sessionSave: { failedIds, reason } });
     if (!was && !saveToast) {
-      saveToast = pushToast('error', 'Some chats could not be saved', tr("Strata's chat storage is full, so the newest changes to {0} chat(s) are only in this window. Delete old chats to make room; they then save by themselves.", [failedIds.length]), {
+      // The reason is already classified (session-persist failureReason): a refused token is not a full disk (Cereb, 2026-12-12).
+      const why = reason === 'disk-full'
+        ? tr("Strata's chat storage is full, so the newest changes to {0} chat(s) are only in this window. Delete old chats to make room; they then save by themselves.", [failedIds.length])
+        : reason === 'permission'
+          ? tr('The Strata host refused to save {0} chat(s) (this page has no valid session token). Reload the page; the chats then save by themselves.', [failedIds.length])
+          : tr('{0} chat(s) could not be saved: {1}. They stay in this window and are tried again.', [failedIds.length, real[0].message ?? '']);
+      saveToast = pushToast('error', 'Some chats could not be saved', why, {
         label: 'Copy unsaved chats',
         run: () => { const text = unsavedSessionsJson(); if (text) void copyText(text, '', { toast: (tone, title, body) => { pushToast(tone, title, body || undefined); } }); },
       });

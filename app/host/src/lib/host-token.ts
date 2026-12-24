@@ -20,15 +20,51 @@ export function needsToken(input: RequestInfo | URL, init: RequestInit | undefin
   } catch { return false; }
 }
 
+/**
+ * Read this launch's token again from the page the host serves, and put it in this page.
+ *
+ * A same-origin read is what the host trusts (request-guard `mayHaveToken`): a page opened cross-site, or left open across a host
+ * restart, has no token or an old one, and every change it sent was refused (Cereb, 2026-12-12).
+ */
+export async function refreshHostToken(fetcher: typeof window.fetch): Promise<string> {
+  try {
+    const page = await fetcher(new URL('/', window.location.href).href, { credentials: 'same-origin', cache: 'no-store' });
+    const found = /<meta name="strata-token" content="([^"]+)"/.exec(await page.text());
+    if (!found) return '';
+    let meta = document.querySelector('meta[name="strata-token"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'strata-token');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', found[1]);
+    return found[1];
+  } catch { return ''; }
+}
+
+async function refusedToken(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  try { return (await response.clone().json())?.code === 'bad-token'; } catch { return false; }
+}
+
 export function installHostToken(): void {
   if (typeof window === 'undefined' || (window.fetch as { strataToken?: boolean }).strataToken) return;
   const original = window.fetch.bind(window);
-  const wrapped = ((input: RequestInfo | URL, init?: RequestInit) => {
-    const token = hostToken();
-    if (!token || !needsToken(input, init, window.location.href)) return original(input, init);
-    const headers = new Headers(init?.headers ?? (typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined));
-    headers.set(TOKEN_HEADER, token);
-    return original(input, { ...init, headers });
+  const wrapped = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (!needsToken(input, init, window.location.href)) return original(input, init);
+    const request = typeof Request !== 'undefined' && input instanceof Request ? input : null;
+    const send = (token: string) => {
+      const headers = new Headers(init?.headers ?? request?.headers);
+      if (token) headers.set(TOKEN_HEADER, token);
+      return original(input, { ...init, headers });
+    };
+    const token = hostToken() || await refreshHostToken(original);
+    const response = await send(token);
+    // A Request or a stream body cannot be sent twice: those keep the refusal.
+    const replayable = !request && !(init?.body instanceof ReadableStream);
+    if (!replayable || !(await refusedToken(response))) return response;
+    const fresh = await refreshHostToken(original);
+    return fresh && fresh !== token ? send(fresh) : response;
   }) as typeof window.fetch & { strataToken?: boolean };
   wrapped.strataToken = true;
   window.fetch = wrapped;
