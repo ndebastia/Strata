@@ -21,7 +21,7 @@ const fwd = p => p.replaceAll('\\', '/');
 const base = { title: 'Open downloads', prompt: 'open my downloads folder', frequency: 'daily', at: '09:00', timeZone: 'UTC' };
 
 test('a task carries the mode it was created with: plan by default, manual and bypass on request, nothing else', () => {
-  assert.deepEqual(TASK_MODES, ['plan', 'manual', 'bypass']);
+  assert.deepEqual(TASK_MODES, ['plan', 'manual', 'bypass', 'cereb']);   // cereb: patch 0029, for Cereb's own tasks
   assert.equal(validateTask(base).mode, 'plan');
   assert.equal(validateTask({ ...base, mode: 'bypass' }).mode, 'bypass');
   assert.throws(() => validateTask({ ...base, mode: 'auto' }), /what this task may do/);

@@ -57,7 +57,7 @@ async function rig(t) {
 }
 
 test('mode mapping: three presets, Manual by default, unknown values fall back to Manual', () => {
-  assert.deepEqual(Object.keys(MODE_PRESETS), ['manual', 'plan', 'bypass']);
+  assert.deepEqual(Object.keys(MODE_PRESETS), ['manual', 'plan', 'bypass', 'cereb']);   // cereb: patch 0029
   // Manual leaves the sandbox open and asks BEFORE a change through the Strata gate (plugins/strata-gate.mjs).
   assert.deepEqual([MODE_PRESETS.manual.sandbox, MODE_PRESETS.manual.approval], ['danger-full-access', 'ask']);
   assert.deepEqual([MODE_PRESETS.plan.sandbox, MODE_PRESETS.plan.approval], ['read-only', 'never']);
@@ -66,9 +66,10 @@ test('mode mapping: three presets, Manual by default, unknown values fall back t
   for (const v of [undefined, null, '', 'auto', 'accept-edits', 'danger-full-access', 'constructor']) assert.equal(modeOf(v), 'manual', String(v));
   // Only Bypass gives full access WITHOUT asking, and the profile names our three and nothing else.
   const entry = JSON.parse(buildProfile({ local: [] }).patch.split('\n').slice(1).join('\n')).find(e => e.id === 'permission');
-  assert.deepEqual(Object.keys(entry.config.presets), ['strata-manual', 'strata-plan', 'strata-bypass']);
+  assert.deepEqual(Object.keys(entry.config.presets), ['strata-manual', 'strata-plan', 'strata-bypass', 'strata-cereb']);
   assert.equal(entry.config.defaultPreset, 'strata-manual');
-  assert.deepEqual(Object.entries(entry.config.presets).filter(([, p]) => p.sandbox === 'danger-full-access' && p.approval === 'never').map(([k]) => k), ['strata-bypass']);
+  // Cereb (patch 0029): its tasks ask nobody too; strata-gate keeps their changes inside the chats' project folders.
+  assert.deepEqual(Object.entries(entry.config.presets).filter(([, p]) => p.sandbox === 'danger-full-access' && p.approval === 'never').map(([k]) => k), ['strata-bypass', 'strata-cereb']);
   assert.deepEqual(Object.entries(entry.config.presets).filter(([, p]) => p.sandbox !== 'danger-full-access').map(([k]) => k), ['strata-plan']);
 });
 
