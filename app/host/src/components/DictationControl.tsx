@@ -6,6 +6,7 @@ import { getCommands, MOD } from '../lib/commands';
 import { bindingKeys, useBindings } from '../lib/shortcut-bindings';
 import { createDictation, type DictationState, type RecognizerConstructor } from '../lib/dictation';
 import { GatewayRecognizer } from '../lib/cereb-voice';
+import { CerebMicChoice } from './CerebMicChoice';
 export function DictationControl({ draft, onDraft, sessionId, disabled }: {
     draft: string;
     onDraft: (text: string) => void;
@@ -110,6 +111,7 @@ export function DictationControl({ draft, onDraft, sessionId, disabled }: {
       <p className="small muted">{tr(state === 'unsupported' ? 'This browser does not provide speech recognition. Use your computer’s built-in dictation in the message box.' : state === 'error' ? error : state === 'finished' ? (spoken ? 'Text is in your message box. Review it before sending.' : 'No text was added. Your draft is ready to edit.') : 'Speak naturally. A 3.5-second pause finishes dictation. Text appears in your message box without sending.')}</p>
       {tr(spoken ? <p className="dictation-feedback__transcript">{tr(spoken)}</p> : null)}
       <div className="dictation-feedback__actions"><kbd>{tr(shortcut)}</kbd>{tr(listening ? <Btn size="sm" onClick={() => controller.current?.stop()} disabled={state === 'finishing'}>{tr("Stop")}</Btn> : <>{tr(constructor ? <Btn size="sm" onClick={toggle}>{tr(state === 'error' ? 'Try again' : 'Speak again')}</Btn> : null)}<Btn size="sm" onClick={close}>{tr("Done")}</Btn></>)}</div>
+      <CerebMicChoice />
       {tr(listening ? <p className="xs muted dictation-feedback__provider">{tr("Transcribed locally by Cereb.")}</p> : null)}
     </aside>, portalHost) : null)}
   </>;
