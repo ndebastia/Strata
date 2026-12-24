@@ -1,0 +1,219 @@
+import { Fragment, useEffect, useState } from 'react';
+import { frText, Section, truncate } from './Cognition';
+import { Pill } from './ui';
+import { asArr, asObj, dim, fixed, getJson, type Json, mono, num, PROGRESSION_VERDICT, QUESTION_TEXT, questionHeadline, THIN_N, thinInstruments, txt, useRoute, VERDICT_TEXT, verdictPill, verdictText } from './CerebKit';
+
+/**
+ * Cereb (patch 0004), view "Progrès": does Cereb improve? The five questions of the last
+ * comparable cell and the progression bench are open; the strategy bank stays closed.
+ */
+export function CerebProgress() {
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Section id="progress-verdicts" title="Les cinq questions" sub="dernière cellule comparable : ce que le rapport d'évaluation répond" defaultOpen>
+                <EvalVerdicts />
+            </Section>
+            <Section id="progress-curve" title="Progression par l'expérience" sub="apprenant contre bras gelé, tâches jamais vues" defaultOpen>
+                <CurveRow />
+            </Section>
+            <Section id="progress-strategies" title="Stratégies apprises" sub="la banque de stratégies que le juge de progression allume ou éteint ; jamais des réponses" defaultOpen={false}>
+                <StrategiesRow />
+            </Section>
+        </div>
+    );
+}
+
+function CurveRow() {
+    const [view] = useRoute('/api/progression', 0);
+    return <ProgressionCurve view={view?.unreachable ? { ok: false, error: 'passerelle indisponible' } : view} />;
+}
+
+function StrategiesRow() {
+    const [view] = useRoute('/api/strategies', 0);
+    return <Strategies view={view?.unreachable ? { ok: false, error: 'passerelle indisponible' } : view} />;
+}
+
+/** The two arms of the progression bench (docs/PROGRESSION.md): the learner against the frozen copy. */
+const PROGRESSION_ARMS: [string, string, string][] = [['apprenant', 'apprenant', '#54c99a'], ['gele', 'gelé', '#7d8698']];
+
+/**
+ * Reading of the last epoch, never a verdict: the slots where only one arm is right
+ * (exact two-sided McNemar) and the accuracy per task family. Older reports lack
+ * both fields and render nothing.
+ */
+function ProgressionDetail({ epoch }: { epoch: Json | undefined }) {
+    const paired = asObj(epoch?.paired);
+    const families = Object.entries(asObj(epoch?.by_family));
+    const share = (pair: unknown): string => {
+        const [right, total] = asArr<number>(pair);
+        return total ? `${right}/${total}` : '—';
+    };
+    if (num(paired.mcnemar_p) === null && !families.length) return null;
+    return (
+        <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', fontSize: 11 }}>
+            {num(paired.mcnemar_p) !== null ? (
+                <span title="Créneaux où un seul bras a raison (apprenant seul / gelé seul) et p du test de McNemar exact bilatéral : une lecture, la porte d'adoption reste la borne de Wilson">
+                    {`discordances ${txt(paired.learner_only)}/${txt(paired.frozen_only)}, p = ${fixed(num(paired.mcnemar_p), 2)}`}
+                </span>
+            ) : null}
+            {families.length ? (
+                <div style={{ display: 'grid', gridTemplateColumns: 'auto auto auto', columnGap: 12, rowGap: 2 }}>
+                    <span style={dim}>famille</span><span style={dim}>apprenant</span><span style={dim}>gelé</span>
+                    {families.map(([family, arms]) => (
+                        <Fragment key={family}>
+                            <span>{frText(family)}</span>
+                            <span>{share(asObj(arms).apprenant)}</span>
+                            <span>{share(asObj(arms).gele)}</span>
+                        </Fragment>
+                    ))}
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+/**
+ * Held-out accuracy per epoch for both arms, the 95 % interval as a band. The verdict
+ * is the bench's own (last epoch: the learner's lower bound above the frozen rate adopts);
+ * a rollback is marked on its epoch, and any contamination is an alarm, never a footnote.
+ */
+function ProgressionCurve({ view }: { view: Json | null }) {
+    if (!view) return <div style={dim}>chargement…</div>;
+    if (view.ok !== true) {
+        return <div style={dim}>{txt(view.error) || 'aucun passage de progression'} : le banc de progression écrit son premier rapport après un passage (docs/PROGRESSION.md).</div>;
+    }
+    const epochs = asArr<Json>(view.epochs);
+    const width = 520, height = 150, padX = 28, padY = 12;
+    const x = (index: number) => padX + (epochs.length > 1 ? (index / (epochs.length - 1)) * (width - 2 * padX) : (width - 2 * padX) / 2);
+    const y = (rate: number) => padY + (1 - Math.max(0, Math.min(1, rate))) * (height - 2 * padY);
+    const contaminated = epochs.filter((epoch) => (num(epoch.contamination) ?? 0) > 0);
+    const last = epochs.at(-1);
+    const verdict = txt(view.verdict);
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                {verdict ? (
+                    <span title="Lecture de ce seul passage (dernière époque). La décision revient au juge de progression, qui cumule les passages : Réglages > Cereb, Mécanismes.">
+                        <Pill tone={PROGRESSION_VERDICT[verdict] ?? 'plain'} badge>{`ce passage : ${verdictText(verdict)}`}</Pill>
+                    </span>
+                ) : null}
+                {contaminated.length ? <Pill tone="danger" dot>{`contamination : époque ${contaminated.map((epoch) => txt(epoch.epoch)).join(', ')}`}</Pill> : null}
+                {PROGRESSION_ARMS.map(([key, label, tone]) => {
+                    const arm = asObj(asObj(last?.arms)[key]);
+                    return <span key={key} style={{ ...dim, fontSize: 11 }}><span style={{ color: tone }}>●</span> {label} {num(arm.rate) !== null ? `${Math.round((num(arm.rate) ?? 0) * 100)} % (${txt(arm.eval_correct)}/${txt(arm.eval_n)})` : '—'}</span>;
+                })}
+                <span style={{ flex: 1 }} />
+                <span style={{ ...dim, fontSize: 10 }}>{txt(view.protocol)} · graine {txt(view.seed)} · ×{txt(view.repeat)} · {asArr<string>(view.families).join(', ')}</span>
+            </div>
+            {epochs.length ? (
+                <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="justesse d'évaluation par époque, apprenant et gelé" style={{ width: '100%', maxWidth: width, height: 'auto' }}>
+                    {[0, 0.5, 1].map((tick) => (
+                        <g key={tick}>
+                            <line x1={padX} x2={width - padX} y1={y(tick)} y2={y(tick)} stroke="rgba(127,127,127,0.18)" />
+                            <text x={4} y={y(tick) + 3} fontSize={9} fill="currentColor" opacity={0.5}>{`${tick * 100}%`}</text>
+                        </g>
+                    ))}
+                    {epochs.map((epoch, index) => epoch.rollback ? (
+                        <line key={`rb${index}`} x1={x(index)} x2={x(index)} y1={padY} y2={height - padY} stroke="#e8a94c" strokeDasharray="3 3"><title>{`retour arrière à l'époque ${txt(epoch.epoch)}`}</title></line>
+                    ) : null)}
+                    {PROGRESSION_ARMS.map(([key, label, tone]) => {
+                        const points = epochs.map((epoch, index) => ({ index, arm: asObj(asObj(epoch.arms)[key]) })).filter((point) => num(point.arm.rate) !== null);
+                        const band = points.filter((point) => asArr<number>(point.arm.ci95).length === 2);
+                        const upper = band.map((point) => `${x(point.index)},${y(Number(asArr<number>(point.arm.ci95)[1]))}`);
+                        const lower = band.map((point) => `${x(point.index)},${y(Number(asArr<number>(point.arm.ci95)[0]))}`).reverse();
+                        return (
+                            <g key={key}>
+                                {band.length > 1 ? <polygon points={[...upper, ...lower].join(' ')} fill={tone} opacity={0.14} /> : null}
+                                <polyline points={points.map((point) => `${x(point.index)},${y(num(point.arm.rate) ?? 0)}`).join(' ')} fill="none" stroke={tone} strokeWidth={2} />
+                                {points.map((point) => (
+                                    <circle key={point.index} cx={x(point.index)} cy={y(num(point.arm.rate) ?? 0)} r={3} fill={tone}>
+                                        <title>{`${label}, époque ${txt(asObj(epochs[point.index]).epoch)} : ${Math.round((num(point.arm.rate) ?? 0) * 100)} % sur ${txt(point.arm.eval_n)}, IC95 ${asArr<number>(point.arm.ci95).map((v) => `${Math.round(v * 100)} %`).join('-') || '—'}, ${txt(point.arm.seconds_p50)} s et ${txt(point.arm.tokens_p50)} jetons médians, ${txt(point.arm.errors)} erreurs`}</title>
+                                    </circle>
+                                ))}
+                            </g>
+                        );
+                    })}
+                    {epochs.map((epoch, index) => <text key={`e${index}`} x={x(index)} y={height - 1} fontSize={9} textAnchor="middle" fill="currentColor" opacity={0.5}>{txt(epoch.epoch)}</text>)}
+                </svg>
+            ) : <div style={dim}>rapport sans époque</div>}
+            <ProgressionDetail epoch={last} />
+            <div style={{ ...dim, fontSize: 10 }}>rapport {txt(view.report)} · justesse sur une moitié jamais vue ; adopter = borne basse de l'apprenant au-dessus du gelé à la dernière époque</div>
+        </div>
+    );
+}
+
+/**
+ * The five questions as one line each: the answer, its verdict against the last
+ * comparable cell and the instruments behind it. The trend, the instruments and
+ * the grid live in Settings > Cereb (benches); this strip only answers "does it improve?".
+ */
+function EvalVerdicts({ reload = 0 }: { reload?: number }) {
+    const [evaluation, setEvaluation] = useState<Json | null>(null);
+    useEffect(() => {
+        const read = () => { void getJson('/api/eval').then(setEvaluation).catch(() => setEvaluation({ ok: false })); };
+        read();
+        const timer = window.setInterval(read, 60000);
+        return () => { window.clearInterval(timer); };
+    }, [reload]);
+    if (!evaluation) return <div style={dim}>chargement…</div>;
+    if (evaluation.ok === false || evaluation.empty) {
+        return <div style={dim}>aucune cellule comparable : python -m launchers.bench.eval_runner run --family all</div>;
+    }
+    const cell = asObj(evaluation.cell);
+    const verdicts = asObj(asObj(evaluation.progress).verdicts);
+    const answers = asArr<Json>(evaluation.questions);
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            {answers.map((answer) => {
+                const key = txt(answer.key);
+                const verdictKey = txt(asObj(verdicts[key]).verdict) || 'non mesure';
+                const thin = num(answer.value) !== null ? thinInstruments(answer) : [];
+                return (
+                    <div key={key} style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 11 }}>
+                        <span style={{ flex: 1 }}>{QUESTION_TEXT[key] ?? txt(answer.question)}</span>
+                        {thin.length ? (
+                            <span style={{ fontSize: 10, color: 'var(--st-warn-text)' }} title={`moyenne non pondérée : ${thin.length} instrument(s) sur moins de ${THIN_N} items pèsent autant qu'un banc complet`}>indicatif</span>
+                        ) : null}
+                        <span style={mono}>{questionHeadline(answer)}</span>
+                        <span style={{ fontSize: 10 }}><Pill tone={verdictPill(verdictKey)} badge>{VERDICT_TEXT[verdictKey] ?? verdictKey}</Pill></span>
+                        <span style={{ ...dim, width: 56, textAlign: 'right' }}>{txt(answer.measured)}/{txt(answer.planned)}</span>
+                    </div>
+                );
+            })}
+            <div style={{ ...dim, fontSize: 10 }} title={txt(evaluation.verdict)}>
+                cellule {txt(cell.cereb_version) || '?'} · {txt(evaluation.when) || 'date inconnue'}
+                {' · '}{evaluation.publishable === true ? 'publiable' : 'non publiable (campagne incomplète ou arbre modifié)'}
+                {' · instruments et grille : Réglages > Cereb, Bancs et évaluation'}
+            </div>
+        </div>
+    );
+}
+
+/** The strategy bank (`/api/strategies`): what Cereb learned to do, never an answer. */
+function Strategies({ view }: { view: Json | null }) {
+    if (!view) return <div style={dim}>chargement…</div>;
+    if (view.ok === false) {
+        return <div style={dim}>banque éteinte : {txt(view.error) || 'CEREB_GATEWAY_LESSONS non activé'} : le juge de progression l'allume en cas d'adoption ; une stratégie ne contient jamais de réponse.</div>;
+    }
+    const entries = asArr<Json>(view.entries);
+    if (!entries.length) return <div style={dim}>aucune stratégie enregistrée pour le moment.</div>;
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ ...dim, fontSize: 11 }}>{entries.length} entrée(s) dans {txt(view.bank) || 'la banque'} · classées par utilité (retirées en bas)</div>
+            <table className="st-table">
+                <thead><tr><th>utilité</th><th>texte</th><th>source</th><th className="num">usages</th><th>état</th></tr></thead>
+                <tbody>
+                    {entries.slice(0, 30).map((entry, index) => (
+                        <tr key={index} title={`aide ${txt(entry.helped)} · nui ${txt(entry.harmed)} · support ${txt(entry.support)}${asArr<string>(entry.tags).length ? ` · tags ${asArr<string>(entry.tags).join(', ')}` : ''}`}>
+                            <td style={mono}>{fixed(num(entry.utility), 2)}</td>
+                            <td title={txt(entry.text)}>{truncate(txt(entry.text), 160)}</td>
+                            <td style={mono}>{txt(entry.source)} · {txt(entry.scope)}</td>
+                            <td className="num" style={mono}>{txt(entry.uses)}</td>
+                            <td>{entry.retired === true ? <Pill tone="warn" badge>retirée</Pill> : entry.validated === true ? <Pill tone="accent" badge>validée</Pill> : <Pill tone="plain" badge>active</Pill>}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+}

@@ -36,6 +36,7 @@ export const DESTINATIONS: { route: Route; label: string; icon: IconName; keywor
   { route: 'models', label: 'Models', icon: 'models', keywords: 'download weights gguf choose tune engine parameters context sampling', key: '4', slash: 'model' },
   { route: 'tasks', label: 'Tasks', icon: 'clock', keywords: 'schedule recurring loop automation', key: '6', slash: 'tasks' },
   { route: 'skills', label: 'Skills', icon: 'skills', keywords: 'instructions prompts abilities', key: '7', slash: 'skills' },
+  { route: 'cereb', label: 'Cereb', icon: 'brain', keywords: 'memory learning autonomy worker cockpit dashboard safety', key: '5', slash: 'cereb' },
   { route: 'settings', label: 'Settings', icon: 'settings', keywords: 'preferences theme appearance text size', key: '8' },
 ];
 export const APP_COMMANDS: AppCommand[] = [
@@ -62,6 +63,7 @@ export function getCommands(): AppCommand[] {
     ...APP_COMMANDS,
     ...Array.from({ length: 6 }, (_, index) => ({ id: `chat:slot:${index + 1}`, label: `Chat ${index + 1}`, icon: 'chat' as const, group: 'Chat' as const, key: String(index + 1), hint: recentChats(state.sessions, state.activeSession)[index]?.title, available: () => !!recentChats(getState().sessions, getState().activeSession)[index], unavailable: 'No saved chat in this position.', run: () => { const session = recentChats(getState().sessions, getState().activeSession)[index]; if (session) { selectSession(session.id); go('chat', session.id); } } })),
     ...DESTINATIONS.map(d => ({ id: `go:${d.route}`, label: d.label, icon: d.icon, keywords: d.keywords, key: d.key, alt: true, group: 'Navigation' as const, slash: d.slash ? [d.slash] : undefined, run: () => go(d.route) })),
+    { id: 'cereb:settings', label: 'Cereb: settings', icon: 'settings', keywords: 'cereb settings administration safety tools engine', group: 'Navigation' as const, run: () => { setPalette(false); setNavOpen(false); void import('./store').then((store) => { store.setSettingsSection('Cereb'); store.go('settings'); }); } },
     { id: 'theme', label: dark ? 'Switch to light theme' : 'Switch to dark theme', keywords: 'appearance colours', icon: dark ? 'sun' : 'moon', group: 'Session', run: () => setTheme(dark ? 'light' : 'dark') },
 
   ];

@@ -31,6 +31,7 @@ const ServingScreen = lazyScreen(() => import('../screens/Serving'), (m) => m.Se
 const MonitorScreen = lazyScreen(() => import('../screens/Monitor'), (m) => m.MonitorScreen);
 const TasksScreen = lazyScreen(() => import('../screens/Tasks'), (m) => m.TasksScreen);
 const SkillsScreen = lazyScreen(() => import('../screens/Skills'), (m) => m.SkillsScreen);
+const CerebScreen = lazyScreen(() => import('../screens/Cereb'), (m) => m.CerebScreen);
 function AppShell() {
     useStore(s => s.language);
     const location = useLocation();
@@ -235,6 +236,8 @@ function RouteView({ route }: {
             return <TasksScreen />;
         case 'skills':
             return <SkillsScreen />;
+        case 'cereb':
+            return <CerebScreen />;
         default:
             return <ChatScreen />;
     }

@@ -49,6 +49,21 @@ export function Sidebar({ containerRef }: {
     // The chats that have a turn running now (the board reads the same list). The count is what makes this redraw when one starts or ends.
     const liveCount = useStore(s => s.liveChats);
     const working = new Set(liveCount ? liveChatIds() : []);
+    // Cereb (patch 0004): pending safety refusals show on the nav entry; the gateway owns the count.
+    const [cerebPending, setCerebPending] = useState(0);
+    useEffect(() => {
+        let alive = true;
+        const load = async () => {
+            try {
+                const response = await fetch('http://127.0.0.1:8012/api/safety', { cache: 'no-store' });
+                const payload = await response.json() as { pending?: unknown[] };
+                if (alive) setCerebPending(Array.isArray(payload.pending) ? payload.pending.length : 0);
+            } catch { /* gateway unreachable: keep the last count */ }
+        };
+        void load();
+        const timer = window.setInterval(() => { if (document.visibilityState !== 'hidden') void load(); }, 30000);
+        return () => { alive = false; window.clearInterval(timer); };
+    }, []);
     const [query, setQuery] = useState('');
     const [searchOpen, setSearchOpen] = useState(false);
     const searchInput = useRef<HTMLInputElement>(null);
@@ -181,6 +196,7 @@ export function Sidebar({ containerRef }: {
         <button className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} data-active={['models', 'tuning'].includes(location.route) || undefined} aria-current={['models', 'tuning'].includes(location.route) ? 'page' : undefined} onClick={() => go('models')} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1}", [modelName, modelQuant])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{modelName}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>
         <DownloadsDock/>
         <NavLink route="tasks" label={tr("Tasks")} icon="clock" current={location.route} badge={boardNeed > 0 ? boardNeed : undefined}/>
+        <NavLink route="cereb" label="Cereb" icon="brain" badge={cerebPending || undefined} current={location.route}/>
         {spaciousNav ? <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={location.route}/> : null}
         <div className="nav__bottom"><MoreMenu current={location.route} settingsOpen={location.query.get('settings') === '1' || location.route === 'settings'} spaciousNav={spaciousNav} dark={dark} onToggleTheme={() => setTheme(dark ? 'light' : 'dark')}/></div>
       </div>

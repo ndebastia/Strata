@@ -1,0 +1,52 @@
+// Cereb (patch 0004): the status line and the points to watch at the top of the Cereb screen.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { stackStatus, watchItems } from '../src/lib/cereb-watch.ts';
+
+const live = { mode: { gateway: true }, engine: { ready: true }, memory: { embed_online: true, experience: 1240 } };
+
+test('a healthy stack reads as one plain sentence with its counts', () => {
+  const status = stackStatus(live, { ok: true, pending: [] }, { open: 3, for_operator: 0 });
+  assert.deepEqual(status, { tone: 'ok', text: 'tout va bien', details: ['3 buts actifs', `${(1240).toLocaleString('fr-FR')} expériences`] });
+});
+
+test('the first problem is named, in the order gateway, engine, refusals, embeddings', () => {
+  assert.equal(stackStatus(null, null, null).text, 'passerelle injoignable');
+  assert.equal(stackStatus(null, null, null).tone, 'danger');
+  assert.equal(stackStatus({ ...live, mode: { gateway: false } }, null, null).text, 'passerelle hors service');
+  assert.equal(stackStatus({ ...live, engine: { ready: false } }, { ok: true, pending: [{}] }, null).text, 'moteur muet');
+  assert.equal(stackStatus(live, { ok: true, pending: [{}, {}] }, null).text, '2 refus de sûreté en attente');
+  assert.equal(stackStatus({ ...live, memory: { embed_online: false } }, { ok: true, pending: [] }, null).text, 'embeddings hors service : recherche lexicale');
+});
+
+test('an open camera is said in the details', () => {
+  const state = { ...live, senses: { vision: { publisher: { on: true } } } };
+  assert.ok(stackStatus(state, { ok: true, pending: [] }, null).details.includes('caméra ouverte'));
+});
+
+test('nothing to watch gives an empty list', () => {
+  assert.deepEqual(watchItems(live, { ok: true, pending: [] }, { open: 1, for_operator: 0 }), []);
+  assert.deepEqual(watchItems(live, null, null), [], 'a safety view not read yet is not a point');
+});
+
+test('each point to watch names its place', () => {
+  const state = { ...live, memory: { embed_online: true, semantic_error: { count: 2, message: 'timeout', when: 1000 } } };
+  const items = watchItems(state, { ok: true, pending: [{}] }, { for_operator: 1 }, 1060);
+  assert.deepEqual(items.map(item => item.target), ['safety', 'planning', 'memory']);
+  assert.equal(items[0].text, '1 refus de sûreté en attente');
+});
+
+test('an embedding error is a point to watch while it is recent, not forever', () => {
+  // The gateway keeps the last error and a count that never falls: a timeout while the
+  // embeddings started (2026-12-20) stayed in the box hours after they answered again.
+  const state = (when, online = false) => ({ ...live, memory: { embed_online: online, semantic_error: { count: 1, message: 'TimeoutError', when } } });
+  assert.deepEqual(watchItems(state(1000), null, null, 1000 + 9 * 60).map(item => item.target), ['memory']);
+  assert.deepEqual(watchItems(state(1000), null, null, 1000 + 11 * 60), []);
+  assert.deepEqual(watchItems(state(1000, true), null, null, 1000 + 60).map(item => item.target), ['memory']);
+  assert.deepEqual(watchItems(state(1000, true), null, null, 1000 + 3 * 60), [], 'they answer again: nothing is left to do');
+});
+
+test('an unreadable safety journal is a point to watch, not silence', () => {
+  const items = watchItems(live, { ok: false }, null);
+  assert.deepEqual(items.map(item => [item.target, item.text]), [['safety', 'journal de sûreté illisible']]);
+});
