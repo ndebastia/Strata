@@ -19,6 +19,9 @@ export type BoardOwner = 'person' | 'cereb' | 'background';
 /** One periodic job of Cereb's loop (gateway /api/agenda, through the host's /api/cereb/agenda). */
 export interface BackgroundJob { action: string; label: string; last_run: number | null; last_when: string; due: boolean; due_in_s: number; blocked_by_window: boolean; window: string }
 
+/** Cereb (patch 0035): the worker's last episode, from the gateway's idle feed. */
+export interface WorkerEpisode { at: number; goal: string; outcome: string; effect: string }
+
 /** What a button on a card does. The component maps each one to a call; the order of `menu` is the order shown. */
 export type BoardAction = 'stop-task' | 'run-again' | 'open-task' | 'open-chat' | 'stop-chat' | 'stop-loop' | 'approve' | 'deny' | 'continue' | 'dismiss' | 'view-result';
 
@@ -83,6 +86,8 @@ export interface BoardInput {
   days?: number;
   /** Cereb (patch 0030): the loop's periodic work, shown read-only. */
   background?: readonly BackgroundJob[];
+  /** Cereb (patch 0035): the worker's last episode, null while the gateway does not answer. */
+  worker?: WorkerEpisode | null;
 }
 
 export interface BoardResult {
@@ -315,6 +320,11 @@ export function boardCards(input: BoardInput): BoardResult {
     }
   }
 
+  // Cereb (patch 0035): one read-only card for the worker, whose episodes are not Strata tasks.
+  if (input.worker) {
+    const w = input.worker;
+    columns.running.push({ key: 'background:worker', source: 'background', owner: 'cereb', id: 'worker', title: 'Travailleur Cereb', column: 'running', at: w.at, timeKind: 'plain', line: [w.goal, w.effect].filter(Boolean).join(' - ') || undefined, chip: w.outcome ? { text: w.outcome, tone: w.outcome === 'fait' ? 'good' : 'plain' } : undefined, primary: 'view-result', menu: [] });
+  }
   /* ---- Cereb (patch 0030): the loop's periodic work, read-only, once it has run in the window ---- */
   for (const job of input.background ?? []) {
     const ran = (job.last_run ?? 0) * 1000;

@@ -2228,6 +2228,15 @@ async function api(req, res, path, method, url) {
   }
 
   // The folder a chat works in, and opening its files by path (notes-split-agent8.md).
+  if (path === '/api/cereb/worker' && method === 'GET') {
+    // Cereb (patch 0035): the worker's feed for the Tasks board, beside 0030's views (left untouched).
+    try {
+      const answer = await fetch(cerebGateway() + '/api/idle?take=60', { signal: AbortSignal.timeout(8000) });
+      return json(res, answer.status, await answer.json());
+    } catch (e) {
+      return error(res, 503, 'Cereb gateway did not answer: ' + String(e?.message ?? e));
+    }
+  }
   if (path.startsWith('/api/cereb/') && method === 'GET') {
     // Cereb (patch 0030): Tasks reads its own origin, the gateway owns the goals and the loop's agenda.
     const views = {
