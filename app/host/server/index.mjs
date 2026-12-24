@@ -90,6 +90,7 @@ import { plainNoModel } from './no-model-text.mjs';
 import { createAppUi } from './app-ui.mjs';
 import { appVersionFrom, appVersionToShow } from './app-version.mjs';
 import { createImageModels } from './image-models.mjs';
+import { turnReading } from './cereb-memories.mjs';
 import { createRuntimeModels } from './runtime-models.mjs';
 import { createNativeControl } from './native-control.mjs';
 import { createDownloads } from './downloads.mjs';
@@ -851,6 +852,11 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
       : goalLine ? await agent.goalCommand({ ...turnOptions, line: goalLine[1] ?? '' }) : await agent.runTurn(turnOptions);
     if (result?.detached) void result.ended.then(r => settle(r?.tokensOut ?? null, r?.failure ? 'The agent turn failed.' : undefined), () => settle(null));
     else settle(result?.tokensOut ?? null, result?.error ? 'The agent turn failed.' : undefined);
+    // Cereb patch 0041: what the gateway put in front of the model, shown under the answer.
+    if (!result?.detached && !result?.error && !controller.signal.aborted) {
+      const read = await turnReading(cerebRoot(), message, started);
+      if (read.memories.length || read.decisions.length || read.folded) write({ type: 'memories-used', ...read });
+    }
   } catch (err) {
     const plain = plainTurnFailure(err);
     write({ type: 'error', message: plain.message, ...(plain.details ? { details: plain.details } : {}), code: plain.code });

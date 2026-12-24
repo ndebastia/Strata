@@ -384,6 +384,12 @@ export interface ChatMessage {
   /** The engine's own text of the error, kept behind Details. */
   errorDetail?: string;
   tools?: ToolCall[];
+  /** Cereb patch 0041: the memories Cereb's gateway put in front of the model for this answer. */
+  memoriesUsed?: { kind: 'identite' | 'fait' | 'rappel'; text: string }[];
+  /** Cereb patch 0041: the gateway's decisions of this turn, what a thumb on the answer teaches (patch 0059). */
+  decisions?: string[];
+  /** Cereb patch 0041: tokens of the conversation the gateway folded away, beside `contextUsed`, what the engine read. */
+  contextFolded?: number;
 }
 
 export type ToolState = 'proposed' | 'approved' | 'running' | 'done' | 'denied' | 'error';

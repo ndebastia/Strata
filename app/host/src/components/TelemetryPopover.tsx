@@ -223,6 +223,7 @@ export function HeaderContextMeter({ session }: { session: Session | null }) {
             <div className="context-meter" data-tone={tone} role="meter" aria-label={tr("Context window used")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
               <span style={{ width: `${usedVal > 0 ? Math.max(2, pct) : 0}%` }}/>
             </div>
+            {m.engineUsed !== null && m.used !== null && m.engineUsed < m.used ? <p className="xs muted">{tr("The model reads {0} of it. Cereb keeps the rest whole and brings back the passages a question needs.", [compactTokens(m.engineUsed)])}</p> : null}
           </div>
           {tr(m.hasReplies ? (
             <div className="ctx-pop-tiles">

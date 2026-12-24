@@ -16,7 +16,10 @@ export function chatMetrics(session:Session|null, monitor:MonitorState|null, con
   // While a turn runs, its own figure comes first: the host reports what the context holds after each model request of the turn. The engine's live
   // figure belongs to the request in flight (a small one between two tools read as 1%), and `finished` to an earlier reply.
   const turnUsed=replies.find(m=>m.streaming&&Number.isFinite(m.contextUsed)&&m.contextUsed!>0)?.contextUsed??null;
-  const used=live?(turnUsed??liveUsed??finished):(finished??liveUsed);
+  const engineUsed=live?(turnUsed??liveUsed??finished):(finished??liveUsed);
+  // Cereb patch 0041: the engine reads a compacted conversation; the last reading of what was folded away completes it.
+  const folded=[...replies].reverse().find(m=>m.contextFolded!==undefined)?.contextFolded??0;
+  const used=engineUsed===null?null:engineUsed+folded;
   const max=remote?(replies.at(-1)?.contextMax||null):configuredContext??(active?monitor!.context.maxTokens:latest?.contextMax??null);
   const streaming=replies.find(m=>m.streaming);
   // Answer speed: everything the model generated over its decode time. While a reply streams it is that reply's; after it, the LAST reply's own
@@ -34,7 +37,7 @@ export function chatMetrics(session:Session|null, monitor:MonitorState|null, con
     thinkMs:replies.reduce((n,m)=>n+(m.reasoningMs??(m.streaming&&m.reasoningStartedAt?Math.max(0,now-m.reasoningStartedAt):0)),0),
     toolMs:replies.reduce((n,m)=>n+(m.tools??[]).reduce((v,t)=>v+(t.durationMs??0),0),0),
     ttft:ttfts.length?ttfts.reduce((n,v)=>n+v,0)/ttfts.length:null,
-    used,max,pct:used!==null&&max?Math.min(100,100*used/max):null,
+    used,engineUsed,max,pct:used!==null&&max?Math.min(100,100*used/max):null,
     turns:messages.filter(m=>m.role==='user').length,
     steps:messages.reduce((n,m)=>n+(m.tools?.length??0),0)};
 }
