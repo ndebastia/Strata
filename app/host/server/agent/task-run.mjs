@@ -8,7 +8,7 @@
 import { taskReport } from '../task-report.mjs';
 
 /**
- * @param {{agent: object, choice: () => ({instanceId:string}|{connectionId:string, modelId:string}|null), workspace: string}} deps `choice` names the model the task runs on
+ * @param {{agent: object, choice: () => ({instanceId:string}|{connectionId:string, modelId:string}|null), workspace: string|((task: object) => string)}} deps `choice` names the model the task runs on
  * @returns {(task: object, signal?: AbortSignal) => Promise<{text:string, attention:string|null, demo:boolean}|null>} null = no local model is ready (the caller falls back)
  */
 export function createAgentTaskRunner({ agent, choice, workspace }) {
@@ -23,7 +23,7 @@ export function createAgentTaskRunner({ agent, choice, workspace }) {
     signal?.addEventListener('abort', stop, { once: true });
     try {
       await agent.runTurn({
-        chatId, message: task.prompt, workspacePath: workspace, choice: model, mode: task.mode ?? 'plan', history: [],
+        chatId, message: task.prompt, workspacePath: typeof workspace === 'function' ? workspace(task) : workspace, choice: model, mode: task.mode ?? 'plan', history: [],
         onFrame: frame => {
           if (frame.type === 'delta') text += frame.text ?? '';
           else if (frame.type === 'error') failure = frame.message;

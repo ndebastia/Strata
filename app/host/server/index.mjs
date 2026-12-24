@@ -14,6 +14,7 @@ import { createLocalShare } from './local-share.mjs';
 import { workspaceBases } from './model-directory-default.mjs';
 import { createTaskService, validateTask } from './tasks.mjs';
 import { createAgentTaskRunner } from './agent/task-run.mjs';
+import { blockedForms } from './agent/blocked-folders.mjs';
 import { migrateSetup } from './setup.mjs';
 import { skillEdit } from './skill-edits.mjs';
 import { SKILLS_REMOVED, archiveSkillFolder, materializeSkills, parseSkillFile, skillSlug, writeCreatedSkill } from './skill-files.mjs';
@@ -1116,7 +1117,8 @@ const timeskip = createTimeSkip({
 });
 
 const runAgentTask = createAgentTaskRunner({
-  agent, workspace: WORKSPACE,
+  // Cereb (patch 0029): a cereb task works in its folder when that folder is a chat's project folder, else in the default workspace.
+  agent, workspace: task => (task.owner === 'cereb' && task.folder && insideProject(task.folder) ? task.folder : WORKSPACE),
   // The loaded local model. (STRATA_TASK_REMOTE_MODEL="<connection id>:<model id>" lets a developer or an API-only setup name a saved API model instead.)
   choice: () => {
     try { return { instanceId: native.resolveInstance(native.state().defaultId).id }; } catch { /* no local model is ready */ }
@@ -1124,11 +1126,45 @@ const runAgentTask = createAgentTaskRunner({
     return connectionId && rest.length ? { connectionId, modelId: rest.join(':') } : null;
   },
 });
+// Cereb (patch 0029): Cereb's own tasks wait for the person. A chat turn in flight, a message less than CEREB_TASK_QUIET_S ago (120 s),
+// or the gateway reporting an operator turn (VS Code does not pass through this host) holds them; tasks.mjs adds a running person task.
+const CEREB_TASK_QUIET_MS = (Number(process.env.CEREB_TASK_QUIET_S) || 120) * 1000;
+let cerebHumanAt = 0;
+let cerebOperator = { busy: false, lastTs: 0 };
+async function pollCerebOperator() {
+  try {
+    const state = await (await fetch(cerebGateway() + '/api/state', { signal: AbortSignal.timeout(3000) })).json();
+    cerebOperator = { busy: state?.operator_busy === true, lastTs: Number(state?.operator_last_ts) || 0 };
+  } catch { cerebOperator = { busy: false, lastTs: 0 }; }
+}
+function cerebYieldReason() {
+  if (agent.runningTurns().some(t => !String(t.chatId).startsWith('task:'))) return 'person-chat';
+  if (Date.now() - Math.max(cerebHumanAt, cerebOperator.lastTs * 1000) < CEREB_TASK_QUIET_MS) return 'person-recent';
+  return cerebOperator.busy ? 'person-editor' : null;
+}
+/** The chats' project folders: the workspaces and every folder a chat chose. A cereb task changes files only inside them (strata-gate). */
+function cerebProjectFolders() {
+  let chosen = [];
+  try { chosen = Object.values(JSON.parse(readFileSync(join(store.DATA_DIR, 'chat-folders.json'), 'utf8'))).filter(p => typeof p === 'string'); }
+  catch { /* no chat chose a folder yet */ }
+  return [...new Set([WORKSPACE, ...workspaces.map(w => w.path), ...chosen].map(p => resolve(p)))];
+}
+function insideProject(folder) {
+  return cerebProjectFolders().some(root => { const rel = relative(root, resolve(folder)); return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel)); });
+}
+/** The folders' spellings for strata-gate, which reads them on its next call (same path rule as the gate's cerebProjectsPath). */
+function writeCerebProjects() {
+  const file = process.env.STRATA_CEREB_PROJECTS || join(store.DATA_DIR, 'agent', 'cereb-projects.json');
+  try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify({ folders: blockedForms(cerebProjectFolders()) }, null, 2)); }
+  catch (e) { console.warn('cereb tasks · could not write the project folders', e.message); }
+}
 const tasks = createTaskService({
+  yieldTo: cerebYieldReason,
   read: () => store.get().tasks ?? [],
   write: records => store.update({ tasks: records }),
   notify: task => hub.send('task', { id: task.id, title: task.title, status: task.status, attention: task.attention ?? null, error: task.error ?? null }),
   run: async (task, signal) => {
+    if (task.owner === 'cereb') writeCerebProjects();
     if (agent.status().state !== 'unavailable') { const agentResult = await runAgentTask(task, signal); if (agentResult) return agentResult; }
     let text = '', failure = null, demo = !models.REAL;
     await runTurn({ message: task.prompt, signal, client: `Task: ${task.title}`, onFrame: frame => {
@@ -1142,7 +1178,7 @@ const tasks = createTaskService({
     return { text, demo };
   },
 });
-const taskTimer = setInterval(() => tasks.tick(), 15000);
+const taskTimer = setInterval(() => { void pollCerebOperator(); tasks.tick(); }, 15000);
 taskTimer.unref();
 
 // The share and tunnel listeners take a free port (the next ones above the host's own) instead of a fixed PORT+1 / PORT+2 that Docker, WSL or Hyper-V may hold or reserve.
@@ -1683,7 +1719,7 @@ async function api(req, res, path, method, url) {
     }
     return json(res, 200, { apply: result.apply });
   }
-  if (path === '/api/tasks' && method === 'GET') return json(res, 200, { tasks: tasks.list() });
+  if (path === '/api/tasks' && method === 'GET') return json(res, 200, { tasks: tasks.list(), cerebWait: tasks.waiting() });
   if (path === '/api/tasks/draft' && method === 'POST') {
     const body = await readBody(req);
     const description = String(body.description ?? '').trim().slice(0, 12000);
@@ -2695,6 +2731,7 @@ async function api(req, res, path, method, url) {
     /* Agent turn, when the component is there and this request can use it. A client that disappears
        detaches from the turn (it keeps running in the Harness); Stop is its own request. */
     const chatId = typeof body.sessionId === 'string' && body.sessionId ? body.sessionId : null;
+    cerebHumanAt = Date.now();   // Cereb (patch 0029): a message of the person holds Cereb's tasks
     const chatOnlyMode = body.mode === 'chat';
     const agentSkip = process.env.STRATA_AGENT === 'off' ? 'The agent is turned off (STRATA_AGENT=off).'
       : body.agent === false || body.tools === false || chatOnlyMode ? 'This chat runs without the agent.'

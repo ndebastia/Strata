@@ -543,6 +543,50 @@ export function blockedDecision(exec, blocked) {
 }
 
 /**
+ * Cereb (patch 0029): the mode of Cereb's own tasks. Nobody approves, so the rule is fixed: on this computer a change happens only inside
+ * a chat's project folder (the host writes their spellings to cereb-projects.json before a run); the sandbox node, reading, searching
+ * and the web are free. What this file cannot place inside a project folder is refused (fail closed).
+ */
+export const CEREB_PRESET = 'strata-cereb';
+export const CEREB_REASON = "Nothing ran. A Cereb task changes files on this computer only inside a chat's project folder";
+const cerebProjectsPath = () => process.env.STRATA_CEREB_PROJECTS
+  || join(process.env.STRATA_HOME || join(homedir(), '.strata'), 'data', 'agent', 'cereb-projects.json');
+let projectsCache = { stamp: '', forms: [] };
+/** Every spelling of every project folder (blockedForms entries, flattened); a missing or unreadable file allows nothing. */
+export function cerebProjects() {
+  const file = cerebProjectsPath();
+  let stamp = '';
+  try { stamp = String(statSync(file).mtimeMs); } catch { return []; }
+  if (stamp === projectsCache.stamp) return projectsCache.forms;
+  let forms = [];
+  try { forms = (JSON.parse(readFileSync(file, 'utf8')).folders ?? []).flatMap(f => f?.forms ?? []).filter(f => typeof f === 'string' && f); }
+  catch { /* unreadable: nothing allowed */ }
+  projectsCache = { stamp, forms };
+  return forms;
+}
+const ABSOLUTE = /^(?:[a-z]:\/|\/|~(?:\/|$)|%userprofile%|\$env:userprofile|\$home|\$\{env:userprofile\})/;
+/** Whether a path, absolute or relative to the session's folder, is one of the folders or inside one. */
+export function insideFolders(path, forms, cwd = '') {
+  let p = pathForm(path).replace(/(.)\/+$/, '$1');
+  if (!ABSOLUTE.test(p)) { if (!cwd) return false; p = pathForm(`${cwd}/${path}`).replace(/(.)\/+$/, '$1'); }
+  return forms.some(f => p === f || p.startsWith(f.endsWith('/') ? f : `${f}/`));
+}
+/** The decision for one call of a Cereb task, or null when it may run. */
+export function cerebDecision(exec, forms, cwd, sandbox) {
+  const tool = String(exec.name ?? '');
+  const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
+  const refuse = what => ({ kind: 'deny', reason: `${CEREB_REASON} (${what}). Write inside one of them, or do the work on the sandbox node.` });
+  if (sandbox?.tool && tool === sandbox.tool) return args.folder == null || insideFolders(String(args.folder), forms, cwd) ? null : refuse(`its files would come back to ${clip(args.folder, 200)}`);
+  if (tool === 'write' || tool === 'edit') { const target = args.file_path ?? args.path; return target != null && insideFolders(String(target), forms, cwd) ? null : refuse(`the file ${clip(target, 200)}`); }
+  if (SHELL_TOOLS.has(tool)) return isReadOnlyShell(args.command) ? null : refuse(`the command ${clip(args.command, 160)}`);
+  if (tool === ADMIN_TOOL || tool.startsWith(COMMANDS_SERVER)) return refuse(`the tool ${tool}`);
+  const gate = manualDecision(exec);
+  if (!gate || gate.web) return null;
+  const outside = strings(args).map(pathForm).find(s => ABSOLUTE.test(s) && !insideFolders(s, forms));
+  return outside ? refuse(`the path ${clip(outside, 200)}`) : null;
+}
+
+/**
  * @param {object} ctx
  * @param {{web?: {provider?: string, skipAsk?: boolean}, blocked?: {shown: string, forms: string[]}[]}} [config] `web.provider`: the search service's name for the question;
  *        `web.skipAsk`: the person's switch in Settings -> Tools, "search the web without asking" (off unless they turned it on)
@@ -612,6 +656,7 @@ export function apply(ctx, config = {}) {
       agent.session.append('approval/policy', { policy: 'never' });
     }
     if (preset === PLAN_PRESET) return planDecision(exec) ?? next();
+    if (preset === CEREB_PRESET) return cerebDecision(exec, cerebProjects(), agent.session.header?.cwd, config.sandbox) ?? next();
     if (preset !== MANUAL_PRESET) return next();
     const gate = String(exec.name ?? '') === String(config.sandbox?.tool ?? '')
         ? null

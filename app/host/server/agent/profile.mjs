@@ -37,11 +37,13 @@ export const ASSUMED_API_CONTEXT = 128_000;
  *   manual  open sandbox + ask:        the Strata gate (plugins/strata-gate.mjs) asks BEFORE any change runs; nothing is denied first
  *   plan    read-only sandbox + never: nothing can change, and the agent is told not to ask
  *   bypass  danger-full-access + never: the Harness's own full-access, never-ask bundle (its `danger-full-access` preset)
+ *   cereb   danger-full-access + never: Cereb's own tasks (patch 0029); strata-gate refuses changes outside the chats' project folders
  */
 export const MODE_PRESETS = Object.freeze({
   manual: { key: 'strata-manual', sandbox: 'danger-full-access', approval: 'ask', name: 'Manual', description: 'Asks before changing a file or running a command that changes anything.' },
   plan: { key: 'strata-plan', sandbox: 'read-only', approval: 'never', name: 'Plan', description: 'Read-only. Nothing is changed and no approval prompts appear.' },
   bypass: { key: 'strata-bypass', sandbox: 'danger-full-access', approval: 'never', name: 'Bypass', description: 'Full access without approval prompts. Files and commands anywhere on this computer run without asking.' },
+  cereb: { key: 'strata-cereb', sandbox: 'danger-full-access', approval: 'never', name: 'Cereb', description: "Cereb's own tasks: no prompts; files change only inside the chats' project folders, commands run on the sandbox node." },
 });
 export const DEFAULT_MODE = 'manual';
 /** Helper agents running at once when no local engine sets the limit (the Harness's own default). */

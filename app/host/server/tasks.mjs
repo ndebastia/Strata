@@ -5,23 +5,33 @@
  */
 import { randomUUID } from 'node:crypto';
 import { lastLine } from './task-report.mjs';
-const frequencies = ['hourly', 'daily', 'weekdays', 'weekly'];
-export const TASK_MODES = ['plan', 'manual', 'bypass'];
+const frequencies = ['hourly', 'daily', 'weekdays', 'weekly', 'once'];
+export const TASK_MODES = ['plan', 'manual', 'bypass', 'cereb'];
+// Cereb (patch 0029): who a task belongs to. A cereb task runs in the `cereb` mode and yields to the person (createTaskService `yieldTo`).
+export const TASK_OWNERS = ['person', 'cereb'];
+const FINISHED = ['done', 'error', 'cancelled'];
 export function validateTask(input) {
   const title = String(input.title ?? '').trim(), prompt = String(input.prompt ?? '').trim();
   if (!title || title.length > 120) throw new Error('Use a task name of 1–120 characters.');
   if (!prompt || prompt.length > 12000) throw new Error('Use instructions of 1–12,000 characters.');
   if (!frequencies.includes(input.frequency)) throw new Error('Choose a supported schedule.');
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.at ?? '')) throw new Error('Choose a valid time.');
+  const at = input.at ?? (input.frequency === 'once' ? '00:00' : '');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) throw new Error('Choose a valid time.');
   const weekday = Number(input.weekday ?? 1);
   if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) throw new Error('Choose a weekday.');
   const timeZone = String(input.timeZone ?? 'UTC');
   new Intl.DateTimeFormat('en', { timeZone }).format();
-  const mode = input.mode ?? 'plan';
+  const owner = input.owner ?? 'person';
+  if (!TASK_OWNERS.includes(owner)) throw new Error('Choose who this task belongs to.');
+  const mode = owner === 'cereb' ? 'cereb' : input.mode ?? 'plan';
   if (!TASK_MODES.includes(mode)) throw new Error('Choose what this task may do.');
-  return { title, prompt, frequency: input.frequency, at: input.at, weekday, timeZone, mode, enabled: input.enabled !== false };
+  const goalId = input.goalId ? String(input.goalId).slice(0, 120) : null;
+  const folder = input.folder ? String(input.folder).slice(0, 1000) : null;
+  return { title, prompt, frequency: input.frequency, at, weekday, timeZone, mode, owner, goalId, folder, enabled: input.enabled !== false };
 }
 export function nextRun(task, after = Date.now()) {
+  // A one-shot task is due until it has run once (a preempted run is `deferred`, so it stays due).
+  if (task.frequency === 'once') return FINISHED.includes(task.status) ? null : new Date(after).toISOString();
   const format = new Intl.DateTimeFormat('en-GB', { timeZone: task.timeZone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const previous = Object.fromEntries(format.formatToParts(after).map(v => [v.type, v.value]));
   const previousDate = `${previous.year}-${previous.month}-${previous.day}`;
@@ -41,9 +51,11 @@ export function nextRun(task, after = Date.now()) {
   }
   throw new Error('Could not calculate the next run.');
 }
-export function createTaskService({ read, write, run, notify = () => {}, now = Date.now, timeoutMs = 15 * 60_000 }) {
+export function createTaskService({ read, write, run, notify = () => {}, now = Date.now, timeoutMs = 15 * 60_000, yieldTo = () => null }) {
   let records = read().map(t => ({ ...t, status: t.status === 'running' ? 'interrupted' : t.status, nextRunAt: t.enabled && !t.archived ? nextRun(t, now()) : null }));
   const controllers = new Map();
+  /** Cereb runs stopped because the person came back: id -> why. */
+  const preempted = new Map();
   const save = () => write(records);
   if (records.length) save();
   const list = () => records;
@@ -63,12 +75,16 @@ export function createTaskService({ read, write, run, notify = () => {}, now = D
     if (t.archived) throw new Error('Restore this task first.');
     const controller = new AbortController(); controllers.set(id, controller);
     // A new run replaces the last one's problem (error and the note that something needed a yes) and its dismissal, so the board only ever shows the newest.
-    t.status = 'running'; t.lastRunAt = new Date(now()).toISOString(); t.error = null; t.attention = null; t.ackedAt = null; t.lastLine = null; t.finishedAt = null; t.files = [];
+    t.status = 'running'; t.lastRunAt = new Date(now()).toISOString(); t.error = null; t.attention = null; t.ackedAt = null; t.lastLine = null; t.finishedAt = null; t.files = []; t.deferredAt = null; t.deferReason = null;
     t.nextRunAt = t.enabled ? nextRun(t, now()) : null; save();
     const timeout = setTimeout(() => controller.abort(), timeoutMs); timeout.unref?.();
     try { const result = await run(t, controller.signal); t.output = result.text.slice(0, 100000); t.demo = result.demo; t.attention = result.attention ?? null; t.lastLine = lastLine(result.text); t.files = Array.isArray(result.files) ? result.files.slice(0, 30) : []; t.status = 'done'; }
-    catch (e) { t.status = controller.signal.aborted ? 'cancelled' : 'error'; t.error = controller.signal.aborted ? 'Run stopped.' : String(e.message ?? e); }
-    finally { t.finishedAt = new Date(now()).toISOString(); clearTimeout(timeout); controllers.delete(id); save(); try { notify(t); } catch { /* a notification is a courtesy */ } }
+    catch (e) {
+      const why = preempted.get(id);
+      if (why) { t.status = 'deferred'; t.deferredAt = new Date(now()).toISOString(); t.deferReason = why; t.error = null; }
+      else { t.status = controller.signal.aborted ? 'cancelled' : 'error'; t.error = controller.signal.aborted ? 'Run stopped.' : String(e.message ?? e); }
+    }
+    finally { preempted.delete(id); if (t.frequency === 'once') t.nextRunAt = t.enabled && !t.archived ? nextRun(t, now()) : null; t.finishedAt = new Date(now()).toISOString(); clearTimeout(timeout); controllers.delete(id); save(); try { notify(t); } catch { /* a notification is a courtesy */ } }
   }
   function remove(id) {
     const old = find(id);
@@ -77,6 +93,24 @@ export function createTaskService({ read, write, run, notify = () => {}, now = D
     save();
     return { removed: id };
   }
-  function tick() { for (const t of records) if (t.enabled && !t.archived && t.status !== 'running' && t.nextRunAt && Date.parse(t.nextRunAt) <= now()) void execute(t.id); }
-  return { list, put, remove, execute, tick, stop: id => controllers.get(id)?.abort(), close: () => controllers.forEach(c => c.abort()) };
+  /** Why a cereb task must wait now, or null: the person comes first (a task of theirs running here, the host's `yieldTo` for the rest). */
+  function waiting() {
+    if (records.some(t => t.status === 'running' && (t.owner ?? 'person') === 'person')) return 'person-task';
+    try { return yieldTo() ?? null; } catch { return null; }
+  }
+  function tick() {
+    const reason = waiting();
+    let changed = false;
+    for (const t of records) {
+      if (reason && t.owner === 'cereb' && t.status === 'running' && controllers.has(t.id) && !preempted.has(t.id)) { preempted.set(t.id, reason); controllers.get(t.id).abort(); continue; }
+      if (!t.enabled || t.archived || t.status === 'running' || !t.nextRunAt || Date.parse(t.nextRunAt) > now()) continue;
+      if (reason && t.owner === 'cereb') {
+        if (t.status !== 'deferred' || t.deferReason !== reason) { t.status = 'deferred'; t.deferredAt = new Date(now()).toISOString(); t.deferReason = reason; changed = true; }
+        continue;
+      }
+      void execute(t.id);
+    }
+    if (changed) save();
+  }
+  return { list, put, remove, execute, tick, waiting, stop: id => controllers.get(id)?.abort(), close: () => controllers.forEach(c => c.abort()) };
 }
