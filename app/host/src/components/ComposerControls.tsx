@@ -8,7 +8,7 @@ import { remoteMode } from '../lib/cereb-remote';
 import { ModeDuotoneIcon } from './ModeDuotoneIcon';
 import { Btn, Dialog, Icon, ErrorNotice, type IconName } from './ui';
 import { MOD } from '../lib/commands';
-import { pushToast, setChatDefaults, setChatPreferences, useStore } from '../lib/store';
+import { newSession, pushToast, setChatDefaults, setChatPreferences, useStore } from '../lib/store';
 import { artifactFromUrl, type PreviewArtifact } from '../lib/artifacts';
 import type { ChatMode, Session } from '../lib/types';
 import { attachChatPhoto } from '../lib/chat-photos';
@@ -41,6 +41,8 @@ const qwen4Efforts = QWEN4_EFFORT_MENU;
 /** The most tokens a reply may spend thinking (the server's reasoning_budget_tokens); 0 = no limit. */
 const THINKING_BUDGETS: [number, string][] = [[0, 'No limit'], [2048, '2K'], [8192, '8K'], [32768, '32K']];
 const textTypes = /\.(txt|md|markdown|csv|tsx?|jsx?|py|json|css|rs|go|sh|html?|ya?ml|toml|xml|log)$/i;
+/** Cereb patch 0056: documents saved to the chat's folder and read there by Cereb's read_document. */
+const DOCUMENT = /\.(pdf|docx?|docm|xlsx?|xlsm|pptx?|pptm|odt|ods|odp|rtf|epub|eml|zip|tsv)$/i;
 const photoTypes = /\.(png|jpe?g|webp|gif|svg|bmp)$/i;
 const isPhoto = (file: File) => file.type.startsWith('image/') || photoTypes.test(file.name);
 const photoErrors = new Set([
@@ -139,6 +141,7 @@ export function ComposerControls({ session, onPreview, onAttach, onAttachFile, o
         let bytes = 0;
         let skipped = 0;
         try {
+            let chatId = session?.id;
             for (const file of selected.slice(0, 64)) {
                 const path = file.webkitRelativePath || file.name;
                 if (directory && /(^|\/)(node_modules|\.git|\.strata)(\/|$)/.test(path)) {
@@ -154,9 +157,11 @@ export function ComposerControls({ session, onPreview, onAttach, onAttachFile, o
                     }
                     continue;
                 }
-                if (!directory && session?.id && /\.pdf$/i.test(file.name) && file.size <= 12 * 1024 * 1024) {
+                // Cereb patch 0056: any document, or a text too big to inline, joins the chat as a PDF does; a new chat is made for it.
+                if (!directory && (DOCUMENT.test(file.name) || (textTypes.test(file.name) && file.size > 256 * 1024)) && file.size <= 12 * 1024 * 1024) {
                     // A PDF goes to the chat's folder and is named in the next message; "Open a file" still previews it.
-                    const saved = await uploadChatFile(file, session.id);
+                    chatId ??= newSession().id;
+                    const saved = await uploadChatFile(file, chatId);
                     if (onAttachFile)
                         onAttachFile({ name: saved.name, kind: 'pdf' });
                     else

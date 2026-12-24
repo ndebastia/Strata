@@ -581,7 +581,7 @@ export function ChatScreen() {
             askInput?.focus();
             return;
         }
-        const pdfNote = (attachments ?? []).filter(a => a.kind === 'pdf').map(a => `Attached PDF: ${a.name}`).join('\n');
+        const pdfNote = (attachments ?? []).filter(a => a.kind === 'pdf').map(a => `${/\.pdf$/i.test(a.name) ? 'Attached PDF' : 'Attached document'}: ${a.name}`).join('\n');
         const extraText = (attachments ?? []).filter(a => a.kind === 'text' && a.content).map(a => a.content).join('\n\n');
         const text = [pdfNote, extraText, rawDraft.trim()].filter(Boolean).join('\n\n');
         if (text === '/pause-for-update') { actions.setDraft(''); actions.clearAttachments(); void pauseForUpdate(); return; }
