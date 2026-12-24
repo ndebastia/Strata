@@ -17,11 +17,31 @@ export type ImagePlan =
 
 const DATA_IMAGE = /^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+// Cereb patch 0040: a picture Cereb's image_generate made, served by its gateway on this computer (:8012).
+const GATEWAY_IMAGE = /http:\/\/(?:127\.0\.0\.1|localhost):8012\/v1\/images\/files\/[0-9a-f]{32}\.png/i;
+
+/** The gateway picture a tool result names (image_generate's display line), or null. */
+export function generatedImageUrl(text: string | null | undefined): string | null {
+  return GATEWAY_IMAGE.exec(text ?? '')?.[0] ?? null;
+}
+
+/** The pictures a turn's finished tools made, as chat media (once each, the prompt as caption). */
+export function generatedMedia(tools: readonly { state: string; result?: string; args?: Record<string, unknown> }[] | undefined) {
+  const out: { kind: 'image'; src: string; title: string; caption?: string }[] = [];
+  for (const t of tools ?? []) {
+    const src = t.state === 'done' ? generatedImageUrl(t.result) : null;
+    if (!src || out.some(o => o.src === src)) continue;
+    const prompt = typeof t.args?.prompt === 'string' ? t.args.prompt.trim() : '';
+    out.push({ kind: 'image', src, title: 'Cereb', ...(prompt ? { caption: prompt.slice(0, 200) } : {}) });
+  }
+  return out;
+}
 
 export function imagePlan(src: string, sessionId?: string | null): ImagePlan {
   const value = src.trim();
   if (!value) return { kind: 'text' };
   if (DATA_IMAGE.test(value)) return { kind: 'img', src: value };
+  if (generatedImageUrl(value) === value) return { kind: 'img', src: value };
   if (/^https?:\/\//i.test(value)) return { kind: 'link', href: value };
   if (value.startsWith('/api/files/raw?')) return { kind: 'img', src: value };
   // a drive letter (C:\x.png, C:/x.png) is a path, not a scheme

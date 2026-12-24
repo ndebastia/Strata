@@ -6025,7 +6025,8 @@ button.menu__item:disabled { opacity: .5; cursor: default; }
 }
 
 /* Eight annotation refinements — media, approvals, tabs and connection setup. */
-.chat-media__image img { height: auto; max-height: none; }
+/* Cereb patch 0040: a picture keeps its own size; a 512 px image was stretched to the whole column. */
+.chat-media__image img { height: auto; max-height: none; width: auto; max-width: 100%; margin-inline: auto; }
 .toolcard--compact { display: flex; flex-wrap: wrap; align-items: flex-start; }
 .toolcard__disclosure { flex: 1; min-width: min(100%, 220px); }
 .toolcard__disclosure > summary { display: flex; align-items: center; gap: 9px; padding: 16px; cursor: pointer; list-style: none; min-height: 60px; }
