@@ -450,6 +450,26 @@ let state: AppState = {
 
 const listeners = new Set<() => void>();
 
+/**
+ * The model in service when the local library is empty.
+ *
+ * A single API connection exposing a single model IS the model the engine serves: without this, every
+ * chat without a stored preference fell back to "local", and the chip said "No model loaded" while the
+ * engine answered (measured 2026-11-19: empty local library, one custom "Strata (sources :8080)").
+ */
+function defaultRemoteSelection(): RemoteModelSelection | null {
+  if (state.library?.loaded) return null;
+  const connections = state.providers?.connections ?? [];
+  const pairs = connections.flatMap(c => (c.models ?? []).map(m => ({ connectionId: c.id, modelId: m.id })));
+  if (!pairs.length) return null;
+  // Every surface goes through Cereb (operator, 2026-12-10): a connection naming the
+  // gateway wins over the engine's own door, which no surface may use.
+  const cereb = connections.find(c => /cereb|:8012/.test(`${c.id} ${(c as any).baseUrl ?? ""} ${(c as any).name ?? ""}`));
+  const preferred = cereb ? pairs.filter(p => p.connectionId === cereb.id) : [];
+  if (preferred.length) return preferred[0];
+  return pairs.length === 1 ? pairs[0] : null;
+}
+
 /** Chats with a turn in flight: the abort handle, and whether the host is running it as an agent turn. */
 const liveTurns = new Map<string, { abort: AbortController; agent: boolean }>();
 
@@ -459,7 +479,7 @@ function set(patch: Partial<AppState> | ((s: AppState) => Partial<AppState>)) {
   state = { ...state, ...next };
   // Opening another chat shows that chat's model choice and whether that chat is mid-turn.
   if (state.activeSession !== before) {
-    const chosen = state.sessions.find(s => s.id === state.activeSession)?.preferences?.remoteModel ?? null;
+    const chosen = state.sessions.find(s => s.id === state.activeSession)?.preferences?.remoteModel ?? defaultRemoteSelection();
     state = { ...state, remoteModel: 'remoteModel' in next ? state.remoteModel : chosen, streaming: !!state.activeSession && liveTurns.has(state.activeSession) };
   }
   for (const l of listeners) l();
@@ -498,6 +518,15 @@ function applyProviders(providers: ModelProviders) {
   // A chat whose API model was removed keeps its choice: the next send says the model is gone, rather
   // than quietly answering from the local model.
   set({ providers });
+  // With no local model loaded, the model in service is the default; the Cereb connection
+  // comes first so no surface reaches the engine directly (operator, 2026-12-10).
+  const connections = providers?.connections ?? [];
+  const pairs = connections.flatMap(c => (c.models ?? []).map(m => ({ connectionId: c.id, modelId: m.id })));
+  const cereb = connections.find(c => /cereb|:8012/.test(`${c.id} ${(c as any).baseUrl ?? ""} ${(c as any).name ?? ""}`));
+  const preferred = cereb ? pairs.filter(p => p.connectionId === cereb.id) : [];
+  if (!state.remoteModel && !state.library?.loaded && (preferred.length || pairs.length === 1)) {
+    selectRemoteModel(preferred[0] ?? pairs[0]);
+  }
 }
 export async function saveModelConnection(draft: ModelConnectionDraft) {
   applyProviders(await api.post<ModelProviders>('/api/model-providers', draft));
