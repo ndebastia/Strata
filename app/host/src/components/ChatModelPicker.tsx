@@ -1,6 +1,6 @@
 import { tr } from '../lib/i18n';
 import { modelFamilyIcon } from '../lib/model-icons';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { FloatingMenu } from './FloatingMenu';
 import { Bar, Btn, Dialog, ErrorNotice, Icon } from './ui';
 import { go, useLifecycle, loadVariant, selectRemoteModel, setSettingsSection, useStore } from '../lib/store';
@@ -27,6 +27,13 @@ function LegacyChatModelPicker() {
     const library = useStore(s => s.library), hardware = useStore(s => s.hardware), engine = useStore(s => s.engine);
     const providers = useStore(s => s.providers), remote = useStore(s => s.remoteModel), streaming = useStore(s => s.streaming);
     const connection = providers?.connections.find(c => c.id === remote?.connectionId);
+    // Une seule connexion declaree, donc aucune ambiguite : la preselectionner evite
+    // l'entete "Aucun modele charge" devant une passerelle qui sert deja le modele.
+    const apiPicks = (providers?.connections ?? []).flatMap(c => c.models.map(m => ({ connectionId: c.id, modelId: m.id })));
+    useEffect(() => {
+        if (remote || native?.instances.length || apiPicks.length !== 1) return;
+        selectRemoteModel(apiPicks[0]);
+    }, [remote, native?.instances.length, apiPicks.length]);
     const apiModel = connection?.models.find(m => m.id === remote?.modelId);
     const lifecycle = useLifecycle();
     const [open, setOpen] = useState(false), [selected, setSelected] = useState<string | null>(null);
