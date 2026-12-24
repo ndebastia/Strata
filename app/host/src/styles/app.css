@@ -6381,6 +6381,15 @@ textarea {
    
 }
 
+/* Cereb patch 0059: the reasons of a thumb down take their own line, each a finger wide. */
+.cereb-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+.cereb-reasons .st-btn { background: transparent; border: 1px solid var(--st-line); color: inherit; font-weight: 500; }
+@media (hover: none) {
+  .st-msg__actions:has(.cereb-reasons) { flex-wrap: wrap !important; }
+  .st-msg__meta:has(.cereb-reasons) .response-stats { display: none; }
+  .cereb-reasons { flex-basis: 100%; }
+  .cereb-reasons .st-btn { min-height: 40px; }
+}
 .st-msg__actions {
    display:flex;
    flex-wrap:nowrap;

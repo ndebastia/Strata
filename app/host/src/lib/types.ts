@@ -377,6 +377,8 @@ export interface ChatMessage {
   tokens?: number;
   tps?: number;
   promptTps?: number;
+  /** Cereb patch 0059: the person's thumb on this answer. */
+  thumb?: import('./cereb-feedback').Thumb;
   durationMs?: number;
   error?: string;
   /** What went wrong, as a code the page acts on (a context error offers its own recovery buttons). */

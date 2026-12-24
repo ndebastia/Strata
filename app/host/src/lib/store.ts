@@ -1910,6 +1910,11 @@ function patchSession(id: string, fn: (s: Session) => Session, soon = true) {
   set({ sessions });
 }
 
+/** Cereb patch 0059: the person's thumb on one answer, kept with the chat; none takes it back. */
+export function rateAnswer(sessionId: string, messageId: string, thumb: ChatMessage['thumb']) {
+  patchSession(sessionId, s => ({ ...s, messages: s.messages.map(m => m.id === messageId ? { ...m, thumb } : m) }), false);
+}
+
 export function dismissAgent(sessionId: string, agentId: string) {
   patchSession(sessionId, s => ({ ...s, agents: (s.agents ?? []).filter(a => a.id !== agentId), dismissedAgentIds: [...new Set([...(s.dismissedAgentIds ?? []), agentId])].slice(-200) }), false);
 }
