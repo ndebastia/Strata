@@ -4,7 +4,7 @@ import { Btn, IconBtn } from './ui';
 import { CerebMicChoice } from './CerebMicChoice';
 import { getState, sendMessage, stopStreaming } from '../lib/store';
 import { createBargeIn, createTimeline, createVad, GATEWAY, type CallState, markVoiceTurn, type Mic, openMic, micError, sendTimeline, startCall, type Timeline, transcribeClip, followWritten, type Written } from '../lib/cereb-voice';
-import { chooseDeviceVoice, deviceVoice, deviceVoiceChoice, sayOnDevice, withDeviceVoice } from '../lib/cereb-device-voice';
+import { chooseDeviceVoice, deviceVoice, deviceVoiceChoice, sayOnDevice, wakeDeviceVoice, withDeviceVoice } from '../lib/cereb-device-voice';
 import { isRemote } from '../lib/cereb-remote';
 
 /**
@@ -107,9 +107,8 @@ function ownVoice(): SpeechSynthesisVoice | null {
     return typeof speechSynthesis === 'undefined' ? null : deviceVoice(speechSynthesis.getVoices());
 }
 
-/** A phone lets a page speak only after a tap: a silent utterance, said on the tap, opens it. */
 function wakeOwnVoice(): void {
-    if (ownVoice()) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+    if (typeof speechSynthesis !== 'undefined') wakeDeviceVoice();
 }
 
 function PhoneIcon() {

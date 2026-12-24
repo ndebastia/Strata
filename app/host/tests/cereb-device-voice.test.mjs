@@ -1,7 +1,7 @@
 // Cereb (patch 0063): when the voice of the gateway is late or fails, the device's own voice may say the piece.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deviceVoice, deviceVoiceChoice, chooseDeviceVoice, plainWords, sayOnDevice, withDeviceVoice } from '../src/lib/cereb-device-voice.ts';
+import { deviceVoice, deviceVoiceChoice, chooseDeviceVoice, plainWords, sayOnDevice, wakeDeviceVoice, withDeviceVoice } from '../src/lib/cereb-device-voice.ts';
 
 const VOICES = [
   { name: 'Google français', lang: 'fr-FR', localService: false, default: false },
@@ -64,6 +64,13 @@ test('the device says the words, never the marks', async () => {
   let heard = 0;
   await sayOnDevice('**Oui.**', VOICES[2], open(), () => { heard += 1; }, { speak(u) { said.push(u); u.onstart(); u.onend(); }, cancel() {} }, (text) => ({ text }));
   assert.deepEqual([said[0].text, said[0].lang, said[0].voice.name, heard], ['Oui.', 'fr-CA', 'Amélie', 1]);
+});
+
+test('the tap opens the voice even before the browser has listed its voices', () => {
+  const said = [];
+  let asked = 0;
+  wakeDeviceVoice({ speak: (u) => said.push(u.text), getVoices: () => { asked += 1; return []; } }, (text) => ({ text }));
+  assert.deepEqual([said, asked], [[''], 1]);
 });
 
 test('the choice is kept per device, and asked only while none was made', () => {

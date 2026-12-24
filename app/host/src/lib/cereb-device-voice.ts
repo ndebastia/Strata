@@ -69,6 +69,16 @@ export function withDeviceVoice<Clip>(ask: Synthesize<Clip>, { allowed, voice, w
     };
 }
 
+/**
+ * Opens the device's voice, to call on a tap: a phone lets a page speak only from there. The list of voices
+ * is asked for and not read, a browser gives it empty the first time and fills it after.
+ */
+export function wakeDeviceVoice(synth: Pick<SpeechSynthesis, 'speak' | 'getVoices'> = speechSynthesis,
+    utter: (words: string) => SpeechSynthesisUtterance = (words) => new SpeechSynthesisUtterance(words)): void {
+    synth.getVoices();
+    synth.speak(utter(''));
+}
+
 /** Says a piece with the device's voice; resolves when it ends, fails or is cut. */
 export function sayOnDevice(text: string, voice: VoiceLike, signal: AbortSignal, onSound: () => void = () => {},
     synth: Pick<SpeechSynthesis, 'speak' | 'cancel'> = speechSynthesis,
