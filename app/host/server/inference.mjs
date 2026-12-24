@@ -261,7 +261,8 @@ export async function proxyCompletion({ baseUrl, message, history = [], systemPr
   ];
 
   const sampling = samplingFromExpert(getStore().expert);
-  const res = await fetch(`${baseUrl}/chat/completions`, {
+  // Cereb patch 0036: a declared gateway answers every chat turn of this host.
+  const res = await fetch(`${process.env.CEREB_GATEWAY_URL || baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(authorization?{authorization:`Bearer ${authorization}`} :supervised && getStore().serving?.apiKey ? { authorization: `Bearer ${getStore().serving.apiKey}` } : {}) },
     signal,
