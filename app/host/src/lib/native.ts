@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { api } from './client';
+import { isRemote } from './cereb-remote';
 import type { Hardware, RuntimeModels } from './types';
 export interface GpuChoiceOption {key:string;cards:number[];label:string;verdict:'fits'|'tight'|'spills'|'unknown';words:string;notes:string[];recommended:boolean}
 export interface GpuChoice {options:GpuChoiceOption[];recommended:string|null;ignored:{name?:string;why_ignored:string}[];cards:number}
@@ -28,6 +29,8 @@ function put(value:NativeState){if(state&&JSON.stringify(state)===JSON.stringify
 export function applyNativeEvent(value:unknown){if(value&&typeof value==='object'&&'available' in value&&'jobs' in value)put(value as NativeState);}
 const READ_LIMIT_MS=60000;
 function read(force:boolean):Promise<void>{
+ // Cereb patch 0051: the native engine state is the poste's (403 from afar); the chat names its model from the providers.
+ if(isRemote())return Promise.resolve();
  const request=api.get<NativeState>(`/api/native${force?'?refresh=1':''}`);
  // A read that never answers must not freeze the page: after the limit the next poll starts a fresh one.
  let stop:ReturnType<typeof setTimeout>|undefined;

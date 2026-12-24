@@ -22,18 +22,20 @@ import { RamReserveSetting } from '../components/RamReserveSetting';
 import { HelperLimitSetting } from '../components/HelperLimitSetting';
 import { ChatDefaultsSetting } from '../components/ChatDefaultsSetting';
 import { LANGUAGES } from '../lib/i18n';
+import { offersField, offersPanel } from '../lib/cereb-remote';
 import { setLanguage, setWhileBusy } from '../lib/store';
 import { UserRulesSetting } from '../components/UserRules';
 import { CONTENT_FONT_RANGE, setContentFontSize, setDensity, setReplyWidth, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection } from '../lib/store';
-const PANELS = [{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Context and memory', icon: 'memory', sections: ['Chat context', 'System RAM'] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'Cereb', icon: 'brain', sections: [] }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'About', icon: 'info', sections: ['About', 'Update', 'Privacy'] }] as const;
+const PANELS = ([{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Context and memory', icon: 'memory', sections: ['Chat context', 'System RAM'] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'Cereb', icon: 'brain', sections: [] }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'About', icon: 'info', sections: ['About', 'Update', 'Privacy'] }] as const).filter(p => offersPanel(p.name));
 const panelId = (name: typeof PANELS[number]['name']) => name.replaceAll(' ', '-');
 export function SettingsScreen() {
     const prefs = useStore(s => s);
     const [shell, saveShell] = useShellState();
-    const active = prefs.settingsSection === 'Engine' ? 'About' : prefs.settingsSection;
+    const chosen = prefs.settingsSection === 'Engine' ? 'About' : prefs.settingsSection;
+    const active = PANELS.some(p => p.name === chosen) ? chosen : PANELS[0].name;
     const scrollRef = useRef<HTMLDivElement>(null);
     const [search, setSearch] = useState('');
-    const fields: {
+    const everyField: {
         section: string;
         label: string;
         hint: string;
@@ -74,12 +76,13 @@ export function SettingsScreen() {
         { section: 'Reading & focus', label: 'Transparency', hint: 'Translucent controls or solid surfaces. Text stays opaque.', aliases: 'blur glass liquid opaque translucent', control: <Select value={prefs.transparency} ariaLabel={tr("Transparency")} options={[{ value: 'translucent', label: 'Translucent' }, { value: 'opaque', label: 'Opaque' }]} onChange={setTransparency}/> },
         { section: 'Reading & focus', label: 'Focus reading', hint: 'Hides navigation in chat. Settings stays open above the conversation.', aliases: 'distraction quiet', control: <button className="st-toggle" role="switch" aria-checked={prefs.focus} aria-label={tr("Focus reading")} onClick={() => setFocus(!prefs.focus)}/> },
     ];
+    const fields = everyField.filter(f => offersField(f.label));
     function activate(name: typeof PANELS[number]['name']) {
         setSettingsSection(name);
         scrollRef.current?.scrollTo({ top: 0 });
     }
     const needle = search.trim().toLowerCase();
-    const matchedFields = needle ? fields.filter(f => `${f.label} ${tr(f.label)} ${f.hint} ${tr(f.hint)} ${f.aliases ?? ''} ${f.section} ${tr(f.section)}`.toLowerCase().includes(needle)) : [];
+    const matchedFields = needle ? fields.filter(f => PANELS.some(p => p.sections.some(section => section === f.section))).filter(f => `${f.label} ${tr(f.label)} ${f.hint} ${tr(f.hint)} ${f.aliases ?? ''} ${f.section} ${tr(f.section)}`.toLowerCase().includes(needle)) : [];
     const matchedPanels = needle ? PANELS.filter(p => `${p.name} ${tr(p.name)}`.toLowerCase().includes(needle)) : [];
     return <div className="settings-layout">
     <nav className="settingsindex" role="tablist" aria-label={tr("Settings sections")} onKeyDown={e => {

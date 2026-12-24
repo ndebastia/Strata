@@ -4,6 +4,7 @@ import { chooseChatFolder, setChatFolder, useChatFolder } from '../lib/chat-fold
 import { newSession, pushToast } from '../lib/store';
 import { plainFailureText } from '../lib/plain-errors';
 import { Icon } from './ui';
+import { isRemote } from '../lib/cereb-remote';
 
 /**
  * Working-folder picker shown above the composer when starting a new conversation.
@@ -14,6 +15,8 @@ export function FolderChip({ chatId, disabled, hasMessages }: { chatId: string |
   const folder = useChatFolder(chatId);
   const [busy, setBusy] = useState(false);
   const missing = !!(folder && !folder.exists);
+  // Cereb patch 0051: a folder is chosen on the poste; from afar the filter refuses it.
+  if (isRemote()) return null;
   if (!missing && hasMessages) return null;
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);

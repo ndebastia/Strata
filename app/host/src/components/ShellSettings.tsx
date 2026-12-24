@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/client';
+import { isDaily } from '../lib/cereb-remote';
 import { useImeKeys } from '../lib/ime-keys';
 import { tr } from '../lib/i18n';
 import { askNotificationPermission, playDoneSound } from '../lib/attention';
@@ -21,6 +22,7 @@ export interface ShellState {
 export function useShellState(): [ShellState | null, (patch: { port?: number | null; tray?: boolean; autoStart?: boolean }) => Promise<string | null>] {
     const [shell, setShell] = useState<ShellState | null>(null);
     useEffect(() => {
+        if (isDaily()) return;
         let alive = true;
         api.get<ShellState>('/api/shell').then(s => { if (alive) setShell(s); }).catch(() => undefined);
         return () => { alive = false; };

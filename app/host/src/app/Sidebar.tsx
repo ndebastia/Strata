@@ -11,6 +11,7 @@ import { FloatingMenu } from '../components/FloatingMenu';
 import { measureFrame } from '../lib/overlay-place';
 import { QuitStrataDialog } from '../components/QuitStrata';
 import { useAppMode } from '../lib/app-mode';
+import { doorHref, gatewayUrl, homeScreen, isAdminDoor, isDaily, isRemote, learnWho, operatorAfar } from '../lib/cereb-remote';
 import { href, useLocation, type Route } from '../lib/router';
 import { cx, relTime, relTimeShort } from '../lib/format';
 import { useMedia } from '../lib/responsive';
@@ -52,11 +53,16 @@ export function Sidebar({ containerRef }: {
     const working = new Set(liveCount ? liveChatIds() : []);
     // Cereb (patch 0004): pending safety refusals show on the nav entry; the gateway owns the count.
     const [cerebPending, setCerebPending] = useState(0);
+    // Cereb patch 0051: from afar Tasks and Cereb are the operator's; the gateway says who the page serves.
+    const [operator, setOperator] = useState(operatorAfar());
+    useEffect(() => { if (isRemote()) void learnWho().then(setOperator); }, []);
     useEffect(() => {
+        // Cereb patch 0051: the safety queue belongs to the administration, never polled by the daily page.
+        if (isDaily()) return;
         let alive = true;
         const load = async () => {
             try {
-                const response = await fetch('http://127.0.0.1:8012/api/safety', { cache: 'no-store' });
+                const response = await fetch(gatewayUrl('/api/safety'), { cache: 'no-store' });
                 const payload = await response.json() as { pending?: unknown[] };
                 if (alive) setCerebPending(Array.isArray(payload.pending) ? payload.pending.length : 0);
             } catch { /* gateway unreachable: keep the last count */ }
@@ -149,19 +155,19 @@ export function Sidebar({ containerRef }: {
     function closeMenu() { setMenuId(null); menuTrigger.current?.focus(); }
     return <>
     <aside className="nav" ref={containerRef} aria-label={tr("Main navigation")} aria-modal={navOpen && compact ? true : undefined} role={navOpen && compact ? 'dialog' : undefined} tabIndex={-1}>
-      <div className="nav__top">{tr(!collapsed ? <a className="nav__brand" href={href('chat')} aria-label={tr("Strata — open chat")}><Brand variant="lockup" height={28} decorative className="nav__brand-lockup"/></a> : null)}<button type="button" className="nav__collapse" aria-label={tr(collapsed ? 'Show sidebar' : 'Hide sidebar')} title={tr(collapsed ? 'Show sidebar' : 'Hide sidebar')} onClick={handleToggleSidebar}><Icon name="panel" size={20}/></button></div>
+      <div className="nav__top">{tr(!collapsed ? <a className="nav__brand" href={href(homeScreen())} aria-label={isAdminDoor() ? 'Cereb' : tr("Strata — open chat")}><Brand variant="lockup" height={28} decorative className="nav__brand-lockup"/></a> : null)}<button type="button" className="nav__collapse" aria-label={tr(collapsed ? 'Show sidebar' : 'Hide sidebar')} title={tr(collapsed ? 'Show sidebar' : 'Hide sidebar')} onClick={handleToggleSidebar}><Icon name="panel" size={20}/></button></div>
       <div className="nav__scroll">
         <CerebState collapsed={collapsed}/>
-        <button className="st-btn st-btn--primary nav-new" aria-label={tr("New chat")} title={tr("New chat")} onClick={() => runCommand('new')}><Icon name="new-chat" size={18}/><span className="nav__rail-hide">{tr("New chat")}</span></button>
-        {tr(collapsed ? <button type="button" className="navitem nav__search-rail" title={tr("Search chats")} aria-label={tr("Search chats")} onClick={() => setRecentOpen(true)}><Icon name="search"/></button> : null)}
-        {tr(collapsed ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'} unread={!working.has(session.id) && isUnread(session, activeSession)}/>))}</div> : null)}
-        {!collapsed ? <div className="ws">
+        {isAdminDoor() ? <AdminNav current={location.route} waiting={boardNeed} pending={cerebPending}/> : <button className="st-btn st-btn--primary nav-new" aria-label={tr("New chat")} title={tr("New chat")} onClick={() => runCommand('new')}><Icon name="new-chat" size={18}/><span className="nav__rail-hide">{tr("New chat")}</span></button>}
+        {tr(collapsed && !isAdminDoor() ? <button type="button" className="navitem nav__search-rail" title={tr("Search chats")} aria-label={tr("Search chats")} onClick={() => setRecentOpen(true)}><Icon name="search"/></button> : null)}
+        {tr(collapsed && !isAdminDoor() ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'} unread={!working.has(session.id) && isUnread(session, activeSession)}/>))}</div> : null)}
+        {!collapsed && !isAdminDoor() ? <div className="ws">
           <div className="ws__head">{tr(searchOpen ? <div className="nav-search"><Icon name="search" size={16}/><input ref={searchInput} className="st-input st-input--bare" type="search" placeholder={tr("Search chats…")} aria-label={tr("Search chats")} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => {
                     if (e.key === 'Escape') {
                         e.preventDefault();
                         closeSearch();
                     }
-                }}/><IconBtn name="x" title={tr("Close chat search")} onClick={closeSearch}/></div> : <><span className="navgroup__label">{tr(workspaces.length <= 1 ? 'Chats' : 'Workspaces')}</span><div className="ws__tools"><button ref={searchTrigger} type="button" className="st-btn st-btn--icon" aria-label={tr("Search chats")} title={tr("Search chats")} onClick={() => setSearchOpen(true)}><Icon name="search" size={18}/></button><IconBtn name="folder-plus" title={tr("Add a workspace folder")} onClick={() => { void pickWorkspace().then(path => path ? addWorkspace(path) : undefined); }}/></div></>)}</div>
+                }}/><IconBtn name="x" title={tr("Close chat search")} onClick={closeSearch}/></div> : <><span className="navgroup__label">{tr(workspaces.length <= 1 ? 'Chats' : 'Workspaces')}</span><div className="ws__tools"><button ref={searchTrigger} type="button" className="st-btn st-btn--icon" aria-label={tr("Search chats")} title={tr("Search chats")} onClick={() => setSearchOpen(true)}><Icon name="search" size={18}/></button>{isRemote() ? null : <IconBtn name="folder-plus" title={tr("Add a workspace folder")} onClick={() => { void pickWorkspace().then(path => path ? addWorkspace(path) : undefined); }}/>}</div></>)}</div>
           {workspaces.length <= 1 && workspaces[0]?.id === 'root' ? (() => {
                 const w = workspaces[0];
                 const rows = matching;
@@ -203,15 +209,20 @@ export function Sidebar({ containerRef }: {
           </div> : null)}
         </div> : null}
       </div>
-      <div className="nav__foot">
+      {/* Cereb patch 0051: :8080 and the page from afar are the same; updates, engine and More belong to the administration. */}
+      {isDaily() ? <div className="nav__foot">
+        {isRemote() && !operator ? null : <><NavLink route="tasks" label={tr("Tasks")} icon="clock" current={location.route} badge={boardNeed > 0 ? boardNeed : undefined}/>
+        <NavLink route="cereb" label="Cereb" icon="brain" current={location.route}/></>}
+        <button type="button" className="navitem" title="Préférences" onClick={() => { setNavOpen(false); go('settings'); }}><Icon name="settings"/><span className="navitem__text">Préférences</span></button>
+      </div> : <div className="nav__foot">
         <SidebarUpdateCard collapsed={collapsed}/>
         <button className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} data-active={['models', 'tuning'].includes(location.route) || undefined} aria-current={['models', 'tuning'].includes(location.route) ? 'page' : undefined} onClick={() => go('models')} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1}", [modelName, modelQuant])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{modelName}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>
         <DownloadsDock/>
-        <NavLink route="tasks" label={tr("Tasks")} icon="clock" current={location.route} badge={boardNeed > 0 ? boardNeed : undefined}/>
-        <NavLink route="cereb" label="Cereb" icon="brain" badge={cerebPending || undefined} current={location.route}/>
-        {spaciousNav ? <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={location.route}/> : null}
+        {isAdminDoor() ? null : <><NavLink route="tasks" label={tr("Tasks")} icon="clock" current={location.route} badge={boardNeed > 0 ? boardNeed : undefined}/>
+        <NavLink route="cereb" label="Cereb" icon="brain" badge={cerebPending || undefined} current={location.route}/></>}
+        {spaciousNav && !isAdminDoor() ? <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={location.route}/> : null}
         <div className="nav__bottom"><MoreMenu current={location.route} settingsOpen={location.query.get('settings') === '1' || location.route === 'settings'} spaciousNav={spaciousNav} dark={dark} onToggleTheme={() => setTheme(dark ? 'light' : 'dark')}/></div>
-      </div>
+      </div>}
     </aside>
     {tr(menuId && menuSession ? <FloatingMenu anchor={menuTrigger.current} title={tr("Actions for {0}", [sessionTitle(menuSession)])} onClose={closeMenu}>
       <button role="menuitem" className="menu__item" onClick={() => { setName(sessionTitle(menuSession)); setNavOpen(false); setRenameId(menuId); setMenuId(null); }}><Icon name="pencil"/>{tr("Rename")}</button>
@@ -249,6 +260,21 @@ export function Sidebar({ containerRef }: {
             }}>{tr("Remove from sidebar")}</Btn></>}><p>{tr("Files stay on your computer. Add this folder again to reopen its chats.")}</p></Dialog>
     <Dialog open={recentOpen} title={tr("All chats")} onClose={() => setRecentOpen(false)}><div className="stack"><input type="search" className="st-input" placeholder={tr("Search chats…")} aria-label={tr("Search all chats")} value={query} onChange={e => setQuery(e.target.value)}/>{tr(allMatching.map(s => <button className="recent-chat" key={s.id} onClick={() => { selectSession(s.id); go('chat', s.id); setRecentOpen(false); }}><span>{sessionTitle(s)}</span><span className="xs muted">{tr(relTime(s.updatedAt))}{s.archived ? ` · ${tr("Archived")}` : ''}</span></button>))}{tr(!allMatching.length ? <p className="small muted">{tr("No matching chats. Try another search.")}</p> : null)}</div></Dialog>
   </>;
+}
+/** Cereb patch 0051: the administration (:8791): Cereb and its work, then the engine. The conversation is another page. */
+function AdminNav({ current, waiting, pending }: { current: Route; waiting: number; pending: number }) {
+    return <>
+        <div className="navgroup__label nav__rail-hide">Administration</div>
+        <NavLink route="cereb" label="Cereb" icon="brain" badge={pending || undefined} current={current}/>
+        <NavLink route="tasks" label={tr("Tasks")} icon="clock" badge={waiting > 0 ? waiting : undefined} current={current}/>
+        <NavLink route="skills" label={tr("Skills")} icon="skills" current={current}/>
+        <div className="navgroup__label nav__rail-hide">Moteur</div>
+        <NavLink route="models" label={tr("Models")} icon="models" current={current === 'tuning' ? 'models' : current}/>
+        <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={current}/>
+        <NavLink route="serving" label={tr("Serving")} icon="link" current={current}/>
+        <div className="navgroup__label nav__rail-hide">Autre page</div>
+        <a className="navitem" href={doorHref('chat')} target="cereb-8080" title="Conversation, sur :8080"><Icon name="chat"/><span className="navitem__text">Conversation</span></a>
+    </>;
 }
 function RecentChatLink({ session, active, slot, unread }: {
     session: Session;
@@ -314,6 +340,6 @@ function MoreMenu({ current, settingsOpen, spaciousNav, dark, onToggleTheme }: {
     const overflowRoutes = spaciousNav
         ? ([{ route: 'skills', label: 'Skills', icon: 'skills' }, { route: 'serving', label: 'Serving', icon: 'link' }] as const)
         : ([{ route: 'skills', label: 'Skills', icon: 'skills' }, { route: 'monitor', label: 'Monitor', icon: 'activity' }, { route: 'serving', label: 'Serving', icon: 'link' }] as const);
-    const overflowActive = overflowRoutes.some(d => d.route === current) || settingsOpen;
-    return <><button ref={ref} className="navitem nav__more" title={tr("More")} aria-label={tr("More")} aria-haspopup="menu" aria-expanded={open} data-active={overflowActive || undefined} aria-current={overflowActive ? 'page' : undefined} onClick={() => setOpen(v => !v)}><Icon name="ellipsis"/><span className="navitem__text">{tr("More")}</span></button>{tr(open ? <FloatingMenu anchor={ref.current} side title={tr("More")} onClose={() => { setOpen(false); }}>{overflowRoutes.map(d => <a key={d.route} role="menuitem" className="menu__item" href={href(d.route)} onClick={() => setOpen(false)}><Icon name={d.icon}/>{tr(d.label)}</a>)}<button type="button" role="menuitem" className="menu__item" onClick={() => { setOpen(false); onToggleTheme(); }}><Icon name={dark ? 'sun' : 'moon'}/>{tr(dark ? 'Light mode' : 'Dark mode')}</button><button type="button" role="menuitem" className="menu__item" onClick={() => { setOpen(false); setNavOpen(false); go('settings'); }}><Icon name="settings"/>{tr("Settings")}</button>{appMode.canQuit ? <button type="button" role="menuitem" className="menu__item" onClick={() => { setOpen(false); setNavOpen(false); setQuitOpen(true); }}><Icon name="x"/>{tr("Quit Strata")}</button> : null}</FloatingMenu> : null)}<QuitStrataDialog open={quitOpen} onClose={() => setQuitOpen(false)}/></>;
+    const overflowActive = (!isAdminDoor() && overflowRoutes.some(d => d.route === current)) || settingsOpen;
+    return <><button ref={ref} className="navitem nav__more" title={tr("More")} aria-label={tr("More")} aria-haspopup="menu" aria-expanded={open} data-active={overflowActive || undefined} aria-current={overflowActive ? 'page' : undefined} onClick={() => setOpen(v => !v)}><Icon name="ellipsis"/><span className="navitem__text">{tr("More")}</span></button>{tr(open ? <FloatingMenu anchor={ref.current} side title={tr("More")} onClose={() => { setOpen(false); }}>{(isAdminDoor() ? [] : overflowRoutes).map(d => <a key={d.route} role="menuitem" className="menu__item" href={href(d.route)} onClick={() => setOpen(false)}><Icon name={d.icon}/>{tr(d.label)}</a>)}<button type="button" role="menuitem" className="menu__item" onClick={() => { setOpen(false); onToggleTheme(); }}><Icon name={dark ? 'sun' : 'moon'}/>{tr(dark ? 'Light mode' : 'Dark mode')}</button><button type="button" role="menuitem" className="menu__item" onClick={() => { setOpen(false); setNavOpen(false); go('settings'); }}><Icon name="settings"/>{tr("Settings")}</button>{appMode.canQuit ? <button type="button" role="menuitem" className="menu__item" onClick={() => { setOpen(false); setNavOpen(false); setQuitOpen(true); }}><Icon name="x"/>{tr("Quit Strata")}</button> : null}</FloatingMenu> : null)}<QuitStrataDialog open={quitOpen} onClose={() => setQuitOpen(false)}/></>;
 }

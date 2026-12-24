@@ -10,6 +10,7 @@ import { highlight, parseScope, rank } from '../lib/fuzzy';
 import { useImeKeys } from '../lib/ime-keys';
 import { Icon, type IconName } from '../components/ui';
 import { getCommands, runCommand, MOD } from '../lib/commands';
+import { isAdminDoor } from '../lib/cereb-remote';
 interface Command {
     id: string;
     label: string;
@@ -64,7 +65,8 @@ export function CommandPalette({ open }: {
     // Conversations and workspaces are reachable from here so the palette is a
     // real launcher rather than a screen switcher.
     const extras = useMemo<Command[]>(() => {
-        if (!open)
+        // Cereb patch 0051: the administration has no conversation to go to.
+        if (!open || isAdminDoor())
             return [];
         const rows: Command[] = sessions.map((sess) => ({
             id: `session:${sess.id}`,
@@ -99,7 +101,7 @@ export function CommandPalette({ open }: {
         if (!open)
             return [];
         const { scope, term } = parseScope(query);
-        const pool = !query.trim() ? [...commands.filter(c => ['new', 'go:models', 'go:monitor', 'go:tasks', 'go:skills', 'go:serving', 'go:settings'].includes(c.id)), ...extras.filter(c => c.scope === 'session' && c.id !== `session:${activeId}`).slice(0, 4)] : scope === 'all' ? all : all.filter((c) => c.scope === scope);
+        const pool = !query.trim() ? [...commands.filter(c => ['new', 'go:models', 'go:monitor', 'go:tasks', 'go:cereb', 'go:skills', 'go:serving', 'go:settings'].includes(c.id)), ...extras.filter(c => c.scope === 'session' && c.id !== `session:${activeId}`).slice(0, 4)] : scope === 'all' ? all : all.filter((c) => c.scope === scope);
         return rank(term, pool, (c) => [c.label, c.keywords ?? '', c.hint ?? '']).map(({ item, indices }) => ({
             ...item,
             indices,
@@ -150,7 +152,7 @@ export function CommandPalette({ open }: {
       <div ref={modalRef} className="modal" data-open={open} role="dialog" aria-modal="true" aria-label={tr("Command palette")} inert={!open}>
         <div className="modal__head">
           <Icon name="search" size={18} style={{ color: 'var(--st-ink-muted)' }}/>
-          <input ref={inputRef} className="st-input st-input--bare" style={{ flex: 1 }} placeholder={tr("Search chats, screens or actions…")} aria-label={tr("Search commands")} aria-activedescendant={flat[cursor] ? `command-${flat[cursor].id}` : undefined} value={query} onChange={(e) => setQuery(e.target.value)} {...ime.events} onKeyDown={onKeyDown}/>
+          <input ref={inputRef} className="st-input st-input--bare" style={{ flex: 1 }} placeholder={isAdminDoor() ? 'Rechercher un écran ou une action…' : tr("Search chats, screens or actions…")} aria-label={tr("Search commands")} aria-activedescendant={flat[cursor] ? `command-${flat[cursor].id}` : undefined} value={query} onChange={(e) => setQuery(e.target.value)} {...ime.events} onKeyDown={onKeyDown}/>
         </div>
         <div className="palette__list" ref={listRef}>
           {tr(flat.length === 0 ? (<div className="small muted" style={{ padding: 18 }}>{tr("Nothing matches “{0}”. Try > for commands, # for conversations, or @ for workspaces.", [query])}</div>) : (grouped.map(([group, items]) => (<div key={group} style={{ marginBottom: 6 }}>

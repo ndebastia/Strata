@@ -1,6 +1,7 @@
 import { tr } from '../lib/i18n';
 /** App shell: routes, setup takeover, palette, toasts. */
 import { useNative } from '../lib/native';
+import { isAdminDoor, isDaily, isRemote } from '../lib/cereb-remote';
 import { Component, Suspense, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSurfaceFocus } from '../lib/focus';
 import { closeSettings, useLocation } from '../lib/router';
@@ -53,8 +54,9 @@ function AppShell() {
     const servingEngine = useNative(n => n?.serving?.engine ?? '');
     const windowTitle = formatWindowTitle(appVersion, servingEngine || engineVersion);
     useEffect(() => {
-        document.title = windowTitle;
-        void api.post('/api/shell/title', { title: windowTitle }).catch(() => undefined);
+        document.title = isAdminDoor() ? `Administration · ${windowTitle}` : windowTitle;
+        // Cereb patch 0051: the window title belongs to the poste's desktop shell.
+        if (!isRemote()) void api.post('/api/shell/title', { title: windowTitle }).catch(() => undefined);
     }, [windowTitle]);
     const autoUpdateCheck = useStore((s) => s.autoUpdateCheck);
     const lastAutoUpdateCheckAt = useStore((s) => s.lastAutoUpdateCheckAt);
@@ -118,7 +120,7 @@ function AppShell() {
         {tr(!ready ? <BootSkeleton /> : <Suspense fallback={<BootSkeleton />}><RouteView route={routeShown}/></Suspense>)}
       </main>
       <CommandPalette open={paletteOpen}/>
-      <Dialog open={settingsWanted && !!settingsCode} title={tr("Settings")} className="settings-dialog" onClose={closeSettings}>{settingsCode ? <settingsCode.SettingsScreen /> : null}</Dialog>
+      <Dialog open={settingsWanted && !!settingsCode} title={isDaily() ? 'Préférences' : tr("Settings")} className="settings-dialog" onClose={closeSettings}>{settingsCode ? <settingsCode.SettingsScreen /> : null}</Dialog>
       <ShortcutsDialog />
       <FolderPathDialog />
       {tr(setupShown ? (<div className="setupmodal" role="dialog" aria-modal="true" aria-label={tr("Set up Strata")}>

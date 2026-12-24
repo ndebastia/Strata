@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from './client';
+import { isRemote, operatorAfar } from './cereb-remote';
 import { boardCards, boardNeedCount, type BackgroundJob, type BoardPending, type BoardResult } from './board';
 import type { WorkerEpisode } from './board';
 import { liveChatIds, loopChatIds, useStore } from './store';
@@ -19,8 +20,17 @@ let timer: ReturnType<typeof setInterval> | null = null;
 let inFlight = false;
 const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
+/** Cereb patch 0051: what the board reads from afar, the approvals that wait; tasks, agenda and worker are the poste's. */
+async function refreshPending() {
+  const waiting = await api.get<{ chats: { chatId: string; folder: string | null; pending: { callId: string; at: number }[] }[] }>('/api/agent/pending').catch(() => null);
+  shared = { ...shared, pending: waiting ? waiting.chats.map(c => ({ chatId: c.chatId, folder: c.folder, callIds: c.pending.map(p => p.callId), at: Math.min(...c.pending.map(p => p.at)) })) : null, ready: true, error: '' };
+  listeners.forEach(l => l());
+}
+
 async function refresh() {
   if (inFlight) return;
+  // Cereb patch 0051: from afar a relative reads only the approvals that wait (the filter closes the rest).
+  if (isRemote() && !operatorAfar()) return refreshPending();
   inFlight = true;
   try {
     const idle = api.get<{ thoughts?: IdleThought[] }>('/api/cereb/worker').catch(() => null);

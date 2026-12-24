@@ -1,4 +1,5 @@
 import { rawUrlOf } from './deliverables';
+import { localImageUrl } from './cereb-remote';
 
 /**
  * Which picture addresses a model's Markdown may put in an <img> (tools and images review O3, 2026-10-22).
@@ -29,7 +30,8 @@ export function generatedImageUrl(text: string | null | undefined): string | nul
 export function generatedMedia(tools: readonly { state: string; result?: string; args?: Record<string, unknown> }[] | undefined) {
   const out: { kind: 'image'; src: string; title: string; caption?: string }[] = [];
   for (const t of tools ?? []) {
-    const src = t.state === 'done' ? generatedImageUrl(t.result) : null;
+    const made = t.state === 'done' ? generatedImageUrl(t.result) : null;
+    const src = made && localImageUrl(made);
     if (!src || out.some(o => o.src === src)) continue;
     const prompt = typeof t.args?.prompt === 'string' ? t.args.prompt.trim() : '';
     out.push({ kind: 'image', src, title: 'Cereb', ...(prompt ? { caption: prompt.slice(0, 200) } : {}) });
@@ -41,7 +43,7 @@ export function imagePlan(src: string, sessionId?: string | null): ImagePlan {
   const value = src.trim();
   if (!value) return { kind: 'text' };
   if (DATA_IMAGE.test(value)) return { kind: 'img', src: value };
-  if (generatedImageUrl(value) === value) return { kind: 'img', src: value };
+  if (generatedImageUrl(value) === value) return { kind: 'img', src: localImageUrl(value) };
   if (/^https?:\/\//i.test(value)) return { kind: 'link', href: value };
   if (value.startsWith('/api/files/raw?')) return { kind: 'img', src: value };
   // a drive letter (C:\x.png, C:/x.png) is a path, not a scheme

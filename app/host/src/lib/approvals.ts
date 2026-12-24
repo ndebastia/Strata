@@ -1,9 +1,10 @@
 import type { ToolCall } from './types';
+import { gatewayUrl } from './cereb-remote';
 
 /** Persist "always allow" for this tool through the gateway's page-only route; true when the file was written (Cereb, 2026-12-13). */
 export async function alwaysAllow(tool: string): Promise<boolean> {
     try {
-        const response = await fetch('http://127.0.0.1:8012/api/gate/approve', {
+        const response = await fetch(gatewayUrl('/api/gate/approve'), {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tool }),
         });
         return response.ok;

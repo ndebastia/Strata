@@ -9,6 +9,11 @@ import { plainFailure } from '../lib/plain-errors';
 import { userError } from '../lib/format';
 import { type BoardAction, type BoardCard, type BoardColumn, type BoardOwner, type BoardReason } from '../lib/board';
 import { useBoard, refreshBoard } from '../lib/use-board';
+import { isDaily } from '../lib/cereb-remote';
+
+/** Cereb patch 0051: what writes to a task of the poste, closed to the daily page. */
+const closedAfar = (card: BoardCard, action: BoardAction) =>
+  isDaily() && (action === 'stop-task' || action === 'run-again' || (action === 'dismiss' && card.source === 'task'));
 import { Btn, Icon, IconBtn, type IconName } from './ui';
 import { FloatingMenu } from './FloatingMenu';
 
@@ -123,11 +128,12 @@ function Card({ card, now, busy, canRun, run, openMenu, onDeleteTask }: { card: 
   const source = card.source === 'background' ? <><Icon name="refresh" size={14}/>{tr('Background work')}</> : card.source === 'task' ? <><Icon name="clock" size={14}/>{tr('Scheduled task')}</> : card.source === 'chat' ? <><Icon name="chat" size={14}/>{tr('Chat')}</> : <><Icon name="refresh" size={14}/>{tr('Loop · {0}', [everyShort(card.everyMs ?? 0)])}</>;
   const where = card.folder || card.meta ? <div className="bcard__where">{card.folder ? <><Icon name="folder" size={14}/>{card.folder}</> : null}{card.folder && card.meta ? ' · ' : ''}{card.meta ? tr(card.meta.text, card.meta.params) : null}</div> : null;
   const button = (action: BoardAction, variant: 'primary' | 'secondary' | 'ghost') => {
+    if (closedAfar(card, action)) return null;
     const a = ACTION[action];
     const off = busy || (action === 'run-again' && !canRun);
     return <Btn key={action} size="sm" variant={variant} icon={variant === 'ghost' ? undefined : a.icon} disabled={off} title={action === 'run-again' && !canRun ? tr('Load a model first') : undefined} onClick={() => run(card, action)}>{tr(a.label)}</Btn>;
   };
-  const iconFor = (action: BoardAction, label?: string) => <IconBtn key={action} name={ACTION[action].icon ?? 'x'} title={tr(label ?? ACTION[action].label)} disabled={busy} onClick={() => run(card, action)}/>;
+  const iconFor = (action: BoardAction, label?: string) => closedAfar(card, action) ? null : <IconBtn key={action} name={ACTION[action].icon ?? 'x'} title={tr(label ?? ACTION[action].label)} disabled={busy} onClick={() => run(card, action)}/>;
   const canDeleteTask = card.source === 'task' && !card.busy && !!onDeleteTask;
 
   let actions: ReactNode;
@@ -217,7 +223,7 @@ export function TaskBoard({ query, canRun, onViewResult, onDeleteTask, owner = '
         return <section key={col.id} className={`bcol bcol--${col.id}`} data-tone={col.tone} aria-labelledby={headId}>
           <div className="bcol__head"><span className="bcol__dot" aria-hidden="true"/><h2 className="bcol__name" id={headId}>{tr(col.name)}</h2><span className="bcol__count" aria-label={tr('{0} cards', [cards.length])}>{cards.length}</span></div>
           {col.hint ? <p className="bcol__hint">{tr(col.hint)}</p> : null}
-          {cards.map(card => <Card key={card.key} card={card} now={now} busy={!!busy[card.key]} canRun={canRun} run={run} openMenu={openMenu} onDeleteTask={onDeleteTask}/>)}
+          {cards.map(card => <Card key={card.key} card={{ ...card, menu: card.menu.filter(action => !closedAfar(card, action)) }} now={now} busy={!!busy[card.key]} canRun={canRun} run={run} openMenu={openMenu} onDeleteTask={onDeleteTask}/>)}
           {!cards.length ? <p className="bcol__empty">{ready ? tr(q && total ? 'No matching cards.' : 'Nothing here right now.') : tr('Loading tasks…')}</p> : null}
         </section>;
       })}

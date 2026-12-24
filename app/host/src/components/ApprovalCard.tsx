@@ -5,6 +5,7 @@ import { Btn, Icon } from './ui';
 import { askQuestion, askSub, askIcon } from '../lib/ask';
 import { resolveTool, useStore } from '../lib/store';
 import { alwaysAllow, approvalDetail, pendingApprovals } from '../lib/approvals';
+import { isRemote } from '../lib/cereb-remote';
 import { QuestionCard } from './QuestionCard';
 import type { AgentAsk } from '../lib/agent-ask';
 import type { ToolCall } from '../lib/types';
@@ -29,7 +30,8 @@ export function ApprovalCard({ messageId, tool: t }: {
     const highRisk = t.scope === 'shell' || t.ask?.id === 'delete' || t.ask?.id === 'run-program' || t.ask?.id === 'run-script' || t.ask?.id === 'run-steps' || t.ask?.id === 'install';
     // The operator asked for a real "always" (2026-12-13): the file the gate reads is written by the
     // gateway, and this very call is approved so the turn keeps going.
-    const always = t.name.startsWith('mcp__')
+    // Cereb patch 0051: from afar, once or deny only; "always" writes the poste's gate file.
+    const always = t.name.startsWith('mcp__') && !isRemote()
         ? <Btn size="sm" onClick={() => { void alwaysAllow(t.name).then(() => resolveTool(messageId, t.id, true)); }}>{tr("Always allow")}</Btn>
         : null;
     if (t.ask)

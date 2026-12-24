@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { endPreviewDeferral } from './recovery';
 import { hydrateInitialUiResume, saveUiResumeSnapshot } from './ui-resume';
+import { homeScreen, isAdminDoor, offersScreen, otherDoor } from './cereb-remote';
 
 export const ROUTES = [
   'setup',
@@ -31,11 +32,13 @@ export function parseLocation(hash: string): Location {
   const first = segments[0] as Route | undefined;
   // Chat is the landing screen; an unknown or retired route (a stale #/launch
   // bookmark) falls back to it rather than rendering nothing.
-  const route: Route = first && (ROUTES as readonly string[]).includes(first) ? first : 'chat';
+  const known: Route = first && (ROUTES as readonly string[]).includes(first) ? first : 'chat';
+  // Cereb patch 0051: the screens of the page's door.
+  const route: Route = offersScreen(known) ? known : homeScreen();
   const query = new URLSearchParams(queryPart ?? '');
   if (route === 'settings') query.set('settings', '1');
   return {
-    route: route === 'settings' ? 'chat' : route,
+    route: route === 'settings' ? homeScreen() : route,
     param: segments[1] ?? null,
     query,
   };
@@ -43,7 +46,8 @@ export function parseLocation(hash: string): Location {
 
 export function useLocation(): Location {
   const [loc, setLoc] = useState<Location>(() => {
-    hydrateInitialUiResume(endPreviewDeferral);
+    // Cereb patch 0051: the screen left last time may be a conversation, which the administration does not have.
+    if (!isAdminDoor()) hydrateInitialUiResume(endPreviewDeferral);
     const initial = parseLocation(window.location.hash);
     normalise(initial);
     return initial;
@@ -68,7 +72,7 @@ export function useLocation(): Location {
 function normalise(loc: Location): void {
   const raw = window.location.hash.replace(/^#\/?/, '');
   const first = raw.split('?')[0].split('/').filter(Boolean)[0];
-  if (first === 'settings') {
+  if (first === 'settings' || (first && !offersScreen(first))) {
     window.history.replaceState(null, '', locationHref(loc));
   } else if (first && !(ROUTES as readonly string[]).includes(first)) {
     window.history.replaceState(null, '', `#/${loc.route}`);
@@ -86,6 +90,9 @@ function normalise(loc: Location): void {
  */
 export function navigate(route: Route, param?: string, query?: Record<string, string>) {
   const next = route === 'settings' ? settingsHref(window.location.hash) : locationHref({route, param: param ?? null, query: new URLSearchParams(query)});
+  // Cereb patch 0051: a click may open the other door, in its own tab; an address (an old bookmark) never leaves its own.
+  const door = otherDoor(route);
+  if (door) { window.open(`${door}/${next}`, `cereb-${door.split(':').pop()}`); return; }
   navigateHash(next, route !== 'settings');
 }
 

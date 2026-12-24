@@ -1791,6 +1791,13 @@ html[data-motion='reduced'] .ws__session .navsession__working svg {
   line-height: 1.5;
 }
 
+/* Cereb patch 0051: iPhone zooms the page on a field under 16px, and a finger misses a 29px button. */
+@media (pointer: coarse) {
+  .app .composer .st-composer textarea { font-size: 16px; }
+  .app .composer .st-composer__bar > .composer-add,
+  .app .composer .st-composer__bar > .composer-mic { width: 40px; height: 40px; }
+}
+
 /* Composer text/PDF attachment chips matching photo chip density */
 .composer-attachments {
   display: flex;

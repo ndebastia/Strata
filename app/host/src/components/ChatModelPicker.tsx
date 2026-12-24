@@ -10,10 +10,27 @@ import type { ModelVariant } from '../lib/types';
 import { sizeGb } from '../lib/format';
 import { contextTokens } from '../lib/experience';
 import { nativeAction, useNative } from '../lib/native';
+import { isDaily } from '../lib/cereb-remote';
 /** The loaded model is shared by all chats; switching uses the existing lifecycle gates. */
 export function ChatModelPicker() {
+    if (isDaily()) return <RemoteModelChoice />;
+    return <PosteChatModelPicker />;
+}
+function PosteChatModelPicker() {
     const native = useNative(), remote = useStore(s => s.remoteModel);
     return native?.instances.length && !remote ? <NativeChatModelPicker /> : <LegacyChatModelPicker />;
+}
+/** Cereb patch 0051: from afar and on :8080 the chat runs on the gateway's model and shows no model control at all (operator,
+ * 2026-12-21); the menu would load a poste model, open the Models screen or the API settings, all closed to a
+ * remote page. The single API connection, the gateway, is chosen once so the turn never falls to the engine. */
+function RemoteModelChoice() {
+    const providers = useStore(s => s.providers), remote = useStore(s => s.remoteModel);
+    const picks = (providers?.connections ?? []).flatMap(c => c.models.map(m => ({ connectionId: c.id, modelId: m.id })));
+    const current = picks.some(p => p.connectionId === remote?.connectionId && p.modelId === remote?.modelId);
+    useEffect(() => {
+        if (!current && picks.length === 1) selectRemoteModel(picks[0]);
+    }, [current, picks.length]);
+    return null;
 }
 function NativeChatModelPicker() {
     const native = useNative(), providers = useStore(s => s.providers), streaming = useStore(s => s.streaming);

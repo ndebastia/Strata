@@ -2,6 +2,7 @@ import { bindingFor, bindingEqual, eventBinding, type Binding } from './shortcut
 /** Shared action descriptors for keyboard shortcuts, palette and chat commands. */
 import type { IconName } from '../components/ui';
 import type { Route } from './router';
+import { offersCommand } from './cereb-remote';
 import {
   exportConversation, getState, go, newSession, pushToast,
   selectSession,
@@ -67,7 +68,8 @@ export function getCommands(): AppCommand[] {
     { id: 'theme', label: dark ? 'Switch to light theme' : 'Switch to dark theme', keywords: 'appearance colours', icon: dark ? 'sun' : 'moon', group: 'Session', run: () => setTheme(dark ? 'light' : 'dark') },
 
   ];
-  return commands.map(c=>({...c,binding:bindingFor(c.id,c.key?{key:c.key,mod:true,shift:!!c.shift,alt:!!c.alt}:null)}));
+  // Cereb patch 0051: a palette or a shortcut offers what its page does, no more.
+  return commands.filter(c => offersCommand(c.id, c.group)).map(c=>({...c,binding:bindingFor(c.id,c.key?{key:c.key,mod:true,shift:!!c.shift,alt:!!c.alt}:null)}));
 }
 export function runCommand(command: AppCommand | string) {
   const action = typeof command === 'string' ? getCommands().find(c => c.id === command) : command;

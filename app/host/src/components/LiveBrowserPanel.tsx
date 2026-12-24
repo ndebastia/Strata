@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { tr } from '../lib/i18n';
 import type { PreviewArtifact } from '../lib/artifacts';
 import { setBrowserViewport, type BrowserViewState } from '../lib/browser-view';
+import { isRemote } from '../lib/cereb-remote';
 import { Dialog, Icon, IconBtn } from './ui';
 
 function formatAddress(view: BrowserViewState): { icon: 'search' | 'file' | 'shield'; text: string } {
@@ -191,7 +192,8 @@ export function LiveBrowserPanel({
           <span>{addr.text}</span>
         </div>
         <div className="vb-controls">
-          <div className="vb-vp-seg" role="group" aria-label={tr('Browser')}>
+          {/* Cereb patch 0051: each viewport switch starts a browser on the poste; from afar the default stays. */}
+          {isRemote() ? null : <div className="vb-vp-seg" role="group" aria-label={tr('Browser')}>
             <button
               type="button"
               className="vb-vp-btn"
@@ -212,7 +214,7 @@ export function LiveBrowserPanel({
             >
               {tr('Mobile')}
             </button>
-          </div>
+          </div>}
           {view.isLocalStage && view.stageHtml ? (
             <button type="button" className="vb-open-code" onClick={openInCodePreview} title={tr('Open in Preview')}>
               <Icon name="file" size={13}/>

@@ -24,7 +24,9 @@ import { applyPlanFrame, applyQueueFrame, planApprove, queueMessage } from './pl
 import { forkFields, isForkJob, TIME_SKIP_DURATION, timeSkipPrompt, timeSkipTabId, withTimeSkipResult, type TimeSkipFile, type TimeSkipJob, type TimeSkipRun, type TimeSkipVersion } from './time-skip';
 import { PREVIEW_EXAMPLES, type PreviewArtifact } from './artifacts';
 import { lifecyclePolicy } from './lifecycle';
+import { offersScreen, retakeDelay, whenShown } from './cereb-remote';
 import { newestServingState } from './serving-state';
+import { isRemote, remoteMode } from './cereb-remote';
 import { photoData, uploadChatPhotos, photoHistorySlots, pendingChatPhotos, takeChatPhotos, deleteStoredChatPhotos, dropChatPhotoQueue } from './chat-photos';
 import { readHistoryPictures, lostPicturesNote } from './history-pictures';
 import { applyNativeEvent, nativeState } from './native';
@@ -718,7 +720,7 @@ export function setLanguage(language:Language){
 }
 let shellAnnounced = false;
 /** The desktop shell's tray menu follows the app's language; it reads it from a small file the host keeps (no effect in a browser). */
-function rememberShellLanguage(language:Language){api.post('/api/shell/prefs',{language}).catch(()=>undefined);}
+function rememberShellLanguage(language:Language){if(isRemote())return;api.post('/api/shell/prefs',{language}).catch(()=>undefined);}
 /** The shell started on another port than it wanted: the chats and settings saved on that port are not here, so say so once (#3402). */
 async function announcePortNotice(){
   try{
@@ -1223,7 +1225,9 @@ export async function bootstrap() {
       new Promise<never>((_, reject) => { chatsTimer = setTimeout(() => reject(new Error('The chats did not load in time')), bootstrapTiming.timeoutMs); }),
     ]).catch(() => { sessionWriter.enable(); }).finally(() => clearTimeout(chatsTimer));
     // Only what the first screen cannot do without holds up 'live'; the rest is read at the same time and fills in when it arrives.
-    const soft = <T,>(path: string) => getWithRetry<T>(path).catch(() => null);
+    // Cereb patch 0051: from afar the remote filter opens these reads only; the others are the poste's (403).
+    const REMOTE_READS = new Set(['/api/model-providers', '/api/runtime']);
+    const soft = <T,>(path: string) => isRemote() && !REMOTE_READS.has(path) ? Promise.resolve(null) : getWithRetry<T>(path).catch(() => null);
     const late = {
       hardware: soft<Hardware>('/api/hardware'),
       monitor: soft<MonitorState>('/api/monitor'),
@@ -1235,8 +1239,9 @@ export async function bootstrap() {
     const [setup, library, engine, serving, workspaceState] = await Promise.all([
       getWithRetry<SetupState>('/api/setup'),
       getWithRetry<ModelLibrary>('/api/models'),
-      getWithRetry<EngineConfig>('/api/engine'),
-      getWithRetry<ServingState>('/api/serving'),
+      // Cereb patch 0051: the engine and the serving state are the poste's; from afar the chat starts without them.
+      isRemote() ? Promise.resolve(null) : getWithRetry<EngineConfig>('/api/engine'),
+      isRemote() ? Promise.resolve(null) : getWithRetry<ServingState>('/api/serving'),
       getWithRetry<{ workspaces: Workspace[] }>('/api/workspaces'),
     ]);
     set({
@@ -1244,7 +1249,7 @@ export async function bootstrap() {
       setup,
       library: libraryResponse(library),
       engine,
-      serving: newestServingState(state.serving, serving),
+      serving: serving ? newestServingState(state.serving, serving) : state.serving,
       workspacePath: workspaceState.workspaces[0]?.path ?? '',
       workspaces: workspaceState.workspaces,
       activeWorkspace: workspaceState.workspaces.some(w => w.id === state.activeWorkspace) ? state.activeWorkspace : workspaceIdForSession(workspaceState.workspaces, state.sessions.find(s => s.id === state.activeSession)) ?? workspaceState.workspaces[0]?.id ?? null,
@@ -1256,7 +1261,8 @@ export async function bootstrap() {
     void late.providers.then(providers => { if (providers) { applyProviders(providers); alignContextWindows(); } });
     void late.imageModels.then(imageModels => { if (imageModels) set({ imageModels }); });
     void late.runtime.then(runtime => { if (runtime) set({ runtime }); });
-    if (!shellAnnounced) { shellAnnounced = true; void announcePortNotice(); rememberShellLanguage(state.language); }
+    // Cereb patch 0051: the port notice and the tray language belong to the poste's desktop shell.
+    if (!shellAnnounced && !isRemote()) { shellAnnounced = true; void announcePortNotice(); rememberShellLanguage(state.language); }
     closeEvents?.();
     let reconnect = false;
     closeEvents = onEvent(applyEvent, (status) => {
@@ -1271,7 +1277,7 @@ export async function bootstrap() {
       }
       set({ connection: status });
     });
-    if (!setup.complete && !setup.dismissed && !window.location.hash.includes('setup')) navigate('setup');
+    if (offersScreen('setup') && !setup.complete && !setup.dismissed && !window.location.hash.includes('setup')) navigate('setup');
   } catch (err) {
     set({ ready: true, connection: 'offline' });
     pushToast(
@@ -1779,7 +1785,7 @@ export function setChatPreferences(id: string | undefined, preferences: NonNulla
   const sessionId = id ?? newSession().id;
   patchSession(sessionId, s => ({ ...s, preferences: { ...s.preferences, ...preferences } }), false);
   // A mode change applies to the very next tool call of a turn that is already running (a goal and its helpers included).
-  if (preferences.mode && liveTurns.get(sessionId)?.agent) void api.post('/api/chat/mode', { sessionId, mode: preferences.mode }).catch(() => undefined);
+  if (preferences.mode && liveTurns.get(sessionId)?.agent) void api.post('/api/chat/mode', { sessionId, mode: remoteMode(preferences.mode) }).catch(() => undefined);
 }
 export function setPreviewTabClosed(sessionId:string|undefined, artifactId:string, closed:boolean, selected:string|null) {
   if(!sessionId)return;
@@ -2534,7 +2540,8 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
         thinking:state.sessions.find(s=>s.id===sessionId)?.preferences?.thinking??((()=>{/* Inkling-2-Mini's default level is Low (0.2.21), Ling-3.2-Air's is Off (it thinks only when asked), the menu shows the same */const n=nativeState();const i:any=n?.instances.find((x:any)=>x.id===n.defaultId)??n?.instances[0];const is=(arch:string,name:RegExp)=>!state.remoteModel&&!!i&&(i.arch===arch||name.test(String(i.model??i.apiModelId??'')));return is('muse-glimmer',/^(?:muse-glimmer|glimmer-)/i)?'X-High':is('nemochonk',/^nemochonk/i)?'High':is('qwen4exp_q4_lite',/^qwen4-35b-a3b/i)?'High':is('inkling2_loop',/^inkling-2-mini/i)?'Low':is('ling32',/^ling-3\.2-air/i)?'Off':'Medium';})()),
         thinkingBudget:state.sessions.find(s=>s.id===sessionId)?.preferences?.thinkingBudget??0,
         // The Mode menu's choice for this chat, read when the turn starts; the host applies it to the agent.
-        mode:state.sessions.find(s=>s.id===sessionId)?.preferences?.mode??'manual',
+        // Cereb patch 0051: from afar Auto and Cereb ask first (the remote filter refuses them).
+        mode:remoteMode(state.sessions.find(s=>s.id===sessionId)?.preferences?.mode??'manual'),
         // So a skill narrowed to another workspace does not fire here.
         workspaceId: workspaceIdForSession(state.workspaces, state.sessions.find(s => s.id === sessionId)) ?? state.activeWorkspace,
       },
@@ -2719,6 +2726,8 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
     if (reattach && [204, 404].includes((err as { status?: number } | null)?.status ?? 0)) {
       // Nothing to take over (the turn ended and the host no longer holds it): the reply stays as the page had it.
       patchAssistant((m) => ({ ...m, streaming: false }));
+    } else if (retakeTurn(sessionId, err)) {
+      patchAssistant((m) => ({ ...m, streaming: false }));
     } else if ((err as Error).name !== 'AbortError') {
       patchAssistant((m) => ({
         ...m,
@@ -2733,6 +2742,7 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
     flushWaiting();
     // A cancelled or failed turn is still worth keeping.
     flushSessions();
+    if (turnFinished) retakes.delete(sessionId);
     if (turnFinished && state.autoChatTitle && shouldAutoTitle) {
       const sessNow = state.sessions.find(s => s.id === sessionId);
       const reply = sessNow?.messages.find(m => m.id === assistantId);
@@ -2756,6 +2766,19 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
     const next = releasedMessages.get(sessionId)?.shift();
     if (next !== undefined) { if (!releasedMessages.get(sessionId)?.length) releasedMessages.delete(sessionId); setTimeout(() => void sendMessage(next), 0); }
   }
+}
+
+// Cereb patch 0051: a phone that locks cuts the stream while the host goes on answering. The page takes the
+// answer over again once it is shown, instead of saying the generation failed.
+const retakes = new Map<string, number>();
+function retakeTurn(sessionId: string, error: unknown): boolean {
+  const requestId = state.sessions.find(s => s.id === sessionId)?.messages.at(-1)?.requestId;
+  const tries = retakes.get(sessionId) ?? 0;
+  const delay = retakeDelay(error, requestId, tries);
+  if (delay === null) { retakes.delete(sessionId); return false; }
+  retakes.set(sessionId, tries + 1);
+  void whenShown(delay).then(() => { if (!liveTurns.has(sessionId)) return sendMessage('', { reattach: sessionId, requestId }); });
+  return true;
 }
 
 /** Messages the host handed back when a goal ended with some still waiting; sent one after another. */

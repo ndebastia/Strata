@@ -2,6 +2,7 @@ import { tr } from '../lib/i18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Btn, Dialog, type IconName } from './ui';
 import { api } from '../lib/client';
+import { isRemote } from '../lib/cereb-remote';
 import { useImeKeys } from '../lib/ime-keys';
 import { plainFailureText } from '../lib/plain-errors';
 import { compactTokens, elapsed } from '../lib/chat-metrics';
@@ -220,7 +221,8 @@ export function SubagentRow({ agent: a, now = Date.now(), sessionId, record, onR
         {!panel && (a.status === 'failed' || a.steps?.length || messages.length) ? <Btn size="sm" onClick={showLog}>{tr('View log')}</Btn> : null}
         {canMessage && !panel && <Btn size="sm" aria-expanded={writing} onClick={() => setWriting(v => !v)}>{tr('Message this helper')}</Btn>}
         {sessionId && canStop && <Btn size="sm" variant="danger" disabled={stopping} onClick={() => void stop()}>{tr(stopping ? 'Stopping…' : 'Stop helper')}</Btn>}
-        {panel && sessionId && <Btn size="sm" variant="ghost" onClick={() => void openNativeWindow()}>{tr('Open window')}</Btn>}
+        {/* Cereb patch 0051: the helper window opens on the poste's desktop, never from afar. */}
+        {panel && sessionId && !isRemote() && <Btn size="sm" variant="ghost" onClick={() => void openNativeWindow()}>{tr('Open window')}</Btn>}
         {sessionId && !canStop && <Btn size="sm" variant="ghost" disabled={updating || busy}
           onClick={() => void changeArchive(archived ? 'restore' : 'archive')}>{tr(archived ? 'Restore' : 'Archive')}</Btn>}
         {onRemove && !canStop && <Btn size="sm" variant="ghost" disabled={updating || busy} onClick={onRemove}>{tr('Remove')}</Btn>}

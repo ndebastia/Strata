@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { api } from './client';
+import { isRemote } from './cereb-remote';
 
 export interface BrowserViewport {
   width: number;
@@ -111,6 +112,8 @@ export function useBrowserView(sessionId: string | undefined): BrowserViewState 
 }
 
 export async function setBrowserViewport(sessionId: string, preset: 'desktop' | 'tablet' | 'mobile'): Promise<void> {
+  // Cereb patch 0051: a new viewport starts a browser on the poste; the remote filter refuses it.
+  if (isRemote()) return;
   const res = await api.post<{ state: BrowserViewState | null }>('/api/visual-browser/viewport', { sessionId, preset });
   if (res?.state) applyBrowserViewEvent(res.state);
 }

@@ -40,7 +40,8 @@ test('the ui catalogs have the same keys and placeholders in all nine languages,
 
 // ---------------------------------------------------------------------------------------------------------------- #4725
 test('#4725 the pending approvals of a chat are listed oldest first, and nothing else is', async () => {
-  const { pendingApprovals } = await load('lib/approvals.ts');
+  // Cereb patch 0051: approvals.ts imports cereb-remote, which a lone transform cannot resolve.
+  const { pendingApprovals } = await withI18n('approvals.ts');
   const tool = (id, state) => ({ id, name: 'write', state });
   const session = { messages: [
     { id: 'm1', tools: [tool('a', 'done'), tool('b', 'proposed')] },
