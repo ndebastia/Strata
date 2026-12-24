@@ -2190,6 +2190,15 @@ async function api(req, res, path, method, url) {
   }
 
   // The folder a chat works in, and opening its files by path (notes-split-agent8.md).
+  if (path === '/api/state' && method === 'GET') {
+    // Cereb (patch 0023): the page asks its own origin, the gateway owns the measurement.
+    try {
+      const answer = await fetch(cerebGateway() + '/api/state', { signal: AbortSignal.timeout(4000) });
+      return json(res, answer.status, await answer.json());
+    } catch (e) {
+      return error(res, 503, 'Cereb gateway did not answer: ' + String(e?.message ?? e));
+    }
+  }
   if (path === '/api/chat/folder' && method === 'GET') {
     const id = url.searchParams.get('sessionId') ?? '';
     return json(res, 200, { folder: chatFolders.info(id), default: workspaces[0]?.path ?? WORKSPACE });
