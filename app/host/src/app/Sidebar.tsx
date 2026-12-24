@@ -23,6 +23,8 @@ import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from '../components
 import { workspaceIdForSession } from '../lib/session-workspace';
 import { Brand } from '../components/Brand';
 import { CerebState } from '../components/CerebState';
+import { CerebCollections, CollectionItems, useCollections } from '../components/CerebCollections';
+import { loose } from '../lib/cereb-collections';
 import { SidebarUpdateCard } from '../components/SidebarUpdateCard';
 import { DownloadsDock } from '../components/DownloadsPanel';
 import { addWorkspace, deleteDamagedChat, deleteSession, go, isUnread, liveChatIds, moveSession, pickWorkspace, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, togglePin, toggleRail, setTheme, useStore } from '../lib/store';
@@ -149,7 +151,10 @@ export function Sidebar({ containerRef }: {
     const q = query.trim().toLowerCase();
     const matchesQuery = (s: Session) => !q || `${sessionTitle(s)} ${s.messages.map(m => m.content).join(' ')}`.toLowerCase().includes(q);
     const sortSessions = (a: Session, b: Session) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt.localeCompare(a.updatedAt);
-    const matching = sessions.filter(s => (!s.archived || !!q) && matchesQuery(s)).sort(sortSessions);
+    // Cereb patch 0064: a chat in a collection is listed there; a search looks through all of them.
+    const collections = useCollections(!isAdminDoor() && (!isRemote() || operator));
+    const listed = sessions.filter(s => (!s.archived || !!q) && matchesQuery(s)).sort(sortSessions);
+    const matching = q ? listed : loose(listed, collections);
     const allMatching = sessions.filter(matchesQuery).sort(sortSessions);
     function openMenu(id: string, trigger: HTMLElement) { menuTrigger.current = trigger; setMenuId(id); }
     function closeMenu() { setMenuId(null); menuTrigger.current?.focus(); }
@@ -168,6 +173,7 @@ export function Sidebar({ containerRef }: {
                         closeSearch();
                     }
                 }}/><IconBtn name="x" title={tr("Close chat search")} onClick={closeSearch}/></div> : <><span className="navgroup__label">{tr(workspaces.length <= 1 ? 'Chats' : 'Workspaces')}</span><div className="ws__tools"><button ref={searchTrigger} type="button" className="st-btn st-btn--icon" aria-label={tr("Search chats")} title={tr("Search chats")} onClick={() => setSearchOpen(true)}><Icon name="search" size={18}/></button>{isRemote() ? null : <IconBtn name="folder-plus" title={tr("Add a workspace folder")} onClick={() => { void pickWorkspace().then(path => path ? addWorkspace(path) : undefined); }}/>}</div></>)}</div>
+          {q ? null : <CerebCollections sessions={listed} kept={collections} active={location.route === 'chat' ? activeSession : null} onOpen={selectSession} onMenu={openMenu}/>}
           {workspaces.length <= 1 && workspaces[0]?.id === 'root' ? (() => {
                 const w = workspaces[0];
                 const rows = matching;
@@ -228,6 +234,7 @@ export function Sidebar({ containerRef }: {
       <button role="menuitem" className="menu__item" onClick={() => { setName(sessionTitle(menuSession)); setNavOpen(false); setRenameId(menuId); setMenuId(null); }}><Icon name="pencil"/>{tr("Rename")}</button>
       <button role="menuitem" className="menu__item" onClick={() => { togglePin(menuId); closeMenu(); }}><Icon name="pin"/>{tr(menuSession.pinned ? 'Unpin' : 'Pin')}</button>
       {tr(workspaces.length > 1 ? <button role="menuitem" className="menu__item" disabled={working.has(menuId)} title={working.has(menuId) ? tr("This chat is still working. Stop it or wait for it to finish, then move it.") : undefined} onClick={() => { const from = workspaceIdForSession(workspaces, menuSession); setMoveTo(workspaces.find(w => w.id !== from)?.id ?? ''); setNavOpen(false); setMoveId(menuId); setMenuId(null); }}><Icon name="folder"/>{tr("Move to workspace…")}</button> : null)}
+      {isRemote() && !operator ? null : <CollectionItems session={menuSession} kept={collections} onDone={closeMenu}/>}
       <button role="menuitem" className="menu__item menu__item--danger" onClick={() => { setNavOpen(false); setDeleteId(menuId); setMenuId(null); }}><Icon name="trash"/>{tr("Delete chat")}</button>
     </FloatingMenu> : null)}
     <Dialog open={!!renameId} compact title={tr("Rename chat")} onClose={() => setRenameId(null)} actions={<><Btn onClick={() => setRenameId(null)}>{tr("Cancel")}</Btn><Btn variant="primary" disabled={!name.trim()} onClick={() => {

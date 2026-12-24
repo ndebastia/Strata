@@ -6383,6 +6383,10 @@ textarea {
 
 /* Cereb patch 0059: the reasons of a thumb down take their own line, each a finger wide. */
 .cereb-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+.cereb-collections { margin-bottom: 10px; }
+.cereb-collections__ask { padding: 8px 10px; border: 1px solid var(--st-line); border-radius: 10px; margin-bottom: 6px; }
+.cereb-collections__ask p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.cereb-collections__ask .row { gap: 6px; }
 .cereb-reasons .st-btn { background: transparent; border: 1px solid var(--st-line); color: inherit; font-weight: 500; }
 @media (hover: none) {
   .st-msg__actions:has(.cereb-reasons) { flex-wrap: wrap !important; }
