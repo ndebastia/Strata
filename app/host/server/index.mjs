@@ -657,6 +657,8 @@ runHousekeeping();
 const housekeepingTimer = setInterval(runHousekeeping, 6 * 3600_000);
 housekeepingTimer.unref?.();
 const chatFolders = createChatFolders({ file: join(store.DATA_DIR, 'chat-folders.json') });
+// Cereb (patch 0026): the last folder the operator chose; a NEW chat opens there.
+let cerebLastFolder = null;
 /* The person's own rules for every answer (#5084): the AGENTS.md the Harness reads in agent mode, added to the plain chat paths' prompt too. */
 const userRules = createUserRules({ file: rulesFile(store.DATA_DIR) });
 /** Where a chat's files are: its chosen folder, else the folder its agent worked in, else the default workspace (chat-files.mjs). One source for every file route. */
@@ -2201,7 +2203,7 @@ async function api(req, res, path, method, url) {
   }
   if (path === '/api/chat/folder' && method === 'GET') {
     const id = url.searchParams.get('sessionId') ?? '';
-    return json(res, 200, { folder: chatFolders.info(id), default: workspaces[0]?.path ?? WORKSPACE });
+    return json(res, 200, { folder: chatFolders.info(id) ?? cerebLastFolder?.folder ?? null, default: workspaces[0]?.path ?? WORKSPACE });
   }
   if (path === '/api/chat/folder' && method === 'POST') {
     const body = await readBody(req);
@@ -2209,7 +2211,7 @@ async function api(req, res, path, method, url) {
     if (!id) return error(res, 400, 'sessionId is required');
     if (agent.isRunning(id)) return error(res, 409, 'This chat is still working. Stop it or wait for it to finish, then choose the folder.');
     if (body.path === null || body.path === '') { chatFolders.clear(id); return json(res, 200, { folder: null }); }
-    try { return json(res, 200, { folder: chatFolders.set(id, body.path) }); } catch (e) { return error(res, 400, e.message); }
+    try { cerebLastFolder = { folder: chatFolders.set(id, body.path) }; return json(res, 200, { folder: cerebLastFolder.folder }); } catch (e) { return error(res, 400, e.message); }
   }
   if (path === '/api/files/open' && method === 'POST') {
     const body = await readBody(req);
