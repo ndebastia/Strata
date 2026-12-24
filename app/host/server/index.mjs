@@ -108,6 +108,7 @@ import { proxyCompletion } from './inference.mjs';
 import { apiPath } from './api-paths.mjs';
 import { appHostAnswers, findFreePort, listenProblem } from './ports.mjs';
 import { copyTree } from './copy-tree.mjs';
+import { nameApart, namesApart } from './cereb-workspaces.mjs'; // Cereb patch 0061
 import { validateChatImages } from './chat-images.mjs';
 import { createTimeSkip, measureFolder, timeskipRevisionMessage, imageTypeOf, forgetTrial } from './timeskip.mjs';
 
@@ -671,7 +672,7 @@ function loadWorkspaces() {
   return [{ id: 'root', name: WORKSPACE_NAME, path: WORKSPACE }];
 }
 
-let workspaces = loadWorkspaces();
+let workspaces = namesApart(loadWorkspaces());
 /* The folder each chat works in ("Select a folder"): the agent's working folder and sandbox for that chat. */
 const chatAttachments = createAttachments();
 const nativeDrops = createNativeDrops();
@@ -2400,7 +2401,7 @@ async function api(req, res, path, method, url) {
     }
     const ws = {
       id: `ws_${Math.random().toString(36).slice(2, 8)}`,
-      name: basename(target) || target,
+      name: nameApart(target, workspaces),
       path: target,
     };
     workspaces = [...workspaces, ws];
