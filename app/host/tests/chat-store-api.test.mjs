@@ -138,6 +138,6 @@ test('a chat file the host cannot read is listed over HTTP, and its delete clear
     assert.deepEqual(after.damaged, [], 'the deleted id is gone from the list at once, with no restart');
     assert.deepEqual(after.newer, ['s_next']);
     assert.deepEqual(after.chats.map(c => c.id), ['s_ok'], 'the healthy chat is untouched');
-    assert.deepEqual(await readdir(join(home, 'data', 'chats')), ['index.json', 's_next.json', 's_ok.json'], 'the file is unlinked');
+    assert.deepEqual(await readdir(join(home, 'data', 'chats')), ['deleted.json', 'index.json', 's_next.json', 's_ok.json'], 'the file is unlinked, its id kept by patch 0033');
   } finally { await h.stop(); await rm(home, { recursive: true, force: true }).catch(() => {}); }
 });

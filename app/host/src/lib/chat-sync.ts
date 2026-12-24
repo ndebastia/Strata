@@ -25,7 +25,7 @@ export function createHttpTransport(fetchImpl: typeof fetch = (...args) => fetch
     throw new TransportError(message, res.status, code);
   }
   return {
-    async list() { return await (await call('GET', '/api/chats')).json() as { chats: HostChatEntry[]; damaged?: string[]; newer?: string[] }; },
+    async list() { return await (await call('GET', '/api/chats')).json() as { chats: HostChatEntry[]; damaged?: string[]; newer?: string[]; deleted?: string[] }; },
     async get(id) {
       try {
         const data = await (await call('GET', `/api/chats/${encodeURIComponent(id)}`)).json() as { rev: number; session: Session };
@@ -154,10 +154,12 @@ export async function hydrateChats(opts: {
     }
     // Chats only this page has (made while the host was being read): kept, and saved when the writer starts.
     const hostIds = new Set(list.chats.map(c => c.id));
-    const onlyHere = opts.current.filter(s => !hostIds.has(s.id));
+    // Cereb (patch 0033): a chat deleted in another window is not kept here, nor brought back from the last-moment copy.
+    const gone = new Set(list.deleted ?? []);
+    const onlyHere = opts.current.filter(s => !hostIds.has(s.id) && !gone.has(s.id));
     const sessions = [...onlyHere, ...merged];
     const recovered = takeLastMomentCopy(browser, sessions, revs);
-    return { sessions: recovered.sessions, revs, offline: false, moved, failed, recovered: recovered.ids, damaged: list.damaged ?? [], newer: list.newer ?? [] };
+    return { sessions: recovered.sessions.filter(s => !gone.has(s.id)), revs, offline: false, moved, failed, recovered: recovered.ids.filter(id => !gone.has(id)), damaged: list.damaged ?? [], newer: list.newer ?? [] };
   } catch (e) {
     if (isTransportError(e)) return { sessions: opts.current, revs: new Map(), offline: true, moved, failed, recovered: [], damaged: [], newer: [] };
     throw e;

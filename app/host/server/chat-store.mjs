@@ -21,7 +21,7 @@ import { join } from 'node:path';
 
 export const CHAT_FORMAT = 1;
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
-const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d|index|import|conflicts)(\.|$)/i;
+const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d|index|import|conflicts|deleted)(\.|$)/i;
 const KEEP_CONFLICTS = 5;
 
 export class ChatStoreError extends Error {
@@ -59,6 +59,10 @@ export function createChatStore({ dir, io = realIo, privateDir = () => {}, now =
   const damaged = new Set();
   const newer = new Set();   // chats saved by a newer Strata (format above CHAT_FORMAT): listed, never deleted or overwritten (#5421 review)
   const NEWER_TEXT = 'This chat was saved by a newer version of Strata. Update Strata to open it.';
+  // Cereb (patch 0033): deleted ids, so a page that still holds a deleted chat cannot save it back (15 chats on 2026-12-14).
+  const deleted = new Map();   // id -> deletedAt
+  const KEEP_DELETED = 2000;
+  const DELETED_TEXT = 'This chat was deleted.';
 
   const fileOf = id => join(root, `${id}.json`);
   const bytesOf = text => Buffer.byteLength(text, 'utf8');
@@ -98,6 +102,11 @@ export function createChatStore({ dir, io = realIo, privateDir = () => {}, now =
         map.set(id, entryOf(id, Number(parsed.rev) || 1, parsed.session, statSync(fileOf(id)).size));
       } catch { damaged.add(id); }
     }
+    try {
+      const parsed = JSON.parse(readFileSync(join(root, 'deleted.json'), 'utf8'));
+      // A file put back by hand wins over its record: the person wants that chat again.
+      if (parsed?.v === CHAT_FORMAT && Array.isArray(parsed.chats)) for (const e of parsed.chats) if (e && validChatId(e.id) && !map.has(e.id)) deleted.set(e.id, String(e.at ?? ''));
+    } catch { /* nothing deleted yet */ }
     index = map;
   }
   loadSync();
@@ -123,6 +132,13 @@ export function createChatStore({ dir, io = realIo, privateDir = () => {}, now =
     catch { indexDirty = true; /* only a list: it is rebuilt from the files when it does not match */ }
   }
 
+  async function writeDeleted() {
+    while (deleted.size > KEEP_DELETED) deleted.delete(deleted.keys().next().value);
+    const chats = [...deleted].map(([id, at]) => ({ id, at }));
+    try { await writeAtomic(join(root, 'deleted.json'), JSON.stringify({ v: CHAT_FORMAT, chats }), { sync: true }); }
+    catch { /* the delete stands; only a later save of this id from another page could bring it back */ }
+  }
+
   async function keepDisplaced(id, rev) {
     try {
       await io.mkdir(conflictsDir, { recursive: true });
@@ -139,7 +155,7 @@ export function createChatStore({ dir, io = realIo, privateDir = () => {}, now =
     /** The chats, newest first. */
     list() {
       const chats = [...index.values()].sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')) || a.id.localeCompare(b.id));
-      return { v: CHAT_FORMAT, chats, damaged: [...damaged], newer: [...newer] };
+      return { v: CHAT_FORMAT, chats, damaged: [...damaged], newer: [...newer], deleted: [...deleted.keys()] };
     },
     has: id => index.has(id),
     rev: id => index.get(id)?.rev ?? 0,
@@ -161,6 +177,8 @@ export function createChatStore({ dir, io = realIo, privateDir = () => {}, now =
       if (!session || typeof session !== 'object' || Array.isArray(session) || session.id !== id) return Promise.reject(new ChatStoreError('The chat does not match its id.', 400, 'bad-chat'));
       const body = sessionText.trim();
       return queue(async () => {
+        // Checked in the queue: a delete queued before this save has run by now.
+        if (deleted.has(id)) throw new ChatStoreError(DELETED_TEXT, 410, 'deleted');
         const current = index.get(id);
         const rev = (current?.rev ?? 0) + 1;
         let conflict = false;
@@ -198,6 +216,9 @@ export function createChatStore({ dir, io = realIo, privateDir = () => {}, now =
         // A chat the start-up read could not parse is in `damaged`, never in `index`: its file is now gone,
         // so the list must forget it too, or the page keeps showing an id with nothing behind it (#5421).
         damaged.delete(id);
+        deleted.delete(id);
+        deleted.set(id, now().toISOString());
+        await writeDeleted();
         await writeIndex();
         return { id, removed: had };
       });
@@ -208,7 +229,7 @@ export function createChatStore({ dir, io = realIo, privateDir = () => {}, now =
       for (const session of Array.isArray(sessions) ? sessions : []) {
         const id = session?.id;
         if (!validChatId(id)) { failed.push({ id: String(id ?? ''), error: 'not a chat id' }); continue; }
-        if (index.has(id)) { skipped.push(id); continue; }
+        if (index.has(id) || deleted.has(id)) { skipped.push(id); continue; }
         try { await this.save(id, JSON.stringify(session)); imported.push(id); }
         catch (e) { failed.push({ id, error: e.message, code: e.code }); if (e.code === 'disk-full') break; }
       }

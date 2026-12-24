@@ -125,7 +125,7 @@ export interface HostChatEntry { id: string; rev: number; createdAt?: string | n
 
 /** What the page asks of the host about chats (chat-sync.ts makes the real one; a test passes a fake). */
 export interface ChatTransport {
-  list(): Promise<{ chats: HostChatEntry[]; damaged?: string[]; newer?: string[] }>;
+  list(): Promise<{ chats: HostChatEntry[]; damaged?: string[]; newer?: string[]; deleted?: string[] }>;
   get(id: string): Promise<{ rev: number; session: Session } | null>;
   put(id: string, text: string, baseRev: number | null, opts?: { durable?: boolean }): Promise<{ rev: number; conflict: boolean }>;
   remove(id: string): Promise<void>;
@@ -171,6 +171,8 @@ export interface SessionWriterOptions {
   retryMs?: number;
   /** Counts a serialisation of one chat; for tests. */
   onSerialize?: (session: Session) => void;
+  /** Cereb (patch 0033): the host refused a chat because it was deleted (410); the page drops its copy. */
+  onGone?: (id: string) => void;
   /** Called after every pass, with what was saved and which chats the host did not take. */
   onResult?: (result: SaveResult) => void;
   /** The chats the host already has: [id, rev]. Only these (and chats this writer saved) are ever removed from it. */
@@ -293,6 +295,11 @@ export function createSessionWriter(options: SessionWriterOptions) {
         revs.set(s.id, saved.rev); known.add(s.id); sent.set(s.id, meta); cache.set(s, meta); failedIds.delete(s.id);
         written++;
       } catch (error) {
+        if ((error as { status?: number } | null)?.status === 410) {
+          known.delete(s.id); sent.delete(s.id); revs.delete(s.id); failedIds.delete(s.id);
+          options.onGone?.(s.id);
+          continue;
+        }
         // The host keeps the last good file of this chat; the chat stays whole in memory and is tried again.
         failedIds.add(s.id);
         failed.push({ id: s.id, reason: failureReason(error), message: error instanceof Error ? error.message : String(error) });

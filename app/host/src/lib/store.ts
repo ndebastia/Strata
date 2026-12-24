@@ -1560,6 +1560,11 @@ const sessionWriter = createSessionWriter({
   delayMs: 15_000,
   maxDelayMs: 30_000,
   enabled: false,   // on once the host's chats have been read (loadChatsFromHost), so an older copy here never replaces a newer file
+  // Cereb (patch 0033): the host refused a chat another window deleted; it leaves this window too (a running turn finishes first).
+  onGone: (id: string) => {
+    if (liveTurns.has(id)) return;
+    set({ sessions: state.sessions.filter(s => s.id !== id), ...(state.activeSession === id ? { activeSession: null } : {}) });
+  },
   // Nothing is trimmed to fit (#5192). A chat the host cannot write keeps its last file and stays whole here; it is reported and
   // tried again. A host that does not answer is retried quietly: that is the app being down, not a full disk.
   onResult: (result: SaveResult) => {
