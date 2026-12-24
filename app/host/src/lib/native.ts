@@ -43,7 +43,8 @@ export function refreshNative(force=false):Promise<void>{
  if(forced){if(again)return forced;again=true;return forced.then(()=>{again=false;return refreshNative(true);});}
  forced=read(true).finally(()=>{forced=null;});return forced;
 }
-const POLL_MS=2500,RUNNING_POLL_MS=1000;
+// Cereb (patch 0019): 10 s idle; each read starts a Control process on the host (measured 2026-12-13).
+const POLL_MS=10000,RUNNING_POLL_MS=1000;
 let users=0,timeout:ReturnType<typeof setTimeout>|null=null,watching=false;
 const hidden=()=>typeof document!=='undefined'&&document.visibilityState==='hidden';
 /** How long until the next poll: quicker while a download or load is running, none while the window is hidden (it reads again the moment it is shown). */

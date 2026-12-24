@@ -61,7 +61,8 @@ const schedule = () => {
   if (timer) clearTimeout(timer);
   timer = null;
   if (!users || failed && !value.items.length) return;
-  timer = setTimeout(async () => { await refreshDownloads(); schedule(); }, value.active ? 1500 : 8000);
+  // Cereb (patch 0019): 30 s when nothing downloads; each read starts a Control process on the host.
+  timer = setTimeout(async () => { await refreshDownloads(); schedule(); }, value.active ? 1500 : 30000);
 };
 /** The background downloads, refreshed every 1.5 s while one is running and every 8 s otherwise, from any screen. */
 export function useDownloads(): DownloadList {

@@ -52,9 +52,9 @@ test('the host pushes its native state and the page takes it at once', () => {
 });
 
 test('the poll is quick while a job runs, normal otherwise, and stops while the window is hidden', () => {
-  assert.equal(lib.nativePollDelay(null), 2500);
+  assert.equal(lib.nativePollDelay(null), 10000, 'Cereb patch 0019: 10 s while nothing runs');
   assert.equal(lib.nativePollDelay(stateWith([job({})], {})), 1000);
-  assert.equal(lib.nativePollDelay(stateWith([job({}, 'done')])), 2500);
+  assert.equal(lib.nativePollDelay(stateWith([job({}, 'done')])), 10000);
   assert.equal(lib.nativePollDelay(stateWith([job({})]), true), null);
 });
 

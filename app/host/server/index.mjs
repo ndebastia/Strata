@@ -2642,7 +2642,8 @@ async function api(req, res, path, method, url) {
 `);
     };
     const attached = agent.attach({ chatId: b.sessionId, requestId: typeof b.requestId === 'string' ? b.requestId : null, onFrame: write, signal: controller.signal });
-    if (!attached) return error(res, 404, 'There is no turn to take over.', { code: 'no-turn' });
+    // Cereb (patch 0019): nothing to take over is an answer, not a missing route.
+    if (!attached) { res.writeHead(204); res.end(); return undefined; }
     await Promise.race([attached.ended, new Promise(r => controller.signal.addEventListener('abort', r, { once: true }))]);
     if (!res.writableEnded) res.end();
     return undefined;

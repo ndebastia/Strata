@@ -2674,7 +2674,7 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
     );
   } catch (err) {
     flushWaiting();
-    if (reattach && (err as { status?: number } | null)?.status === 404) {
+    if (reattach && [204, 404].includes((err as { status?: number } | null)?.status ?? 0)) {
       // Nothing to take over (the turn ended and the host no longer holds it): the reply stays as the page had it.
       patchAssistant((m) => ({ ...m, streaming: false }));
     } else if ((err as Error).name !== 'AbortError') {

@@ -39,7 +39,10 @@ async function refresh() {
 
 /** Ask now (after an action), instead of waiting for the next tick. */
 export function refreshBoard() { void refresh(); }
-const pollBoard = () => { if (!isHidden()) void refresh(); };
+// Cereb (patch 0019): every third tick (12 s) when nothing runs and nothing waits, every tick (4 s) otherwise.
+let boardTicks = 0;
+const boardBusy = () => !!shared.pending?.length || shared.tasks.some(t => t.status === 'running');
+const pollBoard = () => { boardTicks += 1; if (!isHidden() && (boardBusy() || boardTicks % 3 === 0)) void refresh(); };
 const onBoardVisibility = () => { if (!isHidden() && listeners.size) void refresh(); };
 
 function subscribe(listener: () => void) {

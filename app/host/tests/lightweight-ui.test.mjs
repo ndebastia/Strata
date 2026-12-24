@@ -199,7 +199,7 @@ test('useNative selector stability & hidden-window poll pause', async () => {
   const secondSlice = useNative(selectVer);
   assert.equal(Object.is(firstSlice, secondSlice), true, 'narrow selector returns identical primitive across GPU metrics ticks');
 
-  assert.equal(nativePollDelay(baseState, false), 2500);
+  assert.equal(nativePollDelay(baseState, false), 10000, 'Cereb patch 0019: 10 s while nothing runs');
   assert.equal(nativePollDelay(baseState, true), null, 'polling pauses completely while document is hidden');
 });
 
