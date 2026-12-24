@@ -20,6 +20,9 @@ const env={...process.env,HOME:home,USERPROFILE:home,STRATA_HOME:home,STRATA_SET
 if(process.platform==='win32'&&env.PSModulePath){const ps7=p=>{const l=p.toLowerCase().replace(/\//g,'\\');return l.includes('\\powershell\\')&&!l.includes('\\windowspowershell\\');};env.PSModulePath=env.PSModulePath.split(';').filter(p=>p&&!ps7(p)).join(';');}
 /* A test that never finishes fails after STRATA_TEST_TIMEOUT_MS (default 10 minutes) instead of holding the whole run for ever; extra arguments (a reporter, --test-name-pattern) go to node --test. */
 const timeout=Number(process.env.STRATA_TEST_TIMEOUT_MS)||600000;
-const child=spawn(process.execPath,['--test',`--test-timeout=${timeout}`,...process.argv.slice(2),...files],{cwd:root,stdio:'inherit',env});
+/* Cereb patch 0043: the tests are written in English; Node 21+ would give them the computer's language through `navigator`
+   (a test's `navigator ??= {language:'en'}` then no longer applies). Inline, so a copy of this runner needs no other file. */
+const englishNavigator='data:text/javascript,'+encodeURIComponent("const n=globalThis.navigator;Object.defineProperty(globalThis,'navigator',{configurable:true,writable:true,value:{language:'en-US',languages:['en-US'],userAgent:n?.userAgent??'Node.js',platform:n?.platform??process.platform,hardwareConcurrency:n?.hardwareConcurrency??1}});");
+const child=spawn(process.execPath,['--import',englishNavigator,'--test',`--test-timeout=${timeout}`,...process.argv.slice(2),...files],{cwd:root,stdio:'inherit',env});
 child.on('error',error=>{console.error(error.message);process.exitCode=1;});
 child.on('exit',(code,signal)=>{process.exitCode=code??(signal?1:0);});
