@@ -546,7 +546,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     { id: 'subagent', config: { maxActiveSubagents: slots > 0 ? Math.max(slots, MIN_LOCAL_HELPERS) : DEFAULT_API_HELPERS } },
     // Manual asks before a change runs, so the person sees one Approve/Deny card and nothing has happened yet.
     // Its web question names the search service the person chose (a keyed one only when its key is saved), and the person's switch skips the question.
-    ...(gate ? [{ insert: [{ id: 'strata-gate', name: GATE_PLUGIN, config: { web: { provider: SEARCH_NAMES[keyed ?? 'builtin'], skipAsk: tools.webWithoutAsking === true }, blocked: tools.blockedFolders ?? [] } }] }] : []),
+    ...(gate ? [{ insert: [{ id: 'strata-gate', name: GATE_PLUGIN, config: { web: { provider: SEARCH_NAMES[keyed ?? 'builtin'], skipAsk: tools.webWithoutAsking === true }, blocked: tools.blockedFolders ?? [], ...cerebSandbox(mcp) } }] }] : []),
     // Compaction decides from what the model server measured, and its summary requests always fit the window (plugins/strata-context.mjs).
     { insert: [{ id: 'strata-context', name: CONTEXT_PLUGIN, config: contextOptimizer?.enabled ? { contextOptimizer } : {} }] },
     ...(workingMemory ? [{ insert: [
@@ -584,6 +584,12 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
 }
 
 /** Find the route for a chat's model choice. */
+/** Cereb (patch 0018): the sandbox tool of the Cereb server, when it is mounted (approval-free; patch 0029 confines the rest). */
+export function cerebSandbox(rows) {
+  const row = rows.find(r => /(^|-)cereb$/.test(String(r.config?.serverName ?? '')));
+  return row ? { sandbox: { tool: `mcp__${row.config.serverName}__run_shell` } } : {};
+}
+
 export function routeFor(profile, choice) {
   if (!choice) return profile.defaultRoute;
   if (choice.connectionId) return profile.routes.find(r => r.kind === 'api' && r.connectionId === choice.connectionId && r.modelId === choice.modelId) ?? null;

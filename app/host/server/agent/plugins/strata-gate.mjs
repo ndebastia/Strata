@@ -613,7 +613,9 @@ export function apply(ctx, config = {}) {
     }
     if (preset === PLAN_PRESET) return planDecision(exec) ?? next();
     if (preset !== MANUAL_PRESET) return next();
-    const gate = manualDecision(exec, { provider: web.provider });
+    const gate = String(exec.name ?? '') === String(config.sandbox?.tool ?? '')
+        ? null
+        : manualDecision(exec, { provider: web.provider });
     if (!gate) return next();
     if (gate.web) {
       // The person's switch, or a yes already given in this chat: no question.
