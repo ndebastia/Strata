@@ -21,6 +21,7 @@ import { bindingFor, bindingKeys, useBindings } from '../lib/shortcut-bindings';
 import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from '../components/ui';
 import { workspaceIdForSession } from '../lib/session-workspace';
 import { Brand } from '../components/Brand';
+import { CerebState } from '../components/CerebState';
 import { SidebarUpdateCard } from '../components/SidebarUpdateCard';
 import { DownloadsDock } from '../components/DownloadsPanel';
 import { addWorkspace, deleteDamagedChat, deleteSession, go, isUnread, liveChatIds, moveSession, pickWorkspace, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, togglePin, toggleRail, setTheme, useStore } from '../lib/store';
@@ -150,6 +151,7 @@ export function Sidebar({ containerRef }: {
     <aside className="nav" ref={containerRef} aria-label={tr("Main navigation")} aria-modal={navOpen && compact ? true : undefined} role={navOpen && compact ? 'dialog' : undefined} tabIndex={-1}>
       <div className="nav__top">{tr(!collapsed ? <a className="nav__brand" href={href('chat')} aria-label={tr("Strata — open chat")}><Brand variant="lockup" height={28} decorative className="nav__brand-lockup"/></a> : null)}<button type="button" className="nav__collapse" aria-label={tr(collapsed ? 'Show sidebar' : 'Hide sidebar')} title={tr(collapsed ? 'Show sidebar' : 'Hide sidebar')} onClick={handleToggleSidebar}><Icon name="panel" size={20}/></button></div>
       <div className="nav__scroll">
+        <CerebState collapsed={collapsed}/>
         <button className="st-btn st-btn--primary nav-new" aria-label={tr("New chat")} title={tr("New chat")} onClick={() => runCommand('new')}><Icon name="new-chat" size={18}/><span className="nav__rail-hide">{tr("New chat")}</span></button>
         {tr(collapsed ? <button type="button" className="navitem nav__search-rail" title={tr("Search chats")} aria-label={tr("Search chats")} onClick={() => setRecentOpen(true)}><Icon name="search"/></button> : null)}
         {tr(collapsed ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'} unread={!working.has(session.id) && isUnread(session, activeSession)}/>))}</div> : null)}
