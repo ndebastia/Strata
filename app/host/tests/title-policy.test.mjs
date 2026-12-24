@@ -43,7 +43,8 @@ test('the title route answers null before it sends the request, so the page keep
   const source = readFileSync(fileURLToPath(new URL('../server/index.mjs', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
   const route = source.slice(source.indexOf("path === '/api/chat/title'"), source.indexOf("remoteModel?.connectionId", source.indexOf("path === '/api/chat/title'")));
   const skip = route.indexOf('skipAutoTitle(instance)');
-  const send = route.indexOf('/v1/chat/completions');
+  // Cereb patch 0007: the base URL (gateway or engine) carries /v1, the request names /chat/completions.
+  const send = route.indexOf('/chat/completions');
   assert.ok(skip > 0 && send > skip, 'the check comes before the request');
   assert.match(route, /return json\(res, 200, \{ title: null \}\)/);
 });

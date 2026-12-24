@@ -2589,11 +2589,12 @@ async function api(req, res, path, method, url) {
     if (instance && skipAutoTitle(instance)) return json(res, 200, { title: null });   // one slot: the request would replace the chat the agent works in (title-policy.mjs)
     if (instance) {
       try {
-        const r = await fetch(`http://127.0.0.1:${instance.port}/v1/chat/completions`, {
+        const r = await fetch(`${process.env.CEREB_GATEWAY_URL || `http://127.0.0.1:${instance.port}/v1`}/chat/completions`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${instance.key}` },
           signal: AbortSignal.timeout(10000),
-          body: JSON.stringify({ model: instance.apiModelId, messages, temperature: 0.2, reasoning_effort: 'none', max_tokens: 24, stream: false }),
+          body: JSON.stringify({ model: instance.apiModelId, messages, temperature: 0.2, reasoning_effort: 'none', max_tokens: 24, stream: false,
+            ...(process.env.CEREB_GATEWAY_URL ? { metadata: { cereb_utility: true } } : {}) }),
         });
         if (!r.ok) return json(res, 200, { title: null });
         const payload = await r.json().catch(() => null);
@@ -2776,7 +2777,7 @@ async function api(req, res, path, method, url) {
                 : ({ off: 'none', max: 'high' }[thinkKey] ?? (thinkKey === 'xhigh' ? 'high' : thinkKey));
             const tBudget = Number.isInteger(body.thinkingBudget) && body.thinkingBudget > 0 ? Math.min(body.thinkingBudget, 262144) : 0;
             endpoint = {
-              baseUrl: `http://127.0.0.1:${instance.port}/v1`,
+              baseUrl: process.env.CEREB_GATEWAY_URL || `http://127.0.0.1:${instance.port}/v1`,
               apiKey: instance.key,
               modelId: instance.apiModelId,
               label: instance.label,

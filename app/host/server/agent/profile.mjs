@@ -324,6 +324,18 @@ const THINKING_COMPAT = { supportsStore: false, thinkingFormat: 'chat-template',
 // the same request hides the missing answer and can take six model calls to report it.
 const AGENT_RETRY_POLICY = { mode: 'normal', retryableCodes: ['RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT'], backoff: {} };
 
+/**
+ * The address a local route actually calls: Cereb's gateway when the stack declares one.
+ *
+ * Every surface answers through the gateway (operator, 2026-12-10: the model answers only
+ * through the debug method, never through a surface). The launcher sets CEREB_GATEWAY_URL;
+ * without it this host keeps its own engine address, and the engine serves reads either way.
+ */
+function cerebRoute(baseUrl) {
+  const declared = String(process.env.CEREB_GATEWAY_URL ?? '').trim();
+  return declared || baseUrl;
+}
+
 function hasEnabledSkills(skillsDir) {
   if (!skillsDir || !existsSync(skillsDir)) return true;
   try {
@@ -387,7 +399,8 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     providers[route] = {
       displayName: inst.label ? `Strata (local) ${inst.label}` : 'Strata (local)',
       api: 'openai-completions',
-      baseURL: inst.baseUrl,
+      baseURL: cerebRoute(inst.baseUrl),
+      ...(process.env.CEREB_GATEWAY_URL ? { cacheRetention: 'long' } : {}),
       apiKeyEnv: keyEnv,
       retryPolicy: AGENT_RETRY_POLICY,
       // A long prompt read sends only SSE comments, which pi-ai's OpenAI client drops, so its 300 s stream-idle timer would cut the
@@ -406,7 +419,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     };
     addCompaction(route, inst.modelId, context, localOutputBudget(context));
     slots = Math.max(slots, Number.isFinite(inst.slots) && inst.slots >= 1 ? Math.floor(inst.slots) : 1);
-    const shaped = addShaped(route, providers[route], inst.baseUrl);
+    const shaped = addShaped(route, providers[route], providers[route].baseURL);
     routes.push({ route, fp: fingerprint(providers[route], env[keyEnv]), kind: 'local', connectionName: 'this computer', instanceId: inst.id, modelId: inst.modelId, arch: inst.arch ?? null, name: inst.label || inst.modelId, contextWindow: context, vision: !!inst.vision, ...(shaped ? { shaped } : {}) });
   });
 
@@ -432,6 +445,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
       displayName: conn.name,
       api: protocol,
       baseURL,
+      ...(isCerebGateway(conn) || baseURL === process.env.CEREB_GATEWAY_URL ? { cacheRetention: 'long' } : {}),   // Cereb patch 0007: every request names its session
       retryPolicy: AGENT_RETRY_POLICY,
       ...(conn.apiKey || keyless ? { apiKeyEnv: keyEnv } : {}),
       ...(protocol === 'openai-completions' ? { compat: format === 'strata' ? THINKING_COMPAT : {
