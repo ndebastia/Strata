@@ -3126,6 +3126,9 @@ server.on('error', error => {
 });
 server.listen(PORT, HOST, () => {
   if (process.send) process.send({ type: 'strata-ready', port: PORT });
+  // Cereb (patch 0022): the Harness boots with the host (28 s measured), not with the first message.
+  // The route is the chat's API connection (STRATA_TASK_REMOTE_MODEL, connection:model): with no local model there is no default route.
+  if (process.env.STRATA_AGENT_WARM === '1') { const named = String(process.env.STRATA_TASK_REMOTE_MODEL ?? ''), at = named.indexOf(':'); agent.warm(at > 0 ? { connectionId: named.slice(0, at), modelId: named.slice(at + 1) } : null).then(() => console.log('agent · Harness started with the host'), e => console.warn(`agent · the Harness did not start with the host: ${e?.message ?? e}`)); }
   // Engines a lost owner left behind (an earlier crash, an older version): ended after a PID + start time + command-line check.
   if (control && process.env.STRATA_PACKAGED === '1') control.cleanup().catch(() => {});
   // #8065: sharing the person switched on stays on after a restart (the switch is off on a fresh install and after they turned it off).
