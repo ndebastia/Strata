@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { FloatingMenu } from './FloatingMenu';
 import { DictationControl } from './DictationControl';
 import { CerebCall } from './CerebCall';
-import { remoteMode } from '../lib/cereb-remote';
+import { isRemote, remoteMode } from '../lib/cereb-remote';
 import { chatModeOf } from '../lib/cereb-mode';
+import { CEREB_AUTO, cerebEffort, onCerebGateway } from '../lib/cereb-effort';
 import { ModeDuotoneIcon } from './ModeDuotoneIcon';
 import { Btn, Dialog, Icon, ErrorNotice, type IconName } from './ui';
 import { MOD } from '../lib/commands';
@@ -109,11 +110,15 @@ export function ComposerControls({ session, onPreview, onAttach, onAttachFile, o
     const isQwen4Active = (!remoteModel && !!nativeModel && (isQwen4Model(nativeModel.arch, nativeModel.model) || isQwen4Model(null, nativeModel.apiModelId))) || (!!apiModel && /^qwen4-35b-a3b/i.test(apiModel.id));
     const isNemoActive = (!remoteModel && !!nativeModel && (nativeModel.arch === 'nemochonk' || /^nemochonk/i.test(nativeModel.model) || /^nemochonk/i.test(nativeModel.apiModelId ?? ''))) || (!!apiModel && /^nemochonk/i.test(apiModel.id));
     const isGlimmerActive = (!remoteModel && !!nativeModel && (nativeModel.arch === 'muse-glimmer' || /^(?:muse-glimmer|glimmer-)/i.test(nativeModel.model) || /^(?:muse-glimmer|glimmer-)/i.test(nativeModel.apiModelId ?? ''))) || (!!apiModel && /^(?:muse-glimmer|glimmer-)/i.test(apiModel.id));
-    const activeEfforts = isGlimmerActive ? GLIMMER_EFFORT_MENU : isNemoActive ? nemoEfforts : isHy4Active ? hy4Efforts : isLingActive ? lingEfforts : isQwen4Active ? qwen4Efforts : efforts;
+    const baseEfforts = isGlimmerActive ? GLIMMER_EFFORT_MENU : isNemoActive ? nemoEfforts : isHy4Active ? hy4Efforts : isLingActive ? lingEfforts : isQwen4Active ? qwen4Efforts : efforts;
+    // Cereb patch 0058: on the gateway Auto comes first and is the default; from afar the effort is Auto, its button hidden.
+    const cerebRoute = !!remoteModel && onCerebGateway(providers?.connections.find(c => c.id === remoteModel.connectionId)?.baseUrl);
+    const activeEfforts = cerebRoute ? [CEREB_AUTO, ...baseEfforts] : baseEfforts;
     const mode = modes.find(m => m.value === chatModeOf(session?.preferences?.mode ?? defaultMode)) ?? modes[0];
     const selectedThinking = (isQwen4Active || isGlimmerActive) && !session ? defaultThinking : session?.preferences?.thinking;
     const mappedThinking = (isQwen4Active || isGlimmerActive) && selectedThinking === 'Max' ? 'X-High' : selectedThinking;
-    const effort = mappedThinking && activeEfforts.includes(mappedThinking) ? mappedThinking : (isGlimmerActive ? GLIMMER_DEFAULT_EFFORT_MENU : isQwen4Active ? QWEN4_DEFAULT_EFFORT_MENU : isHy4Active ? 'High' : isNemoActive ? 'High' : isInklingActive ? 'Low' : isLingActive ? 'Off' : 'Medium');
+    const cerebChoice = cerebRoute ? cerebEffort(mappedThinking, true, isRemote()) : undefined;
+    const effort = cerebChoice && activeEfforts.includes(cerebChoice) ? cerebChoice : cerebRoute ? CEREB_AUTO : mappedThinking && activeEfforts.includes(mappedThinking) ? mappedThinking : (isGlimmerActive ? GLIMMER_DEFAULT_EFFORT_MENU : isQwen4Active ? QWEN4_DEFAULT_EFFORT_MENU : isHy4Active ? 'High' : isNemoActive ? 'High' : isInklingActive ? 'Low' : isLingActive ? 'Off' : 'Medium');
     const budget = session?.preferences?.thinkingBudget ?? 0;
     const shortcut = MOD === '⌘' ? '⌘⇧A' : 'Ctrl+Shift+A';
     async function openFile(selected: File | undefined) {
@@ -232,7 +237,7 @@ export function ComposerControls({ session, onPreview, onAttach, onAttachFile, o
     <input ref={folder} type="file" multiple hidden onChange={e => { void addFiles(Array.from(e.target.files ?? []), true); e.target.value = ''; }}/>
     <input ref={previewFile} type="file" hidden onChange={e => { void openFile(e.target.files?.[0]); e.target.value = ''; }}/>
     <button ref={trigger} className="composer-add" aria-label={tr("Add or open")} title={tr("Add or open")} disabled={reading || streaming} aria-haspopup="menu" aria-expanded={menu} onClick={() => { setPreferences(null); setMenu(v => !v); }}><Icon name="plus" size={20}/></button>
-    {<button ref={thinkingTrigger} className="composer-choice composer-effort" disabled={apiOnlyDefault} title={tr(apiOnlyDefault ? "Reasoning uses the API provider’s defaults." : undefined)} aria-label={tr("Reasoning effort: {0}", [apiOnlyDefault ? tr('Provider default') : tr(effort)])} aria-haspopup="menu" aria-expanded={preferences === 'thinking'} onClick={() => { setMenu(false); setPreferences(v => v === 'thinking' ? null : 'thinking'); }}><Icon name="thinking" size={15}/><span>{tr(apiOnlyDefault ? 'Default' : effort)}</span><Icon name="chevron" size={12}/></button>}
+    {isRemote() ? null : <button ref={thinkingTrigger} className="composer-choice composer-effort" disabled={apiOnlyDefault} title={tr(apiOnlyDefault ? "Reasoning uses the API provider’s defaults." : undefined)} aria-label={tr("Reasoning effort: {0}", [apiOnlyDefault ? tr('Provider default') : tr(effort)])} aria-haspopup="menu" aria-expanded={preferences === 'thinking'} onClick={() => { setMenu(false); setPreferences(v => v === 'thinking' ? null : 'thinking'); }}><Icon name="thinking" size={15}/><span>{tr(apiOnlyDefault ? 'Default' : effort)}</span><Icon name="chevron" size={12}/></button>}
     <button ref={modeTrigger} className="composer-choice composer-mode" aria-label={tr("Mode: {0}", [tr(mode.label)])} aria-haspopup="menu" aria-expanded={preferences === 'mode'} onClick={() => { setMenu(false); setPreferences(v => v === 'mode' ? null : 'mode'); }}><ModeDuotoneIcon mode={mode.value} size={15}/><span>{tr(mode.label)}</span><Icon name="chevron" size={12}/></button>
     <span className="spacer"/>
     {tr(!remoteModel && nativeModel?.metrics?.mcp?.servers?.length ? <button className="composer-choice" aria-label={tr("Use connected MCP tools")} aria-pressed={session?.preferences?.useTools === true} onClick={() => session?.preferences?.useTools ? setChatPreferences(session.id, { useTools: false }) : setToolsOpen(true)}><Icon name="skills" size={16}/>{tr("Tools")}{tr(session?.preferences?.useTools ? ' on' : '')}</button> : null)}

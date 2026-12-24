@@ -50,7 +50,7 @@ test('with nothing set, a new chat starts exactly as it did before the setting e
   const { store } = await load();
   const chat = store.newSession();
   assert.deepEqual(chat.preferences.mode, 'auto', 'the composer shows Auto for a chat with no mode (Cereb patch 0057)');
-  assert.deepEqual(chat.preferences.thinking, 'Medium', 'the composer shows Medium for a chat with no effort');
+  assert.deepEqual(chat.preferences.thinking, 'Auto', 'a chat with no effort runs on Auto (Cereb patch 0058)');
   assert.deepEqual(chat.preferences.thinkingBudget, 0, 'the composer shows No limit for a chat with no budget');
 });
 
@@ -77,10 +77,19 @@ test('a default changes new chats only: a conversation already started keeps its
   assert.deepEqual(after.preferences.mode, 'manual', 'the next one takes the new default');
 });
 
+test('the upstream defaults a former save wrote are no choice: a new chat starts on Auto (Cereb patch 0058)', async () => {
+  const { store } = await load({ [PREFS_KEY]: JSON.stringify({ chatDefaults: { mode: 'manual', thinking: 'Medium', thinkingBudget: 0 } }) });
+  const chat = store.newSession();
+  assert.deepEqual(chat.preferences.mode, 'auto');
+  assert.deepEqual(chat.preferences.thinking, 'Auto');
+  const chosen = (await load({ [PREFS_KEY]: JSON.stringify({ chatDefaults: { mode: 'manual', thinking: 'High', thinkingBudget: 0 } }) })).store;
+  assert.deepEqual(chosen.newSession().preferences.mode, 'manual', 'a default the person changed is kept');
+});
+
 test('a stored value the composer cannot offer falls back instead of showing a dead choice', async () => {
   const { store } = await load({ [PREFS_KEY]: JSON.stringify({ chatDefaults: { mode: 'everything-goes', thinking: 'Enormous', thinkingBudget: 999999 } }) });
   const chat = store.newSession();
   assert.deepEqual(chat.preferences.mode, 'auto');
-  assert.deepEqual(chat.preferences.thinking, 'Medium');
+  assert.deepEqual(chat.preferences.thinking, 'Auto');
   assert.deepEqual(chat.preferences.thinkingBudget, 0);
 });

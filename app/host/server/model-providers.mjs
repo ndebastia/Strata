@@ -210,7 +210,7 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
       reasoning: model.reasoning ?? knownThinks(connection, model.id),
     });
     const requested = typeof thinking === 'string' ? thinking.toLowerCase() : '';
-    const choice = efforts === QWEN4_LOCAL_EFFORTS && /^x-?high$/.test(requested) ? 'max' : requested;
+    const choice = efforts === QWEN4_LOCAL_EFFORTS && /^x-?high$/.test(requested) ? 'max' : requested === 'auto' ? 'minimal' : requested;   // Cereb patch 0058: Auto is the table's minimal
     if (efforts && Object.hasOwn(efforts, choice)) {
       const effort = efforts[choice];
       switch (connectionReasoningFormat(connection)) {

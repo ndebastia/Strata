@@ -28,6 +28,7 @@ import { offersScreen, retakeDelay, whenShown } from './cereb-remote';
 import { newestServingState } from './serving-state';
 import { isRemote, remoteMode } from './cereb-remote';
 import { chatModeOf, CHAT_MODES_SEEN } from './cereb-mode';
+import { cerebEffort, onCerebGateway } from './cereb-effort';
 import { photoData, uploadChatPhotos, photoHistorySlots, pendingChatPhotos, takeChatPhotos, deleteStoredChatPhotos, dropChatPhotoQueue } from './chat-photos';
 import { readHistoryPictures, lostPicturesNote } from './history-pictures';
 import { applyNativeEvent, nativeState } from './native';
@@ -241,14 +242,17 @@ export interface ChatDefaults {
 }
 
 export const CHAT_MODE_CHOICES: ChatMode[] = ['manual', 'auto'];   // Cereb patch 0057
-export const CHAT_EFFORT_CHOICES = ['Off', 'Low', 'Medium', 'High', 'Max'];
+export const CHAT_EFFORT_CHOICES = ['Auto', 'Off', 'Low', 'Medium', 'High', 'Max'];   // Cereb patch 0058
 export const CHAT_BUDGET_CHOICES: number[] = [0, 2048, 8192, 32768];
 
-export const CHAT_DEFAULTS: ChatDefaults = { mode: 'auto', thinking: 'Medium', thinkingBudget: 0 };   // Cereb patch 0057: Auto by default
+export const CHAT_DEFAULTS: ChatDefaults = { mode: 'auto', thinking: 'Auto', thinkingBudget: 0 };   // Cereb patches 0057 and 0058: Auto by default
 
 /** Keep only what the composer can actually offer: a hand-edited or older stored value must not leave a chat showing a choice that does nothing. */
 function validChatDefaults(value: unknown): ChatDefaults {
   const raw = (value ?? {}) as Partial<ChatDefaults>;
+  // Cereb patch 0058: every save of the prefs wrote the defaults of its time, so upstream's untouched ones
+  // (Manual, Medium, no budget) are no choice: a browser that saved anything before would never see Auto.
+  if (raw.mode === 'manual' && raw.thinking === 'Medium' && !Number(raw.thinkingBudget)) return CHAT_DEFAULTS;
   const thinking = typeof raw.thinking === 'string' && CHAT_EFFORT_CHOICES.includes(raw.thinking) ? raw.thinking : CHAT_DEFAULTS.thinking;
   return {
     mode: CHAT_MODES_SEEN.includes(String(raw.mode)) ? chatModeOf(raw.mode) : CHAT_DEFAULTS.mode,
@@ -2538,7 +2542,8 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
         useTools:state.sessions.find(s=>s.id===sessionId)?.preferences?.useTools===true,
         // A chat set to plain talk (preferences.agent === false) never runs a tool: the host answers it directly.
         ...(state.sessions.find(s=>s.id===sessionId)?.preferences?.agent===false?{agent:false}:{}),
-        thinking:state.sessions.find(s=>s.id===sessionId)?.preferences?.thinking??((()=>{/* Inkling-2-Mini's default level is Low (0.2.21), Ling-3.2-Air's is Off (it thinks only when asked), the menu shows the same */const n=nativeState();const i:any=n?.instances.find((x:any)=>x.id===n.defaultId)??n?.instances[0];const is=(arch:string,name:RegExp)=>!state.remoteModel&&!!i&&(i.arch===arch||name.test(String(i.model??i.apiModelId??'')));return is('muse-glimmer',/^(?:muse-glimmer|glimmer-)/i)?'X-High':is('nemochonk',/^nemochonk/i)?'High':is('qwen4exp_q4_lite',/^qwen4-35b-a3b/i)?'High':is('inkling2_loop',/^inkling-2-mini/i)?'Low':is('ling32',/^ling-3\.2-air/i)?'Off':'Medium';})()),
+        // Cereb patch 0058: Auto on the gateway unless the chat picked a level, always Auto from afar; elsewhere Auto is the model's default.
+        thinking:cerebEffort(state.sessions.find(s=>s.id===sessionId)?.preferences?.thinking, onCerebGateway(state.providers?.connections.find(c=>c.id===state.remoteModel?.connectionId)?.baseUrl), isRemote())??((()=>{/* Inkling-2-Mini's default level is Low (0.2.21), Ling-3.2-Air's is Off (it thinks only when asked), the menu shows the same */const n=nativeState();const i:any=n?.instances.find((x:any)=>x.id===n.defaultId)??n?.instances[0];const is=(arch:string,name:RegExp)=>!state.remoteModel&&!!i&&(i.arch===arch||name.test(String(i.model??i.apiModelId??'')));return is('muse-glimmer',/^(?:muse-glimmer|glimmer-)/i)?'X-High':is('nemochonk',/^nemochonk/i)?'High':is('qwen4exp_q4_lite',/^qwen4-35b-a3b/i)?'High':is('inkling2_loop',/^inkling-2-mini/i)?'Low':is('ling32',/^ling-3\.2-air/i)?'Off':'Medium';})()),
         thinkingBudget:state.sessions.find(s=>s.id===sessionId)?.preferences?.thinkingBudget??0,
         // The Mode menu's choice for this chat, read when the turn starts; the host applies it to the agent.
         // Cereb patch 0051: from afar Auto and Cereb ask first (the remote filter refuses them).

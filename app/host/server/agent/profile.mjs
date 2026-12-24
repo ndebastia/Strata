@@ -252,7 +252,7 @@ export const DSV41_LOCAL_EFFORTS = Object.freeze({ off: 'none', low: 'low', medi
 export const isQwen4ModelId = id => /^qwen4-35b-a3b/i.test(String(id ?? ''));
 export const QWEN4_LOCAL_EFFORTS = Object.freeze({ off: null, low: 'low', medium: 'high', high: 'high', max: 'xhigh' });
 /** The menu's words to the Harness's level names. */
-export const EFFORT_LEVEL = Object.freeze({ off: 'off', minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', max: 'max' });
+export const EFFORT_LEVEL = Object.freeze({ off: 'off', minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', max: 'max', auto: 'minimal' });   // Cereb patch 0058: Auto rides minimal, 'auto' on the gateway (connectionReasoningEfforts)
 /**
  * The thinking levels for a model on OpenRouter: its `reasoning.effort` words (none, low, medium, high, xhigh). A model takes them when its entry in
  * OpenRouter's model list names `reasoning` among its supported parameters; the Harness (pi-ai) writes `reasoning: { effort }` into the request.
@@ -271,7 +271,13 @@ export function connectionReasoningFormat(conn) {
   return 'effort';
 }
 
+/** Cereb patch 0058: a Cereb gateway (the operator's, or a relative's) takes Auto as reasoning_effort "auto" and decides the level itself. */
+export const isCerebGateway = conn => /:(?:8012|88[2-5]\d)(\/|$)/.test(String(conn?.baseUrl ?? ''));
 export function connectionReasoningEfforts(conn, model) {
+  const table = upstreamReasoningEfforts(conn, model);
+  return table && isCerebGateway(conn) && connectionReasoningFormat(conn) === 'effort' ? Object.freeze({ ...table, minimal: 'auto' }) : table;
+}
+function upstreamReasoningEfforts(conn, model) {
   const format = connectionReasoningFormat(conn);
   if (model.reasoning === false || (model.reasoning !== true && conn.reasoningFormat !== format)) return null;
   if (/^hy4-flash/i.test(String(model?.id ?? '')) && (format === 'strata' || format === 'effort')) return HY4_LOCAL_EFFORTS;
