@@ -44,15 +44,15 @@ export function CerebState({ collapsed }: { collapsed: boolean }) {
         const timer = window.setInterval(() => { void load(); }, POLL_MS);
         return () => { alive = false; window.clearInterval(timer); };
     }, []);
-    if (!state) return null;
+    const shown = state ?? 'absent';
     return (
         <div
             role="status"
-            title={`Cereb : ${STATE_TEXT[state]}`}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : undefined, gap: 8, padding: collapsed ? 0 : '0 10px', fontSize: 12 }}
+            title={`Cereb : ${STATE_TEXT[shown]}`}
+            style={{ visibility: state ? undefined : 'hidden', display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : undefined, gap: 8, padding: collapsed ? 0 : '0 10px', fontSize: 12 }}
         >
-            <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, flex: 'none', background: STATE_COLOR[state] }}/>
-            <span className={collapsed ? 'sr-only' : undefined}>{STATE_TEXT[state]}</span>
+            <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, flex: 'none', background: STATE_COLOR[shown] }}/>
+            <span className={collapsed ? 'sr-only' : undefined}>{STATE_TEXT[shown]}</span>
         </div>
     );
 }
