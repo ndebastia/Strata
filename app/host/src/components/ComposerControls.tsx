@@ -44,7 +44,7 @@ const THINKING_BUDGETS: [number, string][] = [[0, 'No limit'], [2048, '2K'], [81
 const textTypes = /\.(txt|md|markdown|csv|tsx?|jsx?|py|json|css|rs|go|sh|html?|ya?ml|toml|xml|log)$/i;
 /** Cereb patch 0056: documents saved to the chat's folder and read there by Cereb's read_document. */
 const DOCUMENT = /\.(pdf|docx?|docm|xlsx?|xlsm|pptx?|pptm|odt|ods|odp|rtf|epub|eml|zip|tsv)$/i;
-const photoTypes = /\.(png|jpe?g|webp|gif|svg|bmp)$/i;
+const photoTypes = /\.(png|jpe?g|webp|gif|svg|bmp|heic|heif)$/i;
 const isPhoto = (file: File) => file.type.startsWith('image/') || photoTypes.test(file.name);
 const photoErrors = new Set([
     'Attach a PNG, JPEG or WebP picture. Other images can be opened in preview.',
