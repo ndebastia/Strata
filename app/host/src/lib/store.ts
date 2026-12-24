@@ -1143,6 +1143,7 @@ function applyEvent(e: StreamEvent) {
       break;
     case 'providers':
       applyProviders(data as unknown as ModelProviders);
+      alignContextWindows();
       break;
     case 'goal':
       if (typeof data.chatId === 'string') applyGoalFrame(data.chatId, data.goal);
@@ -1256,7 +1257,7 @@ export async function bootstrap() {
     void late.hardware.then(hardware => { if (hardware) set({ hardware }); });
     void late.monitor.then(monitor => { if (monitor) set({ monitor }); });
     void late.skills.then(skills => { if (skills) set({ skills }); });
-    void late.providers.then(providers => { if (providers) applyProviders(providers); });
+    void late.providers.then(providers => { if (providers) { applyProviders(providers); alignContextWindows(); } });
     void late.imageModels.then(imageModels => { if (imageModels) set({ imageModels }); });
     void late.runtime.then(runtime => { if (runtime) set({ runtime }); });
     if (!shellAnnounced) { shellAnnounced = true; void announcePortNotice(); rememberShellLanguage(state.language); }
@@ -1637,6 +1638,41 @@ let chatsRead = false;
  * The first read of the chats at start, and again after the host came back: the host's files become the chats shown (the browser's
  * old chats are handed over first, once), then saving starts. A host that does not answer leaves the page as it is.
  */
+/** Cereb (patch 0021): a reply shows the window its model or its own connection declares now (stored windows went stale). */
+function alignContextWindows() {
+  const declared = new Map<string, number>();
+  const byConnection = new Map<string, Map<string, number>>();
+  for (const c of state.providers?.connections ?? []) {
+    const models = new Map<string, number>();
+    for (const m of c.models ?? []) {
+      if (!(m.contextMax && m.contextMax > 0)) continue;
+      models.set(m.name || m.id, m.contextMax);
+      models.set(m.id, m.contextMax);
+      declared.set(m.name || m.id, m.contextMax);
+      declared.set(m.id, m.contextMax);
+    }
+    if (models.size) byConnection.set(String(c.id), models);
+  }
+  if (!declared.size || !state.sessions.length) return;
+  let changed = false;
+  const sessions = state.sessions.map(s => {
+    const models = byConnection.get(String(s.preferences?.remoteModel?.connectionId ?? ''));
+    const windows = models ? [...new Set(models.values())] : [];
+    const fallback = windows.length === 1 ? windows[0] : undefined;
+    let touched = false;
+    const messages = s.messages.map(m => {
+      if (m.role !== 'assistant' || !m.remoteModel) return m;
+      const now = declared.get(String(m.model ?? '')) ?? fallback;
+      if (!now || now === m.contextMax) return m;
+      touched = true;
+      return { ...m, contextMax: now };
+    });
+    if (!touched) return s;
+    changed = true;
+    return { ...s, messages };
+  });
+  if (changed) set({ sessions });
+}
 export async function loadChatsFromHost() {
   if (chatsRead) { await syncChatsFromHost(); return; }
   const result = await hydrateChats({
@@ -1656,6 +1692,7 @@ export async function loadChatsFromHost() {
   const sessions = result.sessions.map(fixSession);
   for (const s of sessions) { const rev = result.revs.get(s.id); if (rev !== undefined && !result.recovered.includes(s.id)) sessionWriter.adopt(s, rev); }
   set({ sessions, damagedChats: result.damaged, newerChats: result.newer });
+  alignContextWindows();
   const resumed = hydrateInitialUiResume(endPreviewDeferral) ?? readUiResume();
   if (!state.activeSession && resumed?.activeSession && sessions.some(s => s.id === resumed.activeSession)) {
     set({ activeSession: resumed.activeSession });
