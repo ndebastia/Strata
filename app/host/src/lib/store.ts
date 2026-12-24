@@ -2540,7 +2540,8 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
       },
       (frame) => {
         // A line from the app itself carries `key` (the English sentence): shown in the person's language.
-        if (frame.type === 'delta' && typeof frame.key === 'string') frame = { ...frame, text: tr(frame.key, Array.isArray(frame.values) ? frame.values : undefined) };
+        // Cereb patch 0046: the translated line keeps the break the host put before it.
+        if (frame.type === 'delta' && typeof frame.key === 'string') frame = { ...frame, text: (/^\s*/.exec(String(frame.text ?? ''))?.[0] ?? '') + tr(frame.key, Array.isArray(frame.values) ? frame.values : undefined) };
         const type = frame.type as string;
         if (type === 'delta' || type === 'reasoning') { queueText(type, String(frame.text ?? '')); return; }
         flushWaiting();
