@@ -50,7 +50,7 @@ function postCompact(url, headers, payload, signal) {
 
 export class GatewayClient {
   #base; #token; #cookie = null; #rpcId = 0; #ws = null; #wsReady = null; #streams = new Map(); #nextStream = 0;
-  #closed = false; #reconnectTimer = null; #onState;
+  #closed = false; #reconnectTimer = null; #reconnectAttempts = 0; #onState;
 
   /**
    * @param {{baseUrl: string, token: string, onState?: (state: 'open'|'closed') => void}} options
@@ -153,7 +153,7 @@ export class GatewayClient {
       const url = `${this.#base.replace(/^http/, 'ws')}/api/remote.mux`;
       const ws = new WebSocket(url, { headers: { cookie: this.#cookie } });
       this.#ws = ws;
-      ws.onopen = () => { this.#wsReady = null; this.#onState('open'); resolve(); };
+      ws.onopen = () => { this.#wsReady = null; this.#reconnectAttempts = 0; this.#onState('open'); resolve(); };
       ws.onmessage = e => this.#onMessage(String(e.data));
       ws.onerror = () => { /* the close handler reports it */ };
       ws.onclose = () => {
@@ -164,12 +164,24 @@ export class GatewayClient {
         if (wasReady) reject(new GatewayError('the agent socket closed before it opened', { code: 'gateway/socket' }));
         if (this.#closed) return;
         // Streams are re-opened by a new socket; a dropped socket must not strand a follower.
+        // A harness restarted by the app is normal: a failed re-open backs off (0.5 s doubling to 30 s) and gives up after 8 tries
+        // with one message per stream, instead of logging the same line about twice a second for as long as it stays down
+        // (measured 2026-11-18: hundreds of "the agent socket could not be re-opened" after a runtime restart).
         clearTimeout(this.#reconnectTimer);
-        if (this.#streams.size) this.#reconnectTimer = setTimeout(() => {
-          this.#ensureSocket().then(() => { for (const s of this.#streams.values()) this.#sendOpen(s); }).catch(() => {
-            for (const s of [...this.#streams.values()]) s.onError?.(new GatewayError('the agent socket could not be re-opened', { code: 'gateway/socket' }));
+        if (!this.#streams.size) return;
+        const waitMs = Math.min(30_000, 500 * 2 ** this.#reconnectAttempts);
+        this.#reconnectAttempts += 1;
+        this.#reconnectTimer = setTimeout(() => {
+          this.#ensureSocket().then(() => {
+            this.#reconnectAttempts = 0;
+            for (const s of this.#streams.values()) this.#sendOpen(s);
+          }).catch(error => {
+            if (this.#reconnectAttempts < 8) return;
+            const gone = new GatewayError(`the agent socket could not be re-opened (${error?.message ?? error})`, { code: 'gateway/socket' });
+            for (const s of [...this.#streams.values()]) s.onError?.(gone);
+            this.#streams.clear();
           });
-        }, 500);
+        }, waitMs);
       };
     });
     return this.#wsReady;

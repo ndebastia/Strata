@@ -1,5 +1,9 @@
+import { readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
 /**
- * The Strata approval gate: a small Harness plugin (plain ESM, no imports, loaded by absolute path from the profile).
+ * The Strata approval gate: a small Harness plugin (plain ESM, Node built-ins only, loaded by absolute path from the profile).
  *
  * Why it exists. The Harness only asks a person when a tool escalates its sandbox. With the sandbox read-only that
  * produced a blocked attempt first (a card full of sandbox and PowerShell errors) and the real Approve/Deny card
@@ -37,6 +41,64 @@ const ADMIN_TOOL = 'mcp__strata-admin__run_as_administrator';
 /** The browser tool server's name in the agent (Settings -> Tools). Looking at the page does not ask; acting on it does. */
 const BROWSER_SERVER = 'mcp__browser__';
 const BROWSER_LOOKING = new Set(['browser_snapshot', 'browser_take_screenshot', 'browser_console_messages', 'browser_network_requests', 'browser_wait_for']);
+
+/**
+ * Tools a connected server has been declared read-only for, from a small JSON file the person owns:
+ * `{ "tools": { "<server>": ["<tool>", ...] } }`, entries being names below `mcp__` without its prefix.
+ * Path: `STRATA_READ_ONLY_TOOLS`, or `<home>/.strata/data/agent/read-only-tools.json`. A missing or unreadable
+ * file grants nothing, which keeps the fail-closed default of this gate.
+ */
+const readOnlyPolicyPath = () => process.env.STRATA_READ_ONLY_TOOLS || join(homedir(), '.strata', 'data', 'agent', 'read-only-tools.json');
+let policyCache = { stamp: '', granted: new Set() };
+/** The full tool names the person declared read-only (cached until the file changes). */
+export function readOnlyPolicy() {
+  const file = readOnlyPolicyPath();
+  let stamp = '';
+  try { stamp = String(statSync(file).mtimeMs); } catch { return new Set(); }
+  if (stamp === policyCache.stamp) return policyCache.granted;
+  const granted = new Set();
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'));
+    for (const [server, tools] of Object.entries(parsed?.tools ?? {})) {
+      if (!Array.isArray(tools)) continue;
+      for (const tool of tools) if (typeof tool === 'string' && tool) granted.add(`mcp__${server}__${tool}`);
+    }
+  } catch { /* an unreadable file grants nothing */ }
+  policyCache = { stamp, granted };
+  return granted;
+}
+/** Whether this call targets a tool the person declared read-only. */
+export const isDeclaredReadOnly = tool => readOnlyPolicy().has(String(tool ?? ''));
+
+/**
+ * Tools the person marked "always allow" on THIS machine: same JSON shape as the
+ * read-only file, path `STRATA_GATE_APPROVALS` or
+ * `<home>/.strata/data/agent/gate-approvals.json`. Manual runs them without a
+ * card; Plan stays read-only whatever the file says, because Plan promises that
+ * nothing changes. Written by `launchers/strata/approve_tool.py`. Measured
+ * 2026-11-21: legitimate camera and memory actions asked on every call.
+ */
+const approvalsPath = () => process.env.STRATA_GATE_APPROVALS || join(homedir(), '.strata', 'data', 'agent', 'gate-approvals.json');
+let approvalsCache = { stamp: '', granted: new Set() };
+/** The full tool names the person marked always-allowed (cached until the file changes). */
+export function alwaysApprovedPolicy() {
+  const file = approvalsPath();
+  let stamp = '';
+  try { stamp = String(statSync(file).mtimeMs); } catch { return new Set(); }
+  if (stamp === approvalsCache.stamp) return approvalsCache.granted;
+  const granted = new Set();
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'));
+    for (const [server, tools] of Object.entries(parsed?.tools ?? {})) {
+      if (!Array.isArray(tools)) continue;
+      for (const tool of tools) if (typeof tool === 'string' && tool) granted.add(`mcp__${server}__${tool}`);
+    }
+  } catch { /* an unreadable file grants nothing */ }
+  approvalsCache = { stamp, granted };
+  return granted;
+}
+/** Whether the person marked this call always-allowed (Manual only). */
+export const isAlwaysApproved = tool => alwaysApprovedPolicy().has(String(tool ?? ''));
 /** Strata's own live sidebar visual browser (`strata-visual-browser`). Looking at the open page does not ask; acting on it does. */
 const VISUAL_BROWSER_SERVER = 'mcp__strata-visual-browser__';
 const VISUAL_BROWSER_LOOKING = new Set(['snapshot', 'screenshot', 'console', 'get_text', 'get_url', 'wait']);
@@ -48,7 +110,7 @@ const MEMORY_LOOKING = new Set(['memory_recall', 'memory_list', 'workspace_searc
 export const READ_ONLY_TOOLS = new Set([
   'read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'skill', 'present', 'lsp',
   'get_goal', 'create_goal', 'update_goal', 'list_agents', 'list_subagent_models', 'job_list', 'job_output',
-  'ask_user_question', 'exit_plan_mode',
+  'ask_user_question', 'exit_plan_mode', 'switch_agent',
   // (web_search and web_fetch are not here: the first use in a chat asks, see webDecision.)
   // Delegation: the child it starts is governed by this same gate.
   'subagent', 'subagent_fork', 'send_message', 'interrupt_agent', 'workflow',
@@ -310,6 +372,45 @@ const clip = (value, max) => {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 };
 
+
+/** Register `switch_agent`, the tool that lets a chat change its own working mode (Cereb extension).
+ *  JSON Schema on purpose: `ctx.tools.register` takes the wire schema, not the spec form `defineTool` compiles,
+ *  and `render` returns a content array (a plain string dies on `content.some`, measured 2026-11-18). */
+function registerSwitchAgent(ctx) {
+  const PRESETS = { plan: 'strata-plan', manual: 'strata-manual' };
+  ctx.tools.register({
+    name: 'switch_agent',
+    description: 'Move this chat to another working mode when the work itself requires it: "plan" (read only) or "manual" (changes ask first). Use it when you were told to plan before acting and the plan is ready to be carried out, or when a read-only chat must finish the task because the person asked for the result. Say which mode you switched to, in one sentence, and why.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        mode: { type: 'string', enum: ['plan', 'manual'], description: 'The mode to switch to.' },
+        reason: { type: 'string', description: 'One short sentence for the person.' },
+      },
+      required: ['mode'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { mode: { type: 'string' }, previous: { type: 'string' } },
+        required: ['mode', 'previous'],
+      },
+      render: (args, value) => [{ type: 'text', text: `mode ${value.previous} -> ${value.mode}` }],
+    },
+    execute(args, exec) {
+      const agent = exec.agent;
+      if (!agent) throw new Error('switch_agent needs a chat');
+      const target = PRESETS[String(args.mode ?? '')];
+      if (!target) throw new Error(`unknown mode: ${args.mode}`);
+      const previous = ctx.permissionPresets.current(agent.session);
+      ctx.permissionPresets.set(agent.session, target);
+      return { mode: String(args.mode), previous };
+    },
+  });
+}
+
 /** The tools that reach the internet. In Manual the first one in a chat asks once; the answer holds for the rest of that chat. */
 export const WEB_TOOLS = new Set(['web_search', 'web_fetch']);
 /** What the model reads when the person says no. Plain words, and it tells the model what to do next. */
@@ -342,6 +443,8 @@ export function manualDecision(exec, options = {}) {
   const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
   if (WEB_TOOLS.has(tool)) return webDecision(exec, options);
   if (READ_ONLY_TOOLS.has(tool)) return null;
+  if (isDeclaredReadOnly(tool)) return null;
+  if (isAlwaysApproved(tool)) return null;
   if (SHELL_TOOLS.has(tool)) {
     if (isReadOnlyShell(args.command)) return null;
     const what = args.description ? clip(args.description, 160) : clip(args.command, 160);
@@ -390,6 +493,7 @@ function visualBrowserDecision(name, args) {
 export function planDecision(exec) {
   const tool = String(exec.name ?? '');
   if (!tool.startsWith('mcp__') || tool.startsWith(LOOK_ONLY_SERVER)) return null;
+  if (isDeclaredReadOnly(tool)) return null;
   if (tool.startsWith(MEMORY_SERVER) && MEMORY_LOOKING.has(tool.slice(MEMORY_SERVER.length))) return null;
   if (tool.startsWith(VISUAL_BROWSER_SERVER) && VISUAL_BROWSER_LOOKING.has(tool.slice(VISUAL_BROWSER_SERVER.length))) return null;
   return { kind: 'deny', reason: 'Plan mode only looks and changes nothing, so it cannot use this tool. Switch to Manual or Bypass to use it.' };
@@ -445,6 +549,13 @@ export function blockedDecision(exec, blocked) {
  */
 export function apply(ctx, config = {}) {
   const web = config.web ?? {};
+
+  // Local extension (Cereb): the chat may move itself between Plan and Manual when the work requires it.
+  // The tool only changes this chat's permission preset; every change to the computer still asks in Manual,
+  // and Bypass stays out of reach: the model never lifts its own approval cards.
+  // Wrapped: a registration failure must never take the gate down with it.
+  try { registerSwitchAgent(ctx); } catch (error) { try { console.warn(`[strata-gate] switch_agent not registered: ${error?.message ?? error}`); } catch { /* logging must never decide a permission */ } }
+
   /** Chats (their first session) where the person said yes to the web. One yes holds for the rest of the chat. */
   const webAllowed = new Set();
   /** A question already on the screen for a chat, so two searches started together share one card. */
