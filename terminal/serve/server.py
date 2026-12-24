@@ -5484,7 +5484,7 @@ INKLING_REWRAP_BUDGET = 512
 INKLING_ANSWER_OPENER = "<|message_model|><|content_text|>"     # what opens the model's text turn (finish_prompt's, the empty-reply retry's)
 
 
-#: Cereb local patch 0006 (launchers/strata/apply_reasoning_prefix.py): the longest reasoning prefix accepted.
+#: Cereb local patch 0006 (tests/core/test_cereb_reasoning_prefix.py): the longest reasoning prefix accepted.
 REASONING_PREFIX_MAX = 400
 
 
