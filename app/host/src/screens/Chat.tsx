@@ -926,7 +926,9 @@ function Composer({ composerRef, loaded, streaming, onSubmit, onKey, session, on
     const ime = useRef(createImeGuard());
     const slashQuery = slashDismissed ? null : slashOpen ? '' : draft.startsWith('/') && !/\s/.test(draft) ? draft.slice(1) : null;
     const matches = slashQuery === null ? [] : commands.filter((c) => c.label.slice(1).startsWith(slashQuery.toLowerCase()));
-    useEffect(() => { setSlashDismissed(false); }, [draft, session?.id]);
+    // Cereb patch 0044: an update that changes nothing still keeps React's nested-update count from resetting; a fast
+    // burst of keys then throws #185 and drops one.
+    useEffect(() => { if (slashDismissed) setSlashDismissed(false); }, [draft, session?.id]);
     useEffect(() => {
         if (slashQuery === null)
             return;
