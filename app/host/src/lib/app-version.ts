@@ -5,7 +5,9 @@
  */
 export function appVersionLabel(app: string | null | undefined, control?: string | null): string | undefined {
   const real = (v: string | null | undefined) => (typeof v === 'string' && v.trim() && v.trim().toLowerCase() !== 'dev' ? v.trim() : undefined);
-  return real(app) ?? real(control) ?? (typeof app === 'string' && app.trim() ? app.trim() : undefined);
+  // Cereb patch 0039: no answer from the app yet is not a source checkout; Control's number would show as the app's.
+  if (typeof app !== 'string') return undefined;
+  return real(app) ?? real(control) ?? (app.trim() ? app.trim() : undefined);
 }
 
 /** Display release badge with a leading `v` for numeric versions (e.g. `0.2.20` -> `v0.2.20`), leaving `dev` unchanged (#6602). */
