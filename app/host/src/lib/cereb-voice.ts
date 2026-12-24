@@ -10,6 +10,7 @@
  */
 // The extension lets node's own test runner load this module (tests/cereb-voice.test.mjs).
 import { gatewayBase, isMobile } from './cereb-remote.ts';
+import type { Spoken } from './cereb-device-voice.ts';
 import type { Recognizer, RecognitionResult } from './dictation';
 
 export const GATEWAY = gatewayBase();
@@ -232,8 +233,8 @@ export function followWritten(read: () => { last?: Written; streaming: boolean }
 }
 
 export interface SpeechDeps {
-    synthesize(chunk: string, signal: AbortSignal): Promise<Blob | null>;
-    play(clip: Blob, signal: AbortSignal): Promise<void>;
+    synthesize(chunk: string, signal: AbortSignal): Promise<Spoken | null>;
+    play(clip: Spoken, signal: AbortSignal): Promise<void>;
     onFirstAsked?(): void;
     onFirstSound?(): void;
 }
@@ -245,7 +246,7 @@ export interface SpeechQueue { add(chunk: string): void; close(): void; done: Pr
  * queue is idle). An abort cancels the clips being made and plays nothing more.
  */
 export function createSpeechQueue(deps: SpeechDeps, signal: AbortSignal): SpeechQueue {
-    const items: { chunk: string; clip?: Promise<Blob | null> }[] = [];
+    const items: { chunk: string; clip?: Promise<Spoken | null> }[] = [];
     let next = 0;
     let closed = false;
     let asked = false;

@@ -4,6 +4,7 @@ import { Btn, IconBtn } from './ui';
 import { CerebMicChoice } from './CerebMicChoice';
 import { getState, sendMessage, stopStreaming } from '../lib/store';
 import { createBargeIn, createTimeline, createVad, GATEWAY, type CallState, markVoiceTurn, type Mic, openMic, micError, sendTimeline, startCall, type Timeline, transcribeClip, followWritten, type Written } from '../lib/cereb-voice';
+import { chooseDeviceVoice, deviceVoice, deviceVoiceChoice, sayOnDevice, withDeviceVoice } from '../lib/cereb-device-voice';
 import { isRemote } from '../lib/cereb-remote';
 
 /**
@@ -58,10 +59,10 @@ function lastMessageId(): string | undefined {
 }
 
 /** Resolves when the operator talks over the voice, or the signal aborts. */
-function talkedOver(mic: Mic, signal: AbortSignal): Promise<void> {
+function talkedOver(mic: Mic, signal: AbortSignal, deaf: () => boolean): Promise<void> {
     return new Promise((resolve) => {
         const detector = createBargeIn();
-        const timer = window.setInterval(() => { if (detector.feed(mic.level(), performance.now())) done(); }, POLL_MS);
+        const timer = window.setInterval(() => { if (!deaf() && detector.feed(mic.level(), performance.now())) done(); }, POLL_MS);
         const done = () => { window.clearInterval(timer); signal.removeEventListener('abort', done); resolve(); };
         signal.addEventListener('abort', done);
     });
@@ -101,6 +102,16 @@ async function keepAwake(signal: AbortSignal): Promise<void> {
     else signal.addEventListener('abort', () => void lock.release(), { once: true });
 }
 
+/** The voice installed on this device that may stand in for the gateway's (patch 0063); null when it has none. */
+function ownVoice(): SpeechSynthesisVoice | null {
+    return typeof speechSynthesis === 'undefined' ? null : deviceVoice(speechSynthesis.getVoices());
+}
+
+/** A phone lets a page speak only after a tap: a silent utterance, said on the tap, opens it. */
+function wakeOwnVoice(): void {
+    if (ownVoice()) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+}
+
 function PhoneIcon() {
     return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -114,12 +125,24 @@ export function CerebCall({ sessionId, streaming }: { sessionId?: string; stream
     const [heard, setHeard] = useState('');
     const [error, setError] = useState('');
     const [opening, setOpening] = useState(false);
+    const [late, setLate] = useState(false);
+    const [device, setDevice] = useState<boolean | null>(() => deviceVoiceChoice());
+    // The canceller of the microphone does not know the device's voice: it is never taken for the person's.
+    const deviceSpeaks = useRef(false);
     const hangup = useRef<(() => void) | null>(null);
     const sent = useRef<string | undefined>(undefined);
     const turn = useRef<{ timeline: Timeline; ear: string | null } | null>(null);
     const active = state !== null && state !== 'ended';
 
+    const choose = (on: boolean) => {
+        chooseDeviceVoice(on);
+        setDevice(on);
+        if (on) wakeOwnVoice();
+    };
+
     const begin = async () => {
+        if (deviceVoiceChoice()) wakeOwnVoice();
+        setLate(false);
         setError('');
         setHeard('');
         setState(null);
@@ -173,11 +196,18 @@ export function CerebCall({ sessionId, streaming }: { sessionId?: string; stream
             },
             follow: (signal, onText) => followWritten(lastWritten, sent.current, signal, onText, { whole: localStorage.getItem('cereb.voice.whole') === '1' }),
             stop: () => { if (getState().streaming) stopStreaming(); },
-            synthesize,
+            synthesize: withDeviceVoice(synthesize, { allowed: () => deviceVoiceChoice() === true, voice: ownVoice, onMissed: () => setLate(true) }),
             // The first sound is marked when the browser plays it, not when the clip is handed over.
-            play: (clip, signal) => play(clip, signal, () => turn.current?.timeline.mark('firstSound')),
+            play: async (piece, signal) => {
+                const heardNow = () => turn.current?.timeline.mark('firstSound');
+                if (!('say' in piece)) return play(piece, signal, heardNow);
+                const voice = ownVoice();
+                if (!voice) return;
+                deviceSpeaks.current = true;
+                await sayOnDevice(piece.say, voice, signal, heardNow).finally(() => { deviceSpeaks.current = false; });
+            },
             mark: (name) => turn.current?.timeline.mark(name),
-            bargeIn: (signal) => talkedOver(mic, signal),
+            bargeIn: (signal) => talkedOver(mic, signal, () => deviceSpeaks.current),
             onState: (next, detail) => {
                 setState(next);
                 if (next === 'ended') {
@@ -215,6 +245,18 @@ export function CerebCall({ sessionId, streaming }: { sessionId?: string; stream
                 <div className="dictation-feedback__actions">
                     {active ? <Btn size="sm" onClick={() => hangup.current?.()}>Raccrocher</Btn> : opening ? null : <Btn size="sm" onClick={() => void begin()}>Rappeler</Btn>}
                 </div>
+                {late && device === null ? (
+                    <div className="dictation-feedback__actions" role="group" aria-label="Voix de secours">
+                        <span className="small">La voix de Cereb tarde. Utiliser celle de cet appareil quand cela arrive ?</span>
+                        <Btn size="sm" onClick={() => choose(true)}>Oui</Btn>
+                        <Btn size="sm" onClick={() => choose(false)}>Non</Btn>
+                    </div>
+                ) : null}
+                {device !== null ? (
+                    <label className="xs muted" title="Une voix française installée sur cet appareil dit la phrase quand celle de Cereb tarde ; rien n'est envoyé ailleurs">
+                        <input type="checkbox" checked={device} onChange={(event) => choose(event.target.checked)} />{' '}Voix de secours de cet appareil
+                    </label>
+                ) : null}
                 <CerebMicChoice />
                 <p className="xs muted dictation-feedback__provider">Voix et écoute locales ; la conversation garde chaque tour.</p>
             </aside>, portalHost) : null}
