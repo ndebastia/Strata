@@ -50,7 +50,8 @@ function AppShell() {
         useStore((s) => s.engine?.engine.version),
     );
     const appVersion = appVersionLabel(setup?.app.version, nativeVer || null);
-    const windowTitle = formatWindowTitle(appVersion, engineVersion);
+    const servingEngine = useNative(n => n?.serving?.engine ?? '');
+    const windowTitle = formatWindowTitle(appVersion, servingEngine || engineVersion);
     useEffect(() => {
         document.title = windowTitle;
         void api.post('/api/shell/title', { title: windowTitle }).catch(() => undefined);

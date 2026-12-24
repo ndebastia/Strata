@@ -85,6 +85,8 @@ async function probeStrata(baseUrl) {
       context: status.context?.native ?? null,
       loaded: status.loaded === true,
       dialects: status.dialects ?? [],
+      // Cereb (patch 0017): the build that answers (a pack may run its own engine), shown in the window title.
+      version: typeof status.engine === 'string' ? status.engine : null,
     };
   } catch {
     return null;
