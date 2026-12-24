@@ -74,6 +74,7 @@ export function ModeDuotoneIcon({ mode, size = 20 }: { mode: ChatMode; size?: nu
           </g>
         </svg>
       );
+    case 'auto':   // Cereb patch 0057
     case 'bypass':
       return (
         <svg className="mode-duo mode-duo--auto" width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">

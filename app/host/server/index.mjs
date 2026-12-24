@@ -2705,7 +2705,7 @@ async function api(req, res, path, method, url) {
   /* The person changed the chat's mode while a turn runs: it applies to the next tool call, goal and helpers included. */
   if (path === '/api/chat/mode' && method === 'POST') {
     const b = await readBody(req);
-    if (typeof b.sessionId !== 'string' || !['manual', 'plan', 'bypass'].includes(b.mode)) return error(res, 400, 'sessionId and mode (manual, plan or bypass) are required');
+    if (typeof b.sessionId !== 'string' || !['manual', 'auto', 'plan', 'bypass'].includes(b.mode)) return error(res, 400, 'sessionId and mode (manual, auto, plan or bypass) are required');
     try { return json(res, 200, await agent.setMode(b.sessionId, b.mode)); } catch (e) { return error(res, e.code === 'mode-unavailable' ? 409 : 502, e.message); }
   }
   if (path === '/api/chat/title' && method === 'POST') {

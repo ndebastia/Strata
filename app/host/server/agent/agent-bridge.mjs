@@ -520,7 +520,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
       throw new AgentUnavailable(`Strata could not set this chat to ${MODE_PRESETS[mode].name} mode, so nothing ran. Try again.`, 'mode-unavailable', e.message);
     }
     // Manual leaves the sandbox open and relies on the Strata gate to ask first. Without the gate it must not start.
-    if (mode === 'manual' && !runtime.gateChecked) {
+    if ((mode === 'manual' || mode === 'auto') && !runtime.gateChecked) {   // Cereb patch 0057: Auto asks through the same gate
       try {
         const probe = await boundedRpc(runtime, 'commands/execute', { agentId: sessionId, line: '/strata-gate', submittedAttachments: [] }, signal);
         if (probe?.result?.kind !== 'success' || !String(probe.result.text ?? '').includes('strata-gate active')) throw new Error('the approval gate is not loaded');
@@ -1931,7 +1931,7 @@ ${note.text}
     if (c?.turn) {
       c.turn.mode = want;
       c.turn.projector.policy = MODE_PRESETS[want].approval;
-      if (want !== 'manual') {
+      if (want !== 'manual' && want !== 'auto') {   // Cereb patch 0057: a card Auto shows still waits for the person
         const helpers = c.turn.children;
         for (const [key, entry] of [...pending.entries()]) {
           if (entry.sessionId !== sessionId && !helpers?.has(entry.sessionId)) continue;

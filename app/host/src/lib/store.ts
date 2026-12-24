@@ -27,6 +27,7 @@ import { lifecyclePolicy } from './lifecycle';
 import { offersScreen, retakeDelay, whenShown } from './cereb-remote';
 import { newestServingState } from './serving-state';
 import { isRemote, remoteMode } from './cereb-remote';
+import { chatModeOf, CHAT_MODES_SEEN } from './cereb-mode';
 import { photoData, uploadChatPhotos, photoHistorySlots, pendingChatPhotos, takeChatPhotos, deleteStoredChatPhotos, dropChatPhotoQueue } from './chat-photos';
 import { readHistoryPictures, lostPicturesNote } from './history-pictures';
 import { applyNativeEvent, nativeState } from './native';
@@ -239,18 +240,18 @@ export interface ChatDefaults {
   thinkingBudget: number;
 }
 
-export const CHAT_MODE_CHOICES: ChatMode[] = ['chat', 'manual', 'plan', 'bypass'];
+export const CHAT_MODE_CHOICES: ChatMode[] = ['manual', 'auto'];   // Cereb patch 0057
 export const CHAT_EFFORT_CHOICES = ['Off', 'Low', 'Medium', 'High', 'Max'];
 export const CHAT_BUDGET_CHOICES: number[] = [0, 2048, 8192, 32768];
 
-export const CHAT_DEFAULTS: ChatDefaults = { mode: 'manual', thinking: 'Medium', thinkingBudget: 0 };
+export const CHAT_DEFAULTS: ChatDefaults = { mode: 'auto', thinking: 'Medium', thinkingBudget: 0 };   // Cereb patch 0057: Auto by default
 
 /** Keep only what the composer can actually offer: a hand-edited or older stored value must not leave a chat showing a choice that does nothing. */
 function validChatDefaults(value: unknown): ChatDefaults {
   const raw = (value ?? {}) as Partial<ChatDefaults>;
   const thinking = typeof raw.thinking === 'string' && CHAT_EFFORT_CHOICES.includes(raw.thinking) ? raw.thinking : CHAT_DEFAULTS.thinking;
   return {
-    mode: CHAT_MODE_CHOICES.includes(raw.mode as ChatMode) ? raw.mode as ChatMode : CHAT_DEFAULTS.mode,
+    mode: CHAT_MODES_SEEN.includes(String(raw.mode)) ? chatModeOf(raw.mode) : CHAT_DEFAULTS.mode,
     thinking,
     thinkingBudget: CHAT_BUDGET_CHOICES.includes(Number(raw.thinkingBudget)) ? Number(raw.thinkingBudget) : CHAT_DEFAULTS.thinkingBudget,
   };
@@ -2541,7 +2542,8 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
         thinkingBudget:state.sessions.find(s=>s.id===sessionId)?.preferences?.thinkingBudget??0,
         // The Mode menu's choice for this chat, read when the turn starts; the host applies it to the agent.
         // Cereb patch 0051: from afar Auto and Cereb ask first (the remote filter refuses them).
-        mode:remoteMode(state.sessions.find(s=>s.id===sessionId)?.preferences?.mode??'manual'),
+        // Cereb patch 0057: an older chat's mode is read as Manual or Auto; a chat with none takes the default (Auto).
+        mode:remoteMode(chatModeOf(state.sessions.find(s=>s.id===sessionId)?.preferences?.mode??state.chatDefaults.mode)),
         // So a skill narrowed to another workspace does not fire here.
         workspaceId: workspaceIdForSession(state.workspaces, state.sessions.find(s => s.id === sessionId)) ?? state.activeWorkspace,
       },

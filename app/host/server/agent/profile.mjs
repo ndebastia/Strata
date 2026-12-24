@@ -41,6 +41,8 @@ export const ASSUMED_API_CONTEXT = 128_000;
  */
 export const MODE_PRESETS = Object.freeze({
   manual: { key: 'strata-manual', sandbox: 'danger-full-access', approval: 'ask', name: 'Manual', description: 'Asks before changing a file or running a command that changes anything.' },
+  // Cereb patch 0057: Auto works on its own and the Strata gate asks only for what looks risky (autoDecision).
+  auto: { key: 'strata-auto', sandbox: 'danger-full-access', approval: 'ask', name: 'Auto', description: 'Works on its own and stops to ask when an action looks risky.' },
   plan: { key: 'strata-plan', sandbox: 'read-only', approval: 'never', name: 'Plan', description: 'Read-only. Nothing is changed and no approval prompts appear.' },
   bypass: { key: 'strata-bypass', sandbox: 'danger-full-access', approval: 'never', name: 'Bypass', description: 'Full access without approval prompts. Files and commands anywhere on this computer run without asking.' },
   cereb: { key: 'strata-cereb', sandbox: 'danger-full-access', approval: 'never', name: 'Cereb', description: "Cereb's own tasks: no prompts; files change only inside the chats' project folders, commands run on the sandbox node." },

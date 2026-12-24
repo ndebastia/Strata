@@ -5,6 +5,7 @@ import { FloatingMenu } from './FloatingMenu';
 import { DictationControl } from './DictationControl';
 import { CerebCall } from './CerebCall';
 import { remoteMode } from '../lib/cereb-remote';
+import { chatModeOf } from '../lib/cereb-mode';
 import { ModeDuotoneIcon } from './ModeDuotoneIcon';
 import { Btn, Dialog, Icon, ErrorNotice, type IconName } from './ui';
 import { MOD } from '../lib/commands';
@@ -24,10 +25,9 @@ const modes: {
     label: string;
     hint: string;
 }[] = ([
-    { value: 'chat', icon: 'chat', label: 'Chat only', hint: 'Just talk — cannot read your files or run commands' },
-    { value: 'manual', icon: 'shield', label: 'Ask first', hint: 'Asks your permission before running commands or editing files' },
-    { value: 'plan', icon: 'search', label: 'Read only', hint: 'Reads files and plans steps without changing anything' },
-    { value: 'bypass', icon: 'bolt', label: 'Auto', hint: 'Reads, edits files, and runs commands automatically' },
+    // Cereb patch 0057: Manual and Auto, as Claude offers them (operator, 2026-12-21).
+    { value: 'manual', icon: 'shield', label: 'Manual', hint: 'Asks before running a command or changing a file' },
+    { value: 'auto', icon: 'bolt', label: 'Auto', hint: 'Works on its own and stops to ask when an action looks risky' },
 // Cereb patch 0051: from afar the menu offers the modes the remote filter lets through.
 ] as const).filter(m => m.value === remoteMode(m.value));
 const efforts = ['Off', 'Low', 'Medium', 'High', 'Max'];
@@ -110,7 +110,7 @@ export function ComposerControls({ session, onPreview, onAttach, onAttachFile, o
     const isNemoActive = (!remoteModel && !!nativeModel && (nativeModel.arch === 'nemochonk' || /^nemochonk/i.test(nativeModel.model) || /^nemochonk/i.test(nativeModel.apiModelId ?? ''))) || (!!apiModel && /^nemochonk/i.test(apiModel.id));
     const isGlimmerActive = (!remoteModel && !!nativeModel && (nativeModel.arch === 'muse-glimmer' || /^(?:muse-glimmer|glimmer-)/i.test(nativeModel.model) || /^(?:muse-glimmer|glimmer-)/i.test(nativeModel.apiModelId ?? ''))) || (!!apiModel && /^(?:muse-glimmer|glimmer-)/i.test(apiModel.id));
     const activeEfforts = isGlimmerActive ? GLIMMER_EFFORT_MENU : isNemoActive ? nemoEfforts : isHy4Active ? hy4Efforts : isLingActive ? lingEfforts : isQwen4Active ? qwen4Efforts : efforts;
-    const mode = modes.find(m => m.value === (session?.preferences?.mode ?? defaultMode)) ?? modes.find(m => m.value === 'manual') ?? modes[0];
+    const mode = modes.find(m => m.value === chatModeOf(session?.preferences?.mode ?? defaultMode)) ?? modes[0];
     const selectedThinking = (isQwen4Active || isGlimmerActive) && !session ? defaultThinking : session?.preferences?.thinking;
     const mappedThinking = (isQwen4Active || isGlimmerActive) && selectedThinking === 'Max' ? 'X-High' : selectedThinking;
     const effort = mappedThinking && activeEfforts.includes(mappedThinking) ? mappedThinking : (isGlimmerActive ? GLIMMER_DEFAULT_EFFORT_MENU : isQwen4Active ? QWEN4_DEFAULT_EFFORT_MENU : isHy4Active ? 'High' : isNemoActive ? 'High' : isInklingActive ? 'Low' : isLingActive ? 'Off' : 'Medium');

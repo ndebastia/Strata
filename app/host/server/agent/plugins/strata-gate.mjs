@@ -32,6 +32,8 @@ export const inject = ['approval', 'permissionPresets', 'sessions', 'tools'];
 export const MANUAL_PRESET = 'strata-manual';
 /** Preset key the host writes for Plan (read-only, nothing may change). */
 export const PLAN_PRESET = 'strata-plan';
+/** Cereb patch 0057: Auto, where the gate asks only for what looks risky (autoDecision). */
+export const AUTO_PRESET = 'strata-auto';
 /** The app's own look-only tool server (the person's instruction tools): it only hands back text. */
 const LOOK_ONLY_SERVER = 'mcp__strata-instructions__';
 /** The tools a person wrote as commands (Settings -> Tools): the card says which one runs and with what text. */
@@ -586,6 +588,58 @@ export function cerebDecision(exec, forms, cwd, sandbox) {
   return outside ? refuse(`the path ${clip(outside, 200)}`) : null;
 }
 
+/** Cereb patch 0057: what Auto stops for in a shell command: deleting, installing, downloading, escalating, killing, publishing, rewriting history. */
+export const AUTO_SHELL_RISK = new RegExp([
+  String.raw`(^|[\s;|&(])(remove-item|ri|rm|rmdir|rd|del|erase|format|format-volume|diskpart|clear-disk|shutdown|restart-computer|stop-computer|logoff)(?=$|[\s;|&)])`,
+  String.raw`(^|[\s;|&(])(reg|regedit|bcdedit|takeown|icacls|cacls|net|netsh|sc|schtasks|taskkill|stop-process|kill|pkill|killall|runas|mklink|attrib|cipher|vssadmin|wevtutil)(?=$|[\s;|&)])`,
+  String.raw`(^|[\s;|&(])(winget|choco|scoop|msiexec|invoke-webrequest|iwr|invoke-restmethod|irm|curl|wget|start-bitstransfer|iex|invoke-expression|ssh|scp|sftp|ftp)(?=$|[\s;|&)])`,
+  String.raw`set-executionpolicy|set-itemproperty|new-itemproperty|remove-itemproperty|set-acl|clear-eventlog|frombase64string|downloadstring|downloadfile`,
+  String.raw`-encodedcommand|\s-enc\s|-verb\s+runas`,
+  String.raw`\bgit\s+(push|reset|clean|rebase|filter-branch|restore|reflog\s+expire|gc\s+--prune)\b|\bgit\s+checkout\s+--|\bgit\s+branch\s+-[dD]\b|\bgit\s+stash\s+(drop|clear)\b`,
+  String.raw`\b(pip|pip3|uv|poetry|conda)\s+(install|uninstall|remove|add)\b|\bnpm\s+(install|i|uninstall|publish)\s+(-g|--global)\b|\bnpm\s+publish\b|\bcargo\s+(install|publish)\b`,
+].join('|'), 'i');
+/** Places Auto never writes unasked, even inside the chat's folder: history, Cereb's data and memory, virtualenvs, secrets. */
+export const AUTO_PROTECTED = /(^|[\/\s"'=])(\.git|data|\.venv[^\/\s"']*|node_modules|\.ssh|\.gnupg)\/|(^|[\/\s"'=])\.env(\.[a-z]+)?($|[\s"'])|secret|credential|password|\.pem\b|\.key\b/i;
+/** Cereb's own tool servers: every call passes Cereb's monitor (the three laws), which refuses what they forbid. */
+const AUTO_CEREB_SERVERS = ['mcp__cereb__', 'mcp__custom-cereb__'];
+/** The browser looking or moving: no click, no typing, no upload, no script. */
+const AUTO_BROWSER_MOVING = new Set(['browser_navigate', 'browser_navigate_back', 'browser_tabs', 'browser_resize']);
+/** Whether `target` is inside the chat's folder or a project folder, and not a protected place. */
+function autoPlace(target, forms, cwd) {
+  const here = cwd ? [pathForm(cwd).replace(/(.)\/+$/, '$1')] : [];
+  return !AUTO_PROTECTED.test(pathForm(target)) && insideFolders(String(target), [...forms, ...here], cwd);
+}
+/** Whether a shell command that may change things is ordinary work: no risky word, no escape upward, every absolute path inside the folders. */
+export function autoShell(command, forms = [], cwd = '') {
+  const text = String(command ?? '');
+  if (!text.trim() || text.length > 2000) return false;
+  const form = pathForm(text);
+  if (AUTO_SHELL_RISK.test(text) || AUTO_PROTECTED.test(form) || /(^|[\s"'\/=])\.\.\//.test(form)) return false;
+  const here = cwd ? [pathForm(cwd).replace(/(.)\/+$/, '$1')] : [];
+  return form.split(/[\s"'`=,;|&()<>]+/).filter(word => ABSOLUTE.test(word)).every(word => insideFolders(word, [...forms, ...here], cwd));
+}
+/**
+ * Cereb patch 0057: the decision for one call in Auto, or null when it runs unasked (the operator, 2026-12-21, after Claude's Auto:
+ * "works on its own and pauses to ask if something seems dangerous"). Anything not named here falls back to Manual's rule.
+ */
+export function autoDecision(exec, forms = [], cwd = '') {
+  const tool = String(exec.name ?? '');
+  const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
+  if (WEB_TOOLS.has(tool) || tool === 'job_kill') return null;
+  if (tool === 'write' || tool === 'edit') {
+    const target = args.file_path ?? args.path;
+    if (target != null && autoPlace(String(target), forms, cwd)) return null;
+    return { kind: 'ask', reason: `Change a file outside this chat's folder, or a protected one: ${clip(target, 200)}` };
+  }
+  if (SHELL_TOOLS.has(tool)) {
+    if (isReadOnlyShell(args.command) || autoShell(args.command, forms, cwd)) return null;
+    return { kind: 'ask', reason: `Run a command that looks risky: ${args.description ? clip(args.description, 160) : clip(args.command, 160)}` };
+  }
+  if (AUTO_CEREB_SERVERS.some(prefix => tool.startsWith(prefix)) || tool.startsWith(COMMANDS_SERVER)) return null;
+  if (tool.startsWith(BROWSER_SERVER) && AUTO_BROWSER_MOVING.has(tool.slice(BROWSER_SERVER.length))) return null;
+  return manualDecision(exec);
+}
+
 /**
  * @param {object} ctx
  * @param {{web?: {provider?: string, skipAsk?: boolean}, blocked?: {shown: string, forms: string[]}[]}} [config] `web.provider`: the search service's name for the question;
@@ -652,12 +706,14 @@ export function apply(ctx, config = {}) {
     }
     // A helper that was set to ask while the chat was in Manual must stop asking the moment the chat leaves Manual,
     // so a mode change applies to the very next tool call of a running goal and its helpers.
-    if (preset !== MANUAL_PRESET && agent.session.header?.origin === 'subagent' && ctx.approval.overrideOf(agent.session) === 'ask') {
+    if (preset !== MANUAL_PRESET && preset !== AUTO_PRESET && agent.session.header?.origin === 'subagent' && ctx.approval.overrideOf(agent.session) === 'ask') {
       agent.session.append('approval/policy', { policy: 'never' });
     }
     if (preset === PLAN_PRESET) return planDecision(exec) ?? next();
     if (preset === CEREB_PRESET) return cerebDecision(exec, cerebProjects(), agent.session.header?.cwd, config.sandbox) ?? next();
-    if (preset !== MANUAL_PRESET) return next();
+    if (preset !== MANUAL_PRESET && preset !== AUTO_PRESET) return next();
+    // Cereb patch 0057: Auto lets through what autoDecision finds ordinary; what looks risky gets Manual's question.
+    if (preset === AUTO_PRESET && !autoDecision(exec, cerebProjects(), agent.session.header?.cwd ?? '')) return next();
     const gate = String(exec.name ?? '') === String(config.sandbox?.tool ?? '')
         ? null
         : manualDecision(exec, { provider: web.provider });
