@@ -799,6 +799,20 @@ html[data-motion='reduced'] .ws__session .navsession__working svg {
 .ws__session:hover .navsession__unread {
   opacity: 0;
 }
+/* Cereb patch 0054: where nothing hovers (a phone, a touch screen), a chat's actions stay in reach.
+   The class is doubled to outrank `.navsessions .row .st-btn--icon` and the task tree's rules,
+   which hide the button at equal or higher weight (measured on a touch page, 2026-12-20). */
+@media (hover: none) {
+  .navsessions .row .session-overflow.session-overflow,
+  .task-tree-row .session-overflow.session-overflow,
+  .task-tree .navsessions .row .session-overflow.session-overflow {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .ws__session .navsession__time {
+    opacity: 0;
+  }
+}
 
 /* ---------------------------------------------- 19. the overlays' backdrop --
    The command palette and the first-run sheet dim the app through `.scrim`,

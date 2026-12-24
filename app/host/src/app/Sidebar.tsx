@@ -160,7 +160,7 @@ export function Sidebar({ containerRef }: {
         <CerebState collapsed={collapsed}/>
         {isAdminDoor() ? <AdminNav current={location.route} waiting={boardNeed} pending={cerebPending}/> : <button className="st-btn st-btn--primary nav-new" aria-label={tr("New chat")} title={tr("New chat")} onClick={() => runCommand('new')}><Icon name="new-chat" size={18}/><span className="nav__rail-hide">{tr("New chat")}</span></button>}
         {tr(collapsed && !isAdminDoor() ? <button type="button" className="navitem nav__search-rail" title={tr("Search chats")} aria-label={tr("Search chats")} onClick={() => setRecentOpen(true)}><Icon name="search"/></button> : null)}
-        {tr(collapsed && !isAdminDoor() ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'} unread={!working.has(session.id) && isUnread(session, activeSession)}/>))}</div> : null)}
+        {tr(collapsed && !isAdminDoor() ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'} unread={!working.has(session.id) && isUnread(session, activeSession)} onMenu={openMenu}/>))}</div> : null)}
         {!collapsed && !isAdminDoor() ? <div className="ws">
           <div className="ws__head">{tr(searchOpen ? <div className="nav-search"><Icon name="search" size={16}/><input ref={searchInput} className="st-input st-input--bare" type="search" placeholder={tr("Search chats…")} aria-label={tr("Search chats")} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => {
                     if (e.key === 'Escape') {
@@ -276,11 +276,13 @@ function AdminNav({ current, waiting, pending }: { current: Route; waiting: numb
         <a className="navitem" href={doorHref('chat')} target="cereb-8080" title="Conversation, sur :8080"><Icon name="chat"/><span className="navitem__text">Conversation</span></a>
     </>;
 }
-function RecentChatLink({ session, active, slot, unread }: {
+function RecentChatLink({ session, active, slot, unread, onMenu }: {
     session: Session;
     active: boolean;
     slot: number;
     unread?: boolean;
+    /** Cereb patch 0054: the rail has no "..." button; a right click or a long press opens the chat's menu. */
+    onMenu?: (id: string, trigger: HTMLElement) => void;
 }) {
     const binding = bindingFor('chat:slot:' + slot, { key: String(slot), mod: true, shift: false, alt: false });
     const keys = bindingKeys(binding, MOD);
@@ -306,7 +308,7 @@ function RecentChatLink({ session, active, slot, unread }: {
         return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
     }, [open]);
     return <>
-    <a ref={anchor} className="navitem nav-recent__chat" href={href('chat', session.id)} aria-label={sessionTitle(session)} aria-current={active ? 'page' : undefined} aria-describedby={open ? id : undefined} onClick={() => { setOpen(false); selectSession(session.id); }} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={event => {
+    <a ref={anchor} className="navitem nav-recent__chat" href={href('chat', session.id)} aria-label={sessionTitle(session)} aria-current={active ? 'page' : undefined} aria-describedby={open ? id : undefined} onClick={() => { setOpen(false); selectSession(session.id); }} onContextMenu={e => { if (!onMenu) return; e.preventDefault(); setOpen(false); onMenu(session.id, e.currentTarget); }} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={event => {
             if (event.key === 'Escape' && open) {
                 event.preventDefault();
                 event.stopPropagation();
