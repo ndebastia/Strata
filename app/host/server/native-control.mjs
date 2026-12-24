@@ -384,7 +384,7 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
     installDir:list.install_dir,engine:{usable:engine.usable,notice:engine.notice,wrongMake:engine.wrongMake===true,version:engine.engine?.version??null,backend:engine.backend,componentsDir:engine.components_dir,previous:engine.previous??null,pinned:engine.pinned??null,updateNotice:engine.update_notice??null,updateAvailable:engine.update_available??null,shapes:Array.isArray(engine.shapes)?engine.shapes.map(s=>({shape:s.shape,component:s.component,usable:s.usable===true,version:s.engine?.version??null,backend:s.engine?.backend??null,notice:s.notice??null})):[]},
     installed:{strata_folder:list.install_dir,data_folder:null,engine:engine.engine?{version:engine.engine.version,backend:engine.engine.backend,folder:engine.engine.root}:{folder:null,version:null},models,usage:installer.installed?.usage??null},
     hardware:installer.hardware?{...installer.hardware,cpu:{...(installer.hardware.cpu??{}),cores:installer.hardware.cpu?.cores??cores},gpus:installer.hardware.gpus??[]}:{cpu:{cores},ram_gb:Math.round(os.totalmem()/1024**3),gpus:[]},
-    recommendation:installer.recommendation??null,installerError:installer.error??null,install:installer.install??null,running:null};
+    recommendation:installer.recommendation??null,installerError:installer.error??null,install:installer.install??null,/* Cereb (patch 0049): the servers the installer sees, so an engine run outside the app holds the guards */running:Array.isArray(installer.running)?installer.running:null};
   }
   throw new Error(`Strata Control has no ${name}.`);
  }
