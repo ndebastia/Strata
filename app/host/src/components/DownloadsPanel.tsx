@@ -1,11 +1,13 @@
 import { tr } from '../lib/i18n';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Btn, Dialog, ErrorNotice, Icon } from './ui';
-import { nativeAction, useNative, type NativeJob } from '../lib/native';
+import { nativeAction, useNative, type NativeJob, type NativeState } from '../lib/native';
+import { api } from '../lib/client';
 import { useDownloadEta, etaLabel, installProgress } from '../lib/download-eta';
 import { bytesLabel, downloadAction, etaMinutes, isActive, speedLabel, useDownloads, type DownloadItem } from '../lib/files';
 
 const STATE_WORDS: Record<DownloadItem['state'], string> = { queued: 'Queued', running: 'Downloading', verifying: 'Verifying', paused: 'Paused', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' };
+type InstalledModel = NonNullable<NativeState['installed']>['models'][number];
 
 /** One download: its name, the file in flight, a bar, the numbers (percent, size, speed, time left) and the buttons its state allows. */
 export function DownloadRow({ item, eta, onAction, busy, canPause = true, cancelWords = 'Cancel' }: { item: DownloadItem; eta?: string; onAction?: (action: 'pause' | 'resume' | 'cancel') => void; busy?: boolean; /** false: a download that cannot be paused (a model the Models page is preparing): Stop only. */ canPause?: boolean; cancelWords?: string }) {
@@ -42,6 +44,15 @@ function PreparingRow({ job }: { job: NativeJob }) {
     return <DownloadRow item={item} eta={eta} busy={stopping} canPause={false} cancelWords="Stop" onAction={action => { if (action === 'cancel') { setStopping(true); void nativeAction(`operations/${job.id}/cancel`).finally(() => setStopping(false)); } }}/>;
 }
 
+/** A model already on this computer: the same source as the Models page, so an install made outside the UI still shows here. */
+function InstalledRow({ model }: { model: InstalledModel }) {
+    const name = model.display_name || model.model;
+    return <li className="dl-row" data-state="done">
+        <div className="dl-row__head"><strong>{name}</strong><span className="small muted">{tr("Installed")}</span></div>
+        <p className="small dl-row__numbers">{model.ready ? tr("Ready") : tr("Partial")}{model.diskGb ? ` · ${model.diskGb.toFixed(1)} GB` : ''}</p>
+    </li>;
+}
+
 /** The Downloads list: everything that is downloading, queued or paused, then what finished. Reachable from any screen (the sidebar's Downloads). */
 export function DownloadsList() {
     const downloads = useDownloads();
@@ -54,11 +65,20 @@ export function DownloadsList() {
         catch (e) { setError(e instanceof Error ? e.message : String(e)); }
         finally { setBusy(''); }
     };
+    const [installed, setInstalled] = useState<InstalledModel[]>([]);
+    useEffect(() => {
+        let alive = true;
+        const load = () => { void api.get<NativeState>('/api/native').then(value => { if (alive) setInstalled(value.installed?.models ?? []); }).catch(() => { /* keep the last list */ }); };
+        load();
+        const timer = window.setInterval(load, 8000);
+        return () => { alive = false; window.clearInterval(timer); };
+    }, []);
     const open = downloads.items.filter(i => i.state !== 'done' && i.state !== 'cancelled' && i.state !== 'failed');
     const ended = downloads.items.filter(i => !open.includes(i)).slice().reverse();
     return <div className="dl-list">
         {!preparing.length && !downloads.items.length ? <p className="muted">{tr("No downloads.")}</p> : null}
         {preparing.length || open.length ? <ul className="dl-rows">{preparing.map(j => <PreparingRow key={j.id} job={j}/>)}{open.map(i => <DownloadRow key={i.id} item={i} busy={busy === i.id} onAction={a => void act(i.id, a)}/>)}</ul> : null}
+        {installed.length ? <><h3 className="h4">{tr("On this computer")}</h3><ul className="dl-rows">{installed.map(model => <InstalledRow key={model.model} model={model}/>)}</ul></> : null}
         {ended.length ? <><h3 className="h4">{tr("Finished")}</h3><ul className="dl-rows">{ended.map(i => <DownloadRow key={i.id} item={i} busy={busy === i.id} onAction={i.state === 'done' ? undefined : a => void act(i.id, a)}/>)}</ul>
             <Btn size="sm" onClick={() => void downloadAction('clear').catch(e => setError(e instanceof Error ? e.message : String(e)))}>{tr("Clear finished")}</Btn></> : null}
         {error ? <ErrorNotice message={error}/> : null}
