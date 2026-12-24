@@ -3251,7 +3251,9 @@ server.on('error', error => {
     // that started this process attaches to it (desktop start_host) instead of showing "START FAILED". Anything else on the port stays the failure it was.
     void appHostAnswers(PORT, HOST).then(answers => {
       if (answers) console.error(`[strata] A Strata host already answers on port ${PORT}: not starting a second one, the app attaches to it.`);
-      process.exit(answers ? 0 : 1);
+      // Cereb patch 0045: an exit this soon after start can abort on Windows (libuv UV_HANDLE_CLOSING assert, 0xC0000409,
+      // nodejs/node#56645) and the shell then reads a failed start. Measured: 10 ms 0/5, 250 ms 5/5.
+      setTimeout(() => process.exit(answers ? 0 : 1), 250);
     });
     return;
   }
