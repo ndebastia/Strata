@@ -8,11 +8,14 @@ import { createInterface } from 'node:readline';
 
 const API_BASE = process.env.STRATA_MEMORY_API || '';
 const TOKEN = process.env.STRATA_MEMORY_TOKEN || '';
+/* Cereb patch 0037: the tools this server offers, from STRATA_MEMORY_TOOLS (none named: all). */
+const OFFERED = String(process.env.STRATA_MEMORY_TOOLS ?? '').split(',').map(s => s.trim()).filter(s => /^[a-z_]+$/.test(s));
+const offered = name => !OFFERED.length || OFFERED.includes(name);
 
 export const STRATA_MEMORY_TOOLS = [
   {
     name: 'memory_remember',
-    description: 'Save a durable project convention, user preference, architectural decision, or verified bugfix lesson so future chat sessions remember it automatically.',
+    description: 'Save a durable project convention, user preference, architectural decision, or verified bugfix lesson so future chat sessions remember it automatically. A key=value fact whose new value replaces the old one (a port, a path, a version, a setting) goes to memory_fact_set instead: never save the same thing with both.',
     annotations: { readOnlyHint: false },
     parameters: {
       type: 'object',
@@ -143,7 +146,7 @@ if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}` || proc
           jsonrpc: '2.0',
           id: req.id,
           result: {
-            tools: STRATA_MEMORY_TOOLS.map(t => ({
+            tools: STRATA_MEMORY_TOOLS.filter(t => offered(t.name)).map(t => ({
               name: t.name,
               description: t.description,
               annotations: t.annotations,
@@ -157,6 +160,7 @@ if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}` || proc
         const name = req.params?.name;
         const args = req.params?.arguments ?? {};
         try {
+          if (!offered(name)) throw new Error(`Unknown tool: ${name}`);
           const result = await callHostTool(name, args);
           write({ jsonrpc: '2.0', id: req.id, result });
         } catch (err) {

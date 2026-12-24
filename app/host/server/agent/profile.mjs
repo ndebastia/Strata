@@ -514,6 +514,8 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
   const memoryRows = cognitiveMemory?.api && cognitiveMemory?.token ? (() => {
     env.STRATA_MEMORY_API = String(cognitiveMemory.api);
     env.STRATA_MEMORY_TOKEN = String(cognitiveMemory.token);
+    // Cereb patch 0037: with Cereb's gateway, the tools that have no better twin in Cereb.
+    env.STRATA_MEMORY_TOOLS = process.env.CEREB_GATEWAY_URL ? 'memory_remember,memory_list,workspace_search' : '';
     return [{
       id: 'mcp-strata-memory',
       name: '@deepseek-ai/dsh-mcp-client',
@@ -525,6 +527,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
         env: {
           STRATA_MEMORY_API: '@@JS:process.env.STRATA_MEMORY_API@@',
           STRATA_MEMORY_TOKEN: '@@JS:process.env.STRATA_MEMORY_TOKEN@@',
+          STRATA_MEMORY_TOOLS: '@@JS:process.env.STRATA_MEMORY_TOOLS@@',
         },
       },
     }];

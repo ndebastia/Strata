@@ -249,6 +249,34 @@ const cognitiveMemoryToken = randomBytes(32).toString('hex');
 const cognitiveMemoryStore = createCognitiveMemoryStore({ dataDir: store.DATA_DIR });
 const workspaceIndexManager = createWorkspaceIndexManager({ dataDir: store.DATA_DIR });
 
+// Cereb patch 0037: with Cereb's gateway, Strata's memory tools and routes use Cereb's memory.
+const CEREB_FORGET = "Cereb's memory is not edited from the chat: retire or correct an entry on the Cereb screen (Memoire tab).";
+const cerebRoot = () => String(process.env.CEREB_GATEWAY_URL ?? '').replace(/\/v1\/?$/, '').replace(/\/$/, '');
+/** The gateway this host reads: the declared one (a relative's host has its own), else the operator's. */
+const cerebGateway = () => cerebRoot() || 'http://127.0.0.1:8012';
+async function cerebMemory(path, init = {}) {
+  const res = await fetch(cerebRoot() + path, { ...init, headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(15000) });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body.ok === false) throw new Error(String(body.error ?? `Cereb memory answered ${res.status}`));
+  return body;
+}
+const cerebNoteText = (title, content, kind) => `[${kind || 'convention'}] ` + [title, content].filter(v => typeof v === 'string' && v.trim()).map(v => v.trim()).join(': ');
+const cerebMemoryItem = row => ({ id: `cereb:${row.when}`, title: String(row.snip ?? row.text ?? '').slice(0, 80), content: String(row.text ?? row.snip ?? ''), kind: row.kind ?? 'note', scope: 'global', source: row.source ?? '', updatedAt: Math.round(Number(row.when ?? 0) * 1000) });
+async function executeCerebMemoryTool(name, args = {}) {
+  if (name === 'memory_remember') {
+    const out = await cerebMemory('/api/memory/remember', { method: 'POST', body: JSON.stringify({ text: cerebNoteText(args.title, args.content, args.kind), kind: 'note', source: 'agent' }) });
+    return { text: out.twin ? `Already in Cereb's memory, nothing added: ${out.twin}` : `Saved to Cereb's memory (${args.kind ?? 'convention'}): ${args.title ?? args.content ?? ''}` };
+  }
+  if (name === 'memory_list') {
+    const out = await cerebMemory(`/api/memory/notes?limit=${Number(args.limit ?? 20)}`);
+    const notes = out.notes ?? [];
+    if (!notes.length) return { text: "No notes in Cereb's memory yet." };
+    return { text: notes.map(n => `(${n.source || 'note'}) ${n.text ?? n.snip}`).join('\n') };
+  }
+  if (name === 'memory_forget') return { text: CEREB_FORGET };
+  throw new Error(`Unknown Strata memory tool: ${name}`);
+}
+
 function executeCognitiveMemoryTool(name, args = {}, fallbackWorkspace = WORKSPACE) {
   const wsPath = typeof args.workspace_path === 'string' && args.workspace_path.trim() ? args.workspace_path.trim() : fallbackWorkspace;
   if (name === 'memory_remember') {
@@ -787,7 +815,8 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
   if (entry) serving.mark(entry.id, { state: 'generating' });
   const settle = (tokensOut, error) => {
     if (entry) serving.finish(entry.id, { tokensOut, durationMs: Date.now() - started, ...(error ? { error } : {}) });
-    if (!error && !controller.signal.aborted && process.env.STRATA_AGENT_MEMORY !== '0') {
+    // Cereb patch 0037: with Cereb's gateway, the gateway captures the turn.
+    if (!error && !controller.signal.aborted && process.env.STRATA_AGENT_MEMORY !== '0' && !process.env.CEREB_GATEWAY_URL) {
       setImmediate(() => {
         try {
           cognitiveMemoryStore.consolidateTurn({ userMessage: rawUserMessage, assistantAnswer: assistantText, tools: seenTools, workspacePath: cwd });
@@ -800,7 +829,7 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
     const attached = chatAttachments.take(chatId);
     if (attached.length && !/^\//.test(message.trim())) message = withAttachments(message, attached);
     // Cache-safe cross-session recall: attach standing conventions & relevant memories to Turn 1's user message, never mutating the root system prompt.
-    if (process.env.STRATA_AGENT_MEMORY !== '0' && !/^\//.test(message.trim()) && !message.startsWith('SCRIPT:') && !agent.sessionOf(chatId)) {
+    if (process.env.STRATA_AGENT_MEMORY !== '0' && !process.env.CEREB_GATEWAY_URL && !/^\//.test(message.trim()) && !message.startsWith('SCRIPT:') && !agent.sessionOf(chatId)) {
       try {
         const recalled = cognitiveMemoryStore.recallForFirstTurn({ message: rawUserMessage, workspacePath: cwd });
         if (recalled.block) {
@@ -1367,7 +1396,10 @@ async function api(req, res, path, method, url) {
       ?? (latestVisualChatId && activeVisualTurns.get(latestVisualChatId))
       ?? { workspacePath: WORKSPACE };
     try {
-      const out = executeCognitiveMemoryTool(String(body.name ?? ''), body.args ?? {}, ctx.workspacePath);
+      const toolName = String(body.name ?? '');
+      const out = process.env.CEREB_GATEWAY_URL && toolName !== 'workspace_search'
+        ? await executeCerebMemoryTool(toolName, body.args ?? {})
+        : executeCognitiveMemoryTool(toolName, body.args ?? {}, ctx.workspacePath);
       return json(res, 200, out);
     } catch (e) {
       return error(res, 400, e.message ?? 'Memory tool failed.');
@@ -1383,6 +1415,27 @@ async function api(req, res, path, method, url) {
     }
     return WORKSPACE;
   };
+  // Cereb patch 0037: with Cereb's gateway, these routes read and write Cereb's memory.
+  if (process.env.CEREB_GATEWAY_URL && (path === '/api/memory' || path.startsWith('/api/memory/'))) {
+    try {
+      if (path === '/api/memory' && method === 'GET') {
+        const query = url.searchParams.get('query') ?? '';
+        const limit = Number(url.searchParams.get('limit') || 50);
+        const found = query.trim()
+          ? (await cerebMemory(`/api/memory/search?q=${encodeURIComponent(query)}`)).hits ?? []
+          : (await cerebMemory(`/api/memory/notes?limit=${limit}`)).notes ?? [];
+        return json(res, 200, { memories: found.slice(0, limit).map(cerebMemoryItem) });
+      }
+      if (path === '/api/memory' && method === 'POST') {
+        const body = await readBody(req);
+        const out = await cerebMemory('/api/memory/remember', { method: 'POST', body: JSON.stringify({ text: cerebNoteText(body.title, body.content, body.kind), kind: 'note' }) });
+        return json(res, 201, { action: out.twin ? 'unchanged' : 'created', cereb: out });
+      }
+      if (method === 'DELETE') return error(res, 409, CEREB_FORGET);
+    } catch (e) {
+      return error(res, 502, e.message ?? 'Cereb memory failed.');
+    }
+  }
   if (path === '/api/memory' && method === 'GET') {
     const wsPath = resolveKnownWorkspace(url.searchParams.get('workspaceId'), url.searchParams.get('workspacePath'));
     if (!wsPath) return error(res, 403, 'That folder is not in your workspaces.');
