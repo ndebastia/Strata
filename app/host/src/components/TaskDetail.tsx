@@ -4,16 +4,16 @@ import { Markdown } from './Markdown';
 import { ErrorNotice } from './ui';
 import type { Task } from '../lib/tasks';
 
-const FREQUENCY: Record<string, string> = { hourly: 'Every hour', daily: 'Every day', weekdays: 'Weekdays', weekly: 'Every week' };
+const FREQUENCY: Record<string, string> = { hourly: 'Every hour', daily: 'Every day', weekdays: 'Weekdays', weekly: 'Every week', once: 'Once' };
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MODE: Record<string, string> = { plan: 'Look only, change nothing', manual: 'Stop and tell me before changing anything', bypass: 'Bypass permissions' };
+const MODE: Record<string, string> = { plan: 'Look only, change nothing', manual: 'Stop and tell me before changing anything', bypass: 'Bypass permissions', cereb: 'Cereb: changes only inside the chats’ project folders' };
 
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
 /** The schedule in one line: "Weekdays · 08:00", "Every week · Friday · 16:00". */
 export function scheduleText(t: Task): string {
   const base = tr(FREQUENCY[t.frequency] ?? t.frequency);
-  if (t.frequency === 'hourly') return base;
+  if (t.frequency === 'hourly' || t.frequency === 'once') return base;
   return [base, t.frequency === 'weekly' ? tr(WEEKDAYS[t.weekday] ?? '') : '', t.at].filter(Boolean).join(' · ');
 }
 

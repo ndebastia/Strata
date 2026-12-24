@@ -14,13 +14,18 @@ import type { Task } from './tasks';
 
 export type BoardColumn = 'running' | 'waiting' | 'attention' | 'done';
 
+/** Cereb (patch 0030): whose card it is, for the badge and the filter. `background`: the loop's own periodic work, read-only. */
+export type BoardOwner = 'person' | 'cereb' | 'background';
+/** One periodic job of Cereb's loop (gateway /api/agenda, through the host's /api/cereb/agenda). */
+export interface BackgroundJob { action: string; label: string; last_run: number | null; last_when: string; due: boolean; due_in_s: number; blocked_by_window: boolean; window: string }
+
 /** What a button on a card does. The component maps each one to a call; the order of `menu` is the order shown. */
 export type BoardAction = 'stop-task' | 'run-again' | 'open-task' | 'open-chat' | 'stop-chat' | 'stop-loop' | 'approve' | 'deny' | 'continue' | 'dismiss' | 'view-result';
 
 /** Why a card needs the person. `kind` names the sentence; the component writes it in the person's language. */
 export interface BoardReason {
   tone: 'bad' | 'warn' | 'ask';
-  kind: 'task-failed' | 'task-stopped' | 'task-closed' | 'task-needs-yes' | 'chat-failed' | 'loop-failed' | 'ask';
+  kind: 'task-failed' | 'task-stopped' | 'task-closed' | 'task-needs-yes' | 'task-deferred' | 'chat-failed' | 'loop-failed' | 'ask';
   /** The original error text, for the failures a person can open under Details. */
   detail?: string;
   /** The approval question, for `ask`. */
@@ -34,7 +39,9 @@ export interface BoardCard {
   /** Stable across refreshes: the source and its id. */
   key: string;
   column: BoardColumn;
-  source: 'task' | 'chat' | 'loop';
+  source: 'task' | 'chat' | 'loop' | 'background';
+  /** Cereb (patch 0030): a chat, a loop and a task without owner are the person's. */
+  owner?: BoardOwner;
   /** Task id for a task; chat id for a chat or a loop. */
   id: string;
   title: string;
@@ -74,6 +81,8 @@ export interface BoardInput {
   activeSession: string | null;
   now: number;
   days?: number;
+  /** Cereb (patch 0030): the loop's periodic work, shown read-only. */
+  background?: readonly BackgroundJob[];
 }
 
 export interface BoardResult {
@@ -224,10 +233,12 @@ export function boardCards(input: BoardInput): BoardResult {
   /* ---- scheduled tasks ---- */
   for (const t of input.tasks) {
     if (t.archived || !t.id) continue;
-    const base = { key: `task:${t.id}`, source: 'task' as const, id: t.id, title: t.title };
+    const base = { key: `task:${t.id}`, source: 'task' as const, id: t.id, title: t.title, owner: (t.owner ?? 'person') as BoardOwner, ...(t.folder ? { folder: folderName(t.folder) } : {}) };
     const ran = time(t.lastRunAt), fin = time(t.finishedAt) || ran;
     if (t.enabled && t.nextRunAt) upcoming.push({ id: t.id, title: t.title, at: nextUpcomingAt(t, now) });
     if (t.status === 'running') { columns.running.push({ ...base, column: 'running', at: ran, timeKind: 'started', line: plainLine(t.lastLine ?? '') || undefined, busy: true, primary: 'stop-task', menu: ['open-task'] }); continue; }
+    // Cereb (patch 0029): a Cereb task that gave way to the person is still under way; it says why it waits.
+    if (t.status === 'deferred') { columns.running.push({ ...base, column: 'running', at: time(t.deferredAt), timeKind: 'waiting', reason: { tone: 'warn', kind: 'task-deferred', params: [t.deferReason ?? ''] }, primary: 'run-again', menu: ['open-task'] }); continue; }
     if (dismissed(t.ackedAt, fin)) continue;
     const failed = t.status === 'error' || t.status === 'cancelled' || t.status === 'interrupted';
     if (failed) {
@@ -304,6 +315,11 @@ export function boardCards(input: BoardInput): BoardResult {
     }
   }
 
+  /* ---- Cereb (patch 0030): the loop's periodic work, read-only, once it has run in the window ---- */
+  for (const job of input.background ?? []) {
+    const ran = (job.last_run ?? 0) * 1000;
+    if (ran && now - ran <= window) columns.done.push({ key: `background:${job.action}`, source: 'background', owner: 'background', id: job.action, title: job.label, column: 'done', at: ran, timeKind: 'plain', chip: { text: 'Finished', tone: 'good' }, primary: 'view-result', menu: [] });
+  }
   for (const list of Object.values(columns)) list.sort((a, b) => b.at - a.at);
   upcoming.sort((a, b) => a.at - b.at);
   return { columns, need: columns.waiting.length + columns.attention.length, upcoming: upcoming.slice(0, 5), problemTasks };

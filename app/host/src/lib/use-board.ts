@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from './client';
-import { boardCards, boardNeedCount, type BoardPending, type BoardResult } from './board';
+import { boardCards, boardNeedCount, type BackgroundJob, type BoardPending, type BoardResult } from './board';
 import { liveChatIds, loopChatIds, useStore } from './store';
 import type { Task } from './tasks';
 
@@ -8,8 +8,9 @@ import type { Task } from './tasks';
  * What the board and the sidebar's count read: the host's tasks and its waiting approvals (asked every few seconds, by one timer however
  * many parts of the page use them), turned into cards together with the chats in this browser.
  */
-interface Shared { tasks: Task[]; pending: BoardPending[] | null; ready: boolean; error: string }
-let shared: Shared = { tasks: [], pending: null, ready: false, error: '' };
+// Cereb (patch 0030): `background` is the loop's agenda; `backgroundKnown` false while the gateway does not answer.
+interface Shared { tasks: Task[]; pending: BoardPending[] | null; background: BackgroundJob[]; backgroundKnown: boolean; ready: boolean; error: string }
+let shared: Shared = { tasks: [], pending: null, background: [], backgroundKnown: false, ready: false, error: '' };
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | null = null;
 let inFlight = false;
@@ -19,14 +20,16 @@ async function refresh() {
   if (inFlight) return;
   inFlight = true;
   try {
-    const [tasks, waiting] = await Promise.all([
+    const [tasks, waiting, agenda] = await Promise.all([
       api.get<{ tasks: Task[] }>('/api/tasks'),
       api.get<{ chats: { chatId: string; folder: string | null; pending: { callId: string; at: number }[] }[] }>('/api/agent/pending').catch(() => null),
+      api.get<{ rows: BackgroundJob[] }>('/api/cereb/agenda').catch(() => null),
     ]);
     shared = {
       tasks: tasks.tasks,
       // Unknown (the host did not answer) is not the same as "nothing waits": the chats' own cards are trusted then.
       pending: waiting ? waiting.chats.map(c => ({ chatId: c.chatId, folder: c.folder, callIds: c.pending.map(p => p.callId), at: Math.min(...c.pending.map(p => p.at)) })) : null,
+      background: agenda?.rows ?? [], backgroundKnown: !!agenda,
       ready: true, error: '',
     };
   } catch (e) {
@@ -78,7 +81,7 @@ export function useBoardNeed(): number {
   );
 }
 
-export function useBoard(): { board: BoardResult; ready: boolean; error: string; tasks: Task[] } {
+export function useBoard(): { board: BoardResult; ready: boolean; error: string; tasks: Task[]; background: BackgroundJob[]; backgroundKnown: boolean } {
   const [, tick] = useState(0);
   useEffect(() => subscribe(() => tick(n => n + 1)), []);
   const sessions = useStore(s => s.sessions), activeSession = useStore(s => s.activeSession), live = useStore(s => s.liveChats);
@@ -86,10 +89,10 @@ export function useBoard(): { board: BoardResult; ready: boolean; error: string;
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
   useEffect(() => { const t = setInterval(() => setMinute(Math.floor(Date.now() / 60_000)), 30_000); return () => clearInterval(t); }, []);
   const board = useMemo(
-    () => boardCards({ tasks: shared.tasks, sessions, liveChats: liveChatIds(), loopChats: loopChatIds(), pending: shared.pending, activeSession, now: Date.now() }),
+    () => boardCards({ tasks: shared.tasks, sessions, liveChats: liveChatIds(), loopChats: loopChatIds(), pending: shared.pending, activeSession, now: Date.now(), background: shared.background }),
     // `live` (how many chats are mid-turn) changes whenever a turn starts or ends; the shared snapshot changes by object identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [shared, sessions, activeSession, live, minute],
   );
-  return { board, ready: shared.ready, error: shared.error, tasks: shared.tasks };
+  return { board, ready: shared.ready, error: shared.error, tasks: shared.tasks, background: shared.background, backgroundKnown: shared.backgroundKnown };
 }

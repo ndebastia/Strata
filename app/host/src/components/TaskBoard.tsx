@@ -7,7 +7,7 @@ import { askQuestion } from '../lib/ask';
 import { LOOP_MAX_FAILURES, loopEvery } from '../lib/loop';
 import { plainFailure } from '../lib/plain-errors';
 import { userError } from '../lib/format';
-import { type BoardAction, type BoardCard, type BoardColumn, type BoardReason } from '../lib/board';
+import { type BoardAction, type BoardCard, type BoardColumn, type BoardOwner, type BoardReason } from '../lib/board';
 import { useBoard, refreshBoard } from '../lib/use-board';
 import { Btn, Icon, IconBtn, type IconName } from './ui';
 import { FloatingMenu } from './FloatingMenu';
@@ -40,6 +40,14 @@ const ACTION: Record<BoardAction, { label: string; icon?: IconName }> = {
 };
 
 /* ------------------------------------------------------------------ words */
+
+/** Cereb (patch 0029): why a Cereb task gave way to the person (host tasks.mjs `deferReason`). */
+const DEFERRED: Record<string, string> = {
+  'person-chat': 'Waiting: a chat is in progress.',
+  'person-recent': 'Waiting: you wrote less than 2 minutes ago.',
+  'person-task': 'Waiting: one of your tasks is running.',
+  'person-editor': 'Waiting: you are working in the editor.',
+};
 
 /** "every 10 min": short enough for a card; whole hours keep the loop's own words ("every hour"). */
 const everyShort = (ms: number) => (ms % 3_600_000 === 0 || ms < 60_000 ? loopEvery(ms) : tr('every {0} min', [Math.round(ms / 60_000)]));
@@ -101,6 +109,7 @@ function ReasonText({ reason }: { reason: BoardReason }) {
     case 'task-stopped': text = tr('This run was stopped before it finished.'); break;
     case 'task-closed': text = tr('Strata closed while this was running, so it did not finish.'); break;
     case 'task-needs-yes': text = tr('Finished, but wanted to change something and could not ask. Nothing was changed.'); break;
+    case 'task-deferred': text = tr(DEFERRED[String(reason.params?.[0] ?? '')] ?? 'Waiting for you to finish.'); break;
     case 'loop-failed': text = tr('Stopped: {0} runs in a row did not work.', [LOOP_MAX_FAILURES]); break;
     default: text = reason.ask ? askQuestion(reason.ask) : reason.fallback ?? '';
   }
@@ -111,7 +120,7 @@ function ReasonText({ reason }: { reason: BoardReason }) {
 
 function Card({ card, now, busy, canRun, run, openMenu, onDeleteTask }: { card: BoardCard; now: number; busy: boolean; canRun: boolean; run: (card: BoardCard, action: BoardAction) => void; openMenu: (card: BoardCard, anchor: HTMLElement) => void; onDeleteTask?: (taskId: string) => void }) {
   const titleId = `bcard-${card.key.replace(/[^a-z0-9]+/gi, '-')}`;
-  const source = card.source === 'task' ? <><Icon name="clock" size={14}/>{tr('Scheduled task')}</> : card.source === 'chat' ? <><Icon name="chat" size={14}/>{tr('Chat')}</> : <><Icon name="refresh" size={14}/>{tr('Loop · {0}', [everyShort(card.everyMs ?? 0)])}</>;
+  const source = card.source === 'background' ? <><Icon name="refresh" size={14}/>{tr('Background work')}</> : card.source === 'task' ? <><Icon name="clock" size={14}/>{tr('Scheduled task')}</> : card.source === 'chat' ? <><Icon name="chat" size={14}/>{tr('Chat')}</> : <><Icon name="refresh" size={14}/>{tr('Loop · {0}', [everyShort(card.everyMs ?? 0)])}</>;
   const where = card.folder || card.meta ? <div className="bcard__where">{card.folder ? <><Icon name="folder" size={14}/>{card.folder}</> : null}{card.folder && card.meta ? ' · ' : ''}{card.meta ? tr(card.meta.text, card.meta.params) : null}</div> : null;
   const button = (action: BoardAction, variant: 'primary' | 'secondary' | 'ghost') => {
     const a = ACTION[action];
@@ -122,7 +131,9 @@ function Card({ card, now, busy, canRun, run, openMenu, onDeleteTask }: { card: 
   const canDeleteTask = card.source === 'task' && !card.busy && !!onDeleteTask;
 
   let actions: ReactNode;
-  if (card.column === 'waiting') {
+  if (card.source === 'background') {
+    actions = card.chip ? <span className={`bchip${card.chip.tone === 'good' ? ' bchip--good' : ''}`}>{card.chip.tone === 'good' ? <Icon name="check" size={12}/> : null}{tr(card.chip.text)}</span> : null;
+  } else if (card.column === 'waiting') {
     actions = card.approve
       ? <>{button('approve', 'primary')}{button('deny', 'secondary')}<span className="spacer"/>{iconFor('open-chat')}</>
       : <>{button(card.primary, 'secondary')}</>;
@@ -140,7 +151,7 @@ function Card({ card, now, busy, canRun, run, openMenu, onDeleteTask }: { card: 
   }
 
   return <article className="bcard" aria-labelledby={titleId} data-source={card.source}>
-    <div className="bcard__top"><span className="bsrc">{source}</span><span className="btime">{cardTime(card, now)}</span></div>
+    <div className="bcard__top"><span className="bsrc">{source}{card.owner === 'cereb' || card.owner === 'background' ? <span className="bchip">{card.owner === 'cereb' ? 'Cereb' : tr('Background')}</span> : null}</span><span className="btime">{cardTime(card, now)}</span></div>
     <h3 className="bcard__title" id={titleId}>{card.title}</h3>
     {where}
     {card.line ? <p className="bcard__line">{card.line}</p> : null}
@@ -152,13 +163,14 @@ function Card({ card, now, busy, canRun, run, openMenu, onDeleteTask }: { card: 
 
 /* ------------------------------------------------------------------ board */
 
-export function TaskBoard({ query, canRun, onViewResult, onDeleteTask }: { query: string; canRun: boolean; onViewResult: (taskId: string) => void; onDeleteTask?: (taskId: string) => void }) {
+export function TaskBoard({ query, canRun, onViewResult, onDeleteTask, owner = 'all' }: { query: string; canRun: boolean; onViewResult: (taskId: string) => void; onDeleteTask?: (taskId: string) => void; owner?: 'all' | BoardOwner }) {
   const { board, ready, tasks } = useBoard();
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState<{ card: BoardCard; anchor: HTMLElement } | null>(null);
   const now = Date.now();
   const q = query.trim().toLowerCase();
-  const shown = (list: BoardCard[]) => (q ? list.filter(c => `${c.title} ${c.line ?? ''} ${c.folder ?? ''}`.toLowerCase().includes(q)) : list);
+  const mine = (list: BoardCard[]) => (owner === 'all' ? list : list.filter(c => (c.owner ?? 'person') === owner));
+  const shown = (list: BoardCard[]) => (q ? mine(list).filter(c => `${c.title} ${c.line ?? ''} ${c.folder ?? ''}`.toLowerCase().includes(q)) : mine(list));
   const guard = useRef(new Set<string>());
 
   async function run(card: BoardCard, action: BoardAction) {
