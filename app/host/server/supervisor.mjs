@@ -52,6 +52,16 @@ const KV_TYPES = { INT8: 'q8_0', FP16: 'f16', Q8_0: 'q8_0', Q4_0: 'q4_0' };
  * Turn the tuning configuration into a real llama-server command line.
  * Exported so the UI can show exactly what will run.
  */
+/** Cereb patch 0052: the arguments as shown outside the host, the engine key replaced by ***; the engine runs with the real ones. */
+export function withoutKey(args) {
+  const out = [...(args ?? [])];
+  for (let i = 0; i < out.length; i++) {
+    if (out[i] === '--api-key' && i + 1 < out.length) out[i + 1] = '***';
+    else if (typeof out[i] === 'string' && out[i].startsWith('--api-key=')) out[i] = '--api-key=***';
+  }
+  return out;
+}
+
 export function buildArgs({ modelPath, config, hardware, port = state.port }) {
   const beginner = config.beginner ?? {};
   const params = new Map((config.expert ?? []).map((p) => [p.id, p.value]));
@@ -252,7 +262,7 @@ export function status() {
     modelPath: state.modelPath,
     startedAt: state.startedAt,
     error: state.error,
-    args: state.args,
+    args: withoutKey(state.args),
     command: state.command,
     metrics: state.metrics,
     logCount: state.logs.length,

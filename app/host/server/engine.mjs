@@ -90,7 +90,8 @@ export async function config() {
     expert: params(),
     predicted: predict(s.beginner, hw, v),
     footprint: v ? footprint(v, ctxTokens) : null,
-    dirty: sup.running && JSON.stringify(loadArgs(previewArgs)) !== JSON.stringify(loadArgs(sup.args)),
+    // Cereb patch 0052: status() shows the running arguments masked; the preview is masked to compare like with like.
+    dirty: sup.running && JSON.stringify(loadArgs(supervisor.withoutKey(previewArgs))) !== JSON.stringify(loadArgs(sup.args)),
     appliedAt: sup.startedAt ?? undefined,
     engine: {
       running: sup.running,
@@ -101,8 +102,9 @@ export async function config() {
       backend: hw.accelerator.backend,
       startedAt: sup.startedAt ?? undefined,
       port: sup.port,
-      command: v ? [sup.binary?.path ?? 'llama-server', ...previewArgs].join(' ') : '',
-      args: previewArgs,
+      // Cereb patch 0052: GET /api/engine and every 'engine' event carry these; the key stays in the host.
+      command: v ? [sup.binary?.path ?? 'llama-server', ...supervisor.withoutKey(previewArgs)].join(' ') : '',
+      args: supervisor.withoutKey(previewArgs),
       error: sup.error,
     },
   };
