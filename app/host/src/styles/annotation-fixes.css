@@ -608,6 +608,8 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 @media (max-width: 560px) { .local-model-browser__list { height: 230px; } .local-model-browser__navigation .st-btn { padding-inline: 10px; } .run-local-model-note { flex-wrap: wrap; } }
 
 /* Developer previews: local grammar tokens, aligned gutters, both color schemes. */
+/* Cereb patch 0028: code is read character by character; Cascadia Code ligatures drew |--- and -> as one glyph. */
+pre, code, kbd, samp, .syntax-code, .tsc-diff, .tsc-diff * { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }
 .syntax-code { --syntax-comment:#64748b; --syntax-keyword:#7c3aed; --syntax-string:#047857; --syntax-function:#1d4ed8; --syntax-type:#0f766e; --syntax-number:#b45309; --syntax-punctuation:#475569; margin:0; white-space:pre; tab-size:2; font-family:var(--st-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size:13px; line-height:1.8; color:var(--st-ink); }
 .syntax-code.code-preview { padding:24px 0; min-width:max-content; }
 .code-preview .syntax-line { display:flex; min-height:1.8em; }

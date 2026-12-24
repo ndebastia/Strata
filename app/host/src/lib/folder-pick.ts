@@ -5,6 +5,8 @@ export interface FolderPrompt {
   message: string;
   browse?: () => Promise<string | null>;
   resolve: (path: string | null) => void;
+  /** Cereb patch 0028: the folder the field opens on (the chat's current one). */
+  initial?: string;
 }
 
 let current: FolderPrompt | null = null;
@@ -15,10 +17,10 @@ const emit = () => listeners.forEach(fn => fn());
 export function useFolderPrompt() { return useSyncExternalStore(subscribe, () => current, () => null); }
 
 /** Ask for a folder path; resolves with a path, or null when the person cancels. */
-function askForFolderPath(message: string, browse?: FolderPrompt['browse']): Promise<string | null> {
+function askForFolderPath(message: string, browse?: FolderPrompt['browse'], initial?: string): Promise<string | null> {
   return new Promise(resolve => {
     current?.resolve(null);
-    const prompt: FolderPrompt = { message, browse, resolve: path => {
+    const prompt: FolderPrompt = { message, browse, initial, resolve: path => {
       if (current !== prompt) return;
       current = null;
       emit();
@@ -32,7 +34,7 @@ function askForFolderPath(message: string, browse?: FolderPrompt['browse']): Pro
 export const isChooserUnavailable = (e: unknown) => e instanceof ApiError && (e.body as { code?: string } | undefined)?.code === 'folder-chooser-unavailable';
 
 /** Open the system chooser, falling back to path entry, or offer both immediately when browse is supplied. */
-export async function postWithFolderFallback<T>(url: string, browse?: FolderPrompt['browse']): Promise<T | { cancelled: true }> {
+export async function postWithFolderFallback<T>(url: string, browse?: FolderPrompt['browse'], initial?: string): Promise<T | { cancelled: true }> {
   let message = '';
   if (!browse) {
     try { return await api.post<T>(url, {}); }
@@ -42,7 +44,7 @@ export async function postWithFolderFallback<T>(url: string, browse?: FolderProm
     }
   }
   for (;;) {
-    const path = await askForFolderPath(message, browse);
+    const path = await askForFolderPath(message, browse, initial);
     if (!path) return { cancelled: true };
     try { return await api.post<T>(url, { path }); }
     catch (error) {
@@ -53,13 +55,13 @@ export async function postWithFolderFallback<T>(url: string, browse?: FolderProm
 }
 
 /** Use the same picker when adding a workspace or assigning a folder to a chat. */
-export async function pickWorkspaceFolder(): Promise<string | null> {
+export async function pickWorkspaceFolder(initial?: string): Promise<string | null> {
   const url = '/api/workspaces/pick';
   type PickedFolder = { path?: string; cancelled?: boolean };
   const localWindows = typeof window !== 'undefined' && pageIsOnThisComputer(window.location.hostname)
     && /\bWindows\b/i.test(window.navigator.userAgent);
   const browse = async () => (await api.post<PickedFolder>(url, {})).path ?? null;
-  const result = await postWithFolderFallback<PickedFolder>(url, localWindows ? browse : undefined);
+  const result = await postWithFolderFallback<PickedFolder>(url, localWindows ? browse : undefined, initial);
   return 'path' in result ? result.path ?? null : null;
 }
 

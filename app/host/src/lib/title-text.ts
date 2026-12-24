@@ -11,6 +11,8 @@
 const WIDTH = 48;
 
 export function shortTitle(text: string, width = WIDTH): string {
+    // Cereb patch 0028: a surface bench tag is routing data for the gateway, not part of the title.
+    text = text.replace(/^\[cereb_bench:[a-z0-9_-]{1,40}\]\s*/, '');
     if (text.length <= width)
         return text;
     const room = width - 1;                     // the ellipsis takes one unit

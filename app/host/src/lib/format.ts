@@ -19,20 +19,24 @@ export function clockTime(iso: string | number | Date): string {
     const d = new Date(iso);
     return d.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit', hour12: false });
 }
+// Cereb patch 0028: an age is said in the language of the page ("2d", "5m ago" in a French sidebar, 2026-12-23).
+const ago = (n: number, unit: 'minute' | 'hour' | 'day'): string => new Intl.RelativeTimeFormat(localeTag(), { numeric: 'always', style: localeTag().startsWith('en') ? 'narrow' : 'short' }).format(-n, unit);
+const age = (n: number, unit: 'minute' | 'hour' | 'day'): string => new Intl.NumberFormat(localeTag(), { style: 'unit', unit, unitDisplay: 'narrow' }).format(n);
+const justNow = (): string => new Intl.RelativeTimeFormat(localeTag(), { numeric: 'auto' }).format(0, 'second');
 export function relTime(iso: string | number | Date): string {
     const then = new Date(iso).getTime();
     const diff = Date.now() - then;
     if (diff < 45000)
-        return 'just now';
+        return justNow();
     const mins = Math.round(diff / 60000);
     if (mins < 60)
-        return `${mins}m ago`;
+        return ago(mins, 'minute');
     const hours = Math.round(mins / 60);
     if (hours < 24)
-        return `${hours}h ago`;
+        return ago(hours, 'hour');
     const days = Math.round(hours / 24);
     if (days < 7)
-        return `${days}d ago`;
+        return ago(days, 'day');
     return new Date(iso).toLocaleDateString(localeTag(), { month: 'short', day: 'numeric' });
 }
 /**
@@ -48,16 +52,16 @@ export function relTimeShort(iso: string | number | Date): string {
         return '';                                   // a chat file without a usable date shows no time, not "NaNm"
     const diff = Date.now() - then;
     if (diff < 45000)
-        return 'now';
+        return justNow();
     const mins = Math.round(diff / 60000);
     if (mins < 60)
-        return `${mins}m`;
+        return age(mins, 'minute');
     const hours = Math.round(mins / 60);
     if (hours < 24)
-        return `${hours}h`;
+        return age(hours, 'hour');
     const days = Math.round(hours / 24);
     if (days < 7)
-        return `${days}d`;
+        return age(days, 'day');
     return new Date(iso).toLocaleDateString(localeTag(), { month: 'short', day: 'numeric' });
 }
 export function duration(ms: number): string {

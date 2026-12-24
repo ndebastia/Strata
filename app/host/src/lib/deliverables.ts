@@ -16,7 +16,8 @@ export interface GroupFile { path: string; name: string; kind: DeliverableKind; 
 export interface GroupLive { label?: string; output?: string;
   /** A file being written right now (from `message.drafts`): characters so far, lines so far and the last lines of the text. */
   bytes?: number; lines?: number; tail?: string }
-export interface ActivityGroup { id: string; closed: boolean; line: string; added: number; removed: number; files: GroupFile[]; live?: GroupLive }
+export interface GroupTool { name: string; failed: boolean }
+export interface ActivityGroup { id: string; closed: boolean; line: string; added: number; removed: number; files: GroupFile[]; live?: GroupLive; names?: GroupTool[] }
 export type MessageBlock = { kind: 'text'; text: string } | ({ kind: 'group' } & ActivityGroup);
 
 const KINDS = ['html', 'markdown', 'pdf', 'csv', 'image', 'code', 'text', 'other'];
@@ -44,7 +45,8 @@ export function readGroup(raw: unknown): ActivityGroup | null {
   const liveRaw = g.live && typeof g.live === 'object' ? g.live as Record<string, unknown> : null;
   const last = (text: string) => text.trim().split(/\r?\n/).at(-1)!.slice(0, 200);
   const live: GroupLive | undefined = liveRaw && g.closed !== true ? { ...(typeof liveRaw.label === 'string' && liveRaw.label ? { label: liveRaw.label.slice(0, 160) } : {}), ...(typeof liveRaw.output === 'string' && liveRaw.output.trim() ? { output: last(liveRaw.output) } : {}) } : undefined;
-  return { id: g.id, closed: g.closed === true, line: typeof g.line === 'string' ? g.line : '', added: num(g.added), removed: num(g.removed), files, ...(live && (live.label || live.output) ? { live } : {}) };
+  const names = Array.isArray(g.names) ? g.names.flatMap((x): GroupTool[] => { const t = x as Record<string, unknown>; return typeof t?.name === 'string' && t.name ? [{ name: t.name.slice(0, 80), failed: t.failed === true }] : []; }) : [];
+  return { id: g.id, closed: g.closed === true, line: typeof g.line === 'string' ? g.line : '', added: num(g.added), removed: num(g.removed), files, ...(live && (live.label || live.output) ? { live } : {}), ...(names.length ? { names } : {}) };
 }
 
 /** The `skills-used` frame: the skills this reply used, each with the name the person gave it and a one-line description. */

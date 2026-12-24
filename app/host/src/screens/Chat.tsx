@@ -1175,8 +1175,9 @@ function ToolCard({ tool: t }: {
 }) {
     const pending = t.state === 'proposed';
     /* The question and its two buttons are in the dock above the message box (ApprovalDock), so a long reply cannot push them out of view (#4725). */
+    // Cereb patch 0028: the live status already says it is waiting for the answer; one line is enough.
     if (pending)
-        return <p className="approval-wait small muted" role="status"><Icon name="clock" size={14}/>{tr("Waiting for your answer below")}</p>;
+        return null;
     const running = t.state === 'running';
     return <details className="disclosure tool-summary" data-running={running || undefined}><summary><Icon name="chevron" size={14}/>{tr(t.verb ?? t.name)}{t.target ? <><span>·</span><span className="tool-summary__target" title={t.target}>{t.target}</span></> : null}<span>·</span>{running ? <span className="tool-summary__run" role="status">{tr("Running\u2026")}</span> : <><Icon name={t.state === 'denied' || t.state === 'error' ? 'x' : 'check'} size={14}/>{tr(t.state === 'denied' ? 'Denied' : t.state === 'error' ? 'Failed' : t.live && t.state === 'done' && t.approved ? 'Approved' : 'Done')}</>}</summary><div><code>{t.preview}</code><p className="small muted">{tr(t.result ?? t.effect)}</p></div></details>;
 }

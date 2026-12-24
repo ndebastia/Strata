@@ -58,7 +58,8 @@ test('#4725 the Approve and Deny buttons live in the dock above the message box,
   assert.match(chat, /<ApprovalDock sessionId=\{session\?\.id\}\/>/);
   const toolCard = chat.slice(chat.indexOf('function ToolCard'));
   assert.doesNotMatch(toolCard, /\{tr\("(Approve|Deny)"\)\}|resolveTool/,'the card in the reply no longer carries the buttons');
-  assert.match(toolCard, /Waiting for your answer below/);
+  // Cereb patch 0028: the live status already says it waits; the pending card renders nothing.
+  assert.match(toolCard, /if \(pending\)\s*return null;/);
   const dock = src('components/ApprovalCard.tsx');
   assert.match(dock, /resolveTool\(messageId, t\.id, true\)/);
   assert.match(dock, /resolveTool\(messageId, t\.id, false\)/);

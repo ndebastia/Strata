@@ -56,7 +56,7 @@ export async function loadFolder(chatId: string) {
 
 /** Pick a folder, then make it this chat's. */
 export async function chooseChatFolder(chatId: string | (() => string)): Promise<'chosen' | 'cancelled'> {
-  const path = await pickWorkspaceFolder();
+  const path = await pickWorkspaceFolder(typeof chatId === 'string' ? folderOf(chatId)?.path : undefined);
   if (!path) return 'cancelled';
   const id = typeof chatId === 'function' ? chatId() : chatId;
   await setChatFolder(id, path);

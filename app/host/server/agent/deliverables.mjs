@@ -219,11 +219,11 @@ export function groupLine(counts, added, removed) {
 
 export class ActivityGroups {
   constructor({ emit, tracker = null }) { this.emit = emit; this.tracker = tracker; this.seq = 0; this.current = null; this.seen = new Set(); }
-  #open() { if (!this.current) this.current = { id: `g${++this.seq}`, counts: {}, files: new Map(), added: 0, removed: 0, tools: 0 }; return this.current; }
+  #open() { if (!this.current) this.current = { id: `g${++this.seq}`, counts: {}, files: new Map(), added: 0, removed: 0, tools: 0, names: [] }; return this.current; }
   #send(closed) {
     const g = this.current; if (!g) return;
     const files = [...g.files.values()];
-    this.emit({ type: 'activity-group', id: g.id, closed, counts: { ...g.counts }, files, added: g.added, removed: g.removed, tools: g.tools, line: groupLine(g.counts, g.added, g.removed) });
+    this.emit({ type: 'activity-group', id: g.id, closed, counts: { ...g.counts }, files, added: g.added, removed: g.removed, tools: g.tools, names: g.names, line: groupLine(g.counts, g.added, g.removed) });
   }
   /** A tool card frame (every state change). Counted once, when it is done or has failed. */
   card(tool, deliverable = null) {
@@ -236,6 +236,8 @@ export class ActivityGroups {
     // A failed edit changed nothing: it is a used tool, not an edited file (Cereb, 2026-12-12).
     const g = this.#open(); const named = KIND_OF(tool.name); const kind = tool.state === 'error' && named === 'edit' ? 'other' : named;
     g.counts[kind] = (g.counts[kind] ?? 0) + 1; g.tools += 1;
+    // Cereb patch 0028: a tool that is not a file, a command or a search keeps its name for the line.
+    if (kind === 'other' && g.names.length < 12) g.names.push({ name: String(tool.name ?? '').replace(/^mcp__.+?__/, ''), failed: tool.state === 'error' });
     if (deliverable) this.#file(deliverable, false);
     this.#send(false);
   }

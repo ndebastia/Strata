@@ -177,7 +177,7 @@ export function ActivityLine({ group, sessionId, onPreview }: { group: ActivityG
       type="button"
       className="act__line"
       aria-expanded={singleFile ? undefined : open}
-      disabled={!group.files.length}
+      disabled={!group.files.length && !group.names?.length}
       onClick={() => {
         if (singleFile) void showOf(singleFile, sessionId, onPreview, singleFile.kind);
         else setOpen(v => !v);
@@ -192,11 +192,12 @@ export function ActivityLine({ group, sessionId, onPreview }: { group: ActivityG
       ) : null}
       {live && group.live?.bytes ? <span className="act__meta">{draftSize(group.live.bytes)}{group.live.lines && group.live.lines > 1 ? <> {"\u00B7"} {tr("{0} lines", [group.live.lines])}</> : null}</span> : null}
       {group.added || group.removed ? <Plusminus added={group.added} removed={group.removed}/> : null}
-      {group.files.length > 1 ? <Icon name="chevron" size={14} className="act__chev"/> : null}
+      {group.files.length > 1 || (!group.files.length && group.names?.length) ? <Icon name="chevron" size={14} className="act__chev"/> : null}
       {!group.closed ? <span className="act__live" aria-hidden="true"/> : null}
     </button>
     {picture ? <img className="act__thumb" src={rawUrlOf(sessionId, picture.path)} alt="" loading="lazy" onClick={() => void showOf(picture, sessionId, onPreview)}/> : null}
     {!picture && browserFrame ? <img className="act__thumb" src={browserFrame} alt="" loading="lazy" onClick={() => onPreview({ id: browserTabId(sessionId), kind: 'image', title: browserView?.title || tr('Live Browser'), url: browserFrame, at: Date.now() })}/> : null}
+    {open && !group.files.length && group.names?.length ? <ul className="act__files">{group.names.map((t, i) => <li key={i}><span className="act__fname"><Icon name="tool" size={14}/> {t.name}{t.failed ? ` · ${tr('failed')}` : ''}</span></li>)}</ul> : null}
     {open && !singleFile ? <ul className="act__files">{group.files.map(f => { const dir = dirOf(f.path); return <li key={f.path}><button type="button" title={f.path} onClick={() => void showOf(f, sessionId, onPreview, f.kind)}><Icon name="file" size={14}/><span className="act__fname">{f.name}</span>{dir ? <span className="act__fdir">{dir}</span> : null}{f.added || f.removed ? <Plusminus added={f.added} removed={f.removed}/> : null}</button></li>; })}</ul> : null}
   </div>
     {live && group.live?.output ? <p className="act__output" title={group.live.output}>{group.live.output}</p> : null}
