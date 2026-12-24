@@ -54,5 +54,6 @@ test('the composer and the sidebar chip use the shared helpers', () => {
   assert.ok(side.includes('const remoteChosen = !current && !nativeCurrent ? chosenRemote(remoteProviders, remoteChoice) : null;'));
   assert.ok(side.includes('remoteChosen?.model.name ?? tr(\'No model loaded\')'), 'the chip names the picked model');
   assert.ok(side.includes('remoteChosen?.connection.name ?? tr(\'View model versions\')'), 'and the connection under it');
-  assert.ok(side.includes("!current && !nativeCurrent && !remoteChosen ? 'No model loaded'"), 'the status is not "No model loaded" then');
+  // Cereb patch 0012: a model the engine serves outside the host counts as loaded.
+  assert.ok(side.includes("!current && !nativeCurrent && !nativeReady && !remoteChosen ? 'No model loaded'"), 'the status is not "No model loaded" then');
 });

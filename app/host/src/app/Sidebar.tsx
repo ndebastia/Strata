@@ -111,6 +111,16 @@ export function Sidebar({ containerRef }: {
         const sz = fam?.sizes.find(s => s.id === inst.model);
         return `1\x1f${fam?.title ?? ''}\x1f${inst.label}\x1f${inst.model}\x1f${sz?.model ?? ''}\x1f${inst.gpus.join(',')}\x1f${inst.status}\x1f${inst.phase}`;
     });
+    // Control suit les instances qu'il a lancees. Un moteur demarre hors UI
+    // laisse la liste vide : le dernier modele prepare est quand meme pret, et
+    // la barre laterale le dit au lieu d'afficher "Aucun modele charge".
+    const nativeReadyKey = useNative(n => {
+        const ready = (n?.installed?.models ?? []).filter(m => m.ready).at(-1);
+        if (!ready) return '';
+        const fam = n?.catalog?.families.find(f => f.sizes.some(s => s.id === ready.model));
+        return `1\x1f${fam?.title ?? ready.model}\x1f${ready.model}`;
+    });
+    const nativeReady = nativeReadyKey ? nativeReadyKey.split('\x1f') : null;
     const native = nativeChipKey ? nativeState() : null;
     const nativeCurrent = native?.instances.find(i => i.id === native.defaultId);
     const nativeFamily = nativeCurrent ? native?.catalog?.families.find(f => f.sizes.some(s => s.id === nativeCurrent.model)) : undefined;
@@ -118,12 +128,12 @@ export function Sidebar({ containerRef }: {
     // A model picked from an API connection (chat header) is a model to chat with: the chip names it and its connection while no local model is loaded.
     const remoteChoice = useStore(s => s.remoteModel), remoteProviders = useStore(s => s.providers);
     const remoteChosen = !current && !nativeCurrent ? chosenRemote(remoteProviders, remoteChoice) : null;
-    const modelName = nativeFamily?.title ?? nativeCurrent?.label ?? (current?.local ? current.name : current?.family) ?? remoteChosen?.model.name ?? tr('No model loaded');
+    const modelName = nativeFamily?.title ?? nativeCurrent?.label ?? (current?.local ? current.name : current?.family) ?? nativeReady?.[1] ?? remoteChosen?.model.name ?? tr('No model loaded');
     // The version from the catalog and the card it runs on ("Q2_0 · GPU 2"), not the file id.
     const nativeSecond = nativeCurrent ? [nativeSize?.model ?? nativeCurrent.model.toUpperCase(), nativeCurrent.gpus.length ? nativeCurrent.gpus.map(g => `GPU ${g + 1}`).join(' + ') : ''].filter(Boolean).join(' · ') : null;
-    const modelQuant = nativeSecond ?? current?.quant ?? remoteChosen?.connection.name ?? tr('View model versions');
+    const modelQuant = nativeSecond ?? current?.quant ?? (nativeReady ? tr('Ready') : null) ?? remoteChosen?.connection.name ?? tr('View model versions');
     const phase = nativeCurrent ? (nativeCurrent.status === 'ready' ? nativeCurrent.phase : nativeCurrent.status) : monitorPhase ?? 'idle';
-    const status = phase === 'unavailable' ? 'Status unavailable' : phase === 'error' ? 'Error' : phase === 'loading' ? 'Loading' : !current && !nativeCurrent && !remoteChosen ? 'No model loaded' : phase === 'reading' ? 'Reading prompt' : phase === 'thinking' ? 'Thinking' : phase === 'generating' ? 'Generating' : 'Ready';
+    const status = phase === 'unavailable' ? 'Status unavailable' : phase === 'error' ? 'Error' : phase === 'loading' ? 'Loading' : !current && !nativeCurrent && !nativeReady && !remoteChosen ? 'No model loaded' : phase === 'reading' ? 'Reading prompt' : phase === 'thinking' ? 'Thinking' : phase === 'generating' ? 'Generating' : 'Ready';
     // The model is busy with a chat that is not the one in front of the person: the chip says which one (a title, or how many).
     const awayChats = [...working].filter(id => !(location.route === 'chat' && id === activeSession));
     const awayTitle = awayChats.length === 1 ? sessions.find(s => s.id === awayChats[0]) : undefined;
