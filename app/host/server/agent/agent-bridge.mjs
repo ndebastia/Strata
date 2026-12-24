@@ -14,7 +14,7 @@
  *   - it never implements Stop by killing the Harness (that would cancel every other chat);
  *   - it never holds a secret outside the environment of the agent process it starts.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -366,6 +366,10 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     if (stale) log(`agent · stopped a leftover Harness process (pid ${stale}) from an earlier run`);
     const patchFile = join(root, `profile-${profile.signature}.patch.yml`);
     writeFileSync(patchFile, profile.patch);
+    // Cereb (patch 0032): only this profile is read; the files of earlier signatures piled up (45 on 2026-12-14).
+    for (const name of readdirSync(root)) {
+      if (/^profile-[0-9a-f]+\.patch\.yml$/.test(name) && join(root, name) !== patchFile) rmSync(join(root, name), { force: true });
+    }
     const workdir = join(root, 'run');
     const hp = new HarnessProcess({
       harness: h, home, patchFile, cwd: workdir, env: { ...profile.env, STRATA_UPDATE_PAUSE_FILE: pauseMarker }, nodePath, logFile: join(root, 'harness.log'), pidFile: join(root, 'harness.pid'),
