@@ -233,7 +233,8 @@ export class ActivityGroups {
     if (this.seen.has(tool.id)) { if (deliverable) this.#file(deliverable, true); return; }
     this.seen.add(tool.id);
     if (tool.state === 'denied') return;
-    const g = this.#open(); const kind = KIND_OF(tool.name);
+    // A failed edit changed nothing: it is a used tool, not an edited file (Cereb, 2026-12-12).
+    const g = this.#open(); const named = KIND_OF(tool.name); const kind = tool.state === 'error' && named === 'edit' ? 'other' : named;
     g.counts[kind] = (g.counts[kind] ?? 0) + 1; g.tools += 1;
     if (deliverable) this.#file(deliverable, false);
     this.#send(false);
