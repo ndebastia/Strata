@@ -5195,6 +5195,22 @@ INKLING_REWRAP_BUDGET = 512
 INKLING_ANSWER_OPENER = "<|message_model|><|content_text|>"     # what opens the model's text turn (finish_prompt's, the empty-reply retry's)
 
 
+#: Cereb local patch 0006 (launchers/strata/apply_reasoning_prefix.py): the longest reasoning prefix accepted.
+REASONING_PREFIX_MAX = 400
+
+
+class PrefilledIds(list):
+    """Cereb local patch 0006: prompt ids that end with words prefilled into the reasoning.
+
+    The Qwen form ends its generation prompt inside <think>, so text appended there is the reasoning's first
+    words (prefilling the thinking in a target language: Qi et al. 2025, arXiv:2505.22888).  run() hands the
+    same words to the parser first, so the client sees the reasoning the model continued."""
+
+    def __init__(self, ids, reasoning_prefix: str):
+        super().__init__(ids)
+        self.reasoning_prefix = reasoning_prefix
+
+
 class Service:
     def __init__(self, engine: Engine, tokenizer, template: ChatTemplate, model_name: str = "qwen3.8-flash-next",
                  vision: Vision | None = None, sampling_defaults: dict | None = None,
@@ -5323,6 +5339,7 @@ class Service:
         self.repeat_stop_tokens = REPEAT_STOP_TOKENS     # #606: one token this many times in a row ends a reply (0: off)
         self.anthropic_think_unasked = True               # #278: "anthropic_thinking": "on_request" -> False
         self.undeclared_tool_calls = "text"               # #4622: config "undeclared_tool_calls": "call" hands a call of an undeclared name to the client
+        self.reasoning_prefix = ""                         # Cereb local patch 0006: config "reasoning_prefix", the words the reasoning opens with ("" = off)
         self.tool_call_recovery = True                    # default on (0.2.8): tool calls in forms next to the template's; config "tool_call_recovery": false turns it off
         # (a): a reply to a request with tools that ends in tool-call markup that is no call is written again once (default
         # on; STRATA_TOOL_MARKUP_RETRY=0 is the way back to sending it as text)
@@ -6890,6 +6907,17 @@ class Service:
             self.prompts.forget(ids)
 
 
+    def reasoning_prefix_for(self, req) -> str:
+        """Cereb local patch 0006: the words the reasoning opens with - the request's `reasoning_prefix` (an empty
+        string turns it off for this request), else the config's.  A 400 past REASONING_PREFIX_MAX characters."""
+        given = req.get("reasoning_prefix") if isinstance(req, dict) else None
+        if given is not None and not isinstance(given, str):
+            raise ValueError("reasoning_prefix must be a string")
+        opener = self.reasoning_prefix if given is None else given
+        if len(opener) > REASONING_PREFIX_MAX:
+            raise ValueError(f"reasoning_prefix is limited to {REASONING_PREFIX_MAX} characters")
+        return opener
+
     def prepare(self, messages, tools, kwargs, max_new=None, force=None, req=None, cancel=None):
         """-> (ids, thinking, max_new). An unset or non-positive max_new (some clients send -1) means "unlimited":
         the rest of the context.  `force` (forced_call): without thinking the reply starts with it, so it ends the
@@ -7043,6 +7071,12 @@ class Service:
                 if k != len(encoded):
                     raise ValueError("the prompt and its images do not match")
                 ids = out
+            # Cereb local patch 0006: the thinking of the Qwen form and of qwen4 (both open it with `<think>` in the
+            # generation prompt, serve/qwen4_dialect.py) starts with the configured words (after the images' rewrite)
+            opener = (self.reasoning_prefix_for(req) if thinking_enabled(kwargs) and self.family in (None, "qwen4")
+                      and not self.inkling and not self.hy4 and not getattr(self, "ling32", False) else "")
+            if opener:
+                ids = PrefilledIds(ids + self.tok.encode(opener, parse_special=False), opener)
             ctx = self.engine.max_context
             if ctx <= 0:
                 if getattr(self.engine, "starting", False):   # #344: (re)starting, not a prompt that is too long
@@ -7539,6 +7573,9 @@ class Service:
         opening = []                                    # without thinking the prompt ends with the forced opening:
         if force and not thinking:                      # the parser reads it as if the model had written it
             opening, force = parser.feed(force), None
+        prefilled = getattr(ids, "reasoning_prefix", "")   # Cereb local patch 0006: the prefilled words open the reasoning
+        if prefilled and thinking:
+            opening = opening + parser.feed(prefilled)
         tail = ""                                       # the last characters written (the newlines before a call)
         ltail = ""                                      # the last characters written (reasoning_soft_landing)
         answered, close_retried = False, False          # #1053: content or a call came out; the thinking was closed
@@ -11833,6 +11870,12 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     svc.anthropic_think_unasked = mode == "model"
     svc.tool_call_recovery = tool_call_recovery_setting(cfg)
     svc.undeclared_tool_calls = undeclared_tool_calls_setting(cfg)
+    cereb_prefix = cfg.get("reasoning_prefix", "")     # Cereb local patch 0006: the words the reasoning opens with ("" = off)
+    if not isinstance(cereb_prefix, str) or len(cereb_prefix) > REASONING_PREFIX_MAX:
+        raise SystemExit(f"[strata] config \"reasoning_prefix\" must be text of at most {REASONING_PREFIX_MAX} characters")
+    svc.reasoning_prefix = cereb_prefix
+    if cereb_prefix:
+        print(f"[strata] reasoning prefix (Cereb patch 0006): {cereb_prefix!r}", flush=True)
     retry = cfg.get("tool_markup_retry", True)         # (a): false (or STRATA_TOOL_MARKUP_RETRY=0) sends the markup as text
     if not isinstance(retry, bool):
         raise SystemExit(f"[strata] config \"tool_markup_retry\" must be true or false, not {retry!r}")
