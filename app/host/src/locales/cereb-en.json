@@ -71,5 +71,6 @@
  "cereb70": "Not worth it: the goal is dropped.",
  "cereb71": "Your reason: Cereb reads it before trying again; needed to drop a goal",
  "cereb72": "Your reason",
- "cereb73": "The model reads {0} of it. Cereb keeps the rest whole and brings back the passages a question needs."
+ "cereb73": "The model reads {0} of it. Cereb keeps the rest whole and brings back the passages a question needs.",
+ "cereb74": "Answering now: {0}"
 }

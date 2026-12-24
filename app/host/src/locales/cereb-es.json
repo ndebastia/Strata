@@ -71,5 +71,6 @@
  "cereb70": "No vale la pena: el objetivo se abandona.",
  "cereb71": "Su motivo: Cereb lo lee antes de volver a intentarlo; necesario para abandonar un objetivo",
  "cereb72": "Su motivo",
- "cereb73": "El modelo lee {0}. Cereb conserva el resto completo y recupera los pasajes que una pregunta necesita."
+ "cereb73": "El modelo lee {0}. Cereb conserva el resto completo y recupera los pasajes que una pregunta necesita.",
+ "cereb74": "En servicio: {0}"
 }

@@ -71,5 +71,6 @@
  "cereb70": "Lohnt sich nicht: Das Ziel wird verworfen.",
  "cereb71": "Ihr Grund: Cereb liest ihn vor dem nächsten Versuch; nötig, um ein Ziel zu verwerfen",
  "cereb72": "Ihr Grund",
- "cereb73": "Das Modell liest davon {0}. Cereb behält den Rest vollständig und holt die Stellen zurück, die eine Frage braucht."
+ "cereb73": "Das Modell liest davon {0}. Cereb behält den Rest vollständig und holt die Stellen zurück, die eine Frage braucht.",
+ "cereb74": "Jetzt in Betrieb: {0}"
 }
