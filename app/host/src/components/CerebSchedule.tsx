@@ -4,8 +4,10 @@ import { localeTag, tr } from '../lib/i18n';
 import type { BackgroundJob, BoardOwner } from '../lib/board';
 import { useBoard } from '../lib/use-board';
 import { useLocation } from '../lib/router';
+import { isDaily } from '../lib/cereb-remote';
 import { postJson } from './CerebKit';
 import { frText } from './Cognition';
+import { CerebWorkerSection } from './CerebAdmin';
 import { Btn, ErrorNotice, Icon } from './ui';
 
 /**
@@ -108,5 +110,6 @@ export function CerebSchedule({ owner }: { owner: 'all' | BoardOwner }) {
         })}
       </div>}
     </section> : null}
+    {isDaily() ? null : <CerebWorkerSection />}
   </div>;
 }

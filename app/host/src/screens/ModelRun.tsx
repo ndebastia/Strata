@@ -14,6 +14,7 @@ import { GpuRoles } from '../components/GpuRoles';
 import { normalize as normalizeRoles, order as roleOrder, recommend as recommendRoles, sameRoles, type RoleCard, type Roles } from '../lib/gpu-roles';
 import { RunImageModel } from '../components/RunImageModel';
 import { IMAGE_GENERATION_VISIBLE } from '../lib/features';
+import { CerebImagesSection } from '../components/CerebAdmin';
 import { FloatingMenu } from '../components/FloatingMenu';
 import { ModelsScreen } from './Models';
 import { configDocument, configPatch, readConfig, type ConfigDocument } from '../lib/config';
@@ -478,6 +479,7 @@ function LegacyModelRunScreen({ importFirst = false, initialVariant }: {
         </div>
         <RunPreview experience={experience} memory={memory} hardware={hardware} imageEnabled={imageChoice !== 'off'}/>
       </div>
+      <CerebImagesSection />
     </div>
     {tr(profileMenu ? <FloatingMenu anchor={profileTrigger.current} title={tr("Saved settings")} width={320} onClose={() => setProfileMenu(false)}>
       <div className="run-settings-menu-label">{tr("Saved settings")}</div>

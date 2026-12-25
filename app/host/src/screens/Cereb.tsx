@@ -5,7 +5,7 @@ import { isDaily, isEntry } from '../lib/cereb-remote';
 import { navigate, useLocation } from '../lib/router';
 import { stackStatus, type Tone, type WatchItem, watchItems } from '../lib/cereb-watch';
 import { asObj, card, getJsonRetry, type Json, Notice, useAction, useRoute } from '../components/CerebKit';
-import { openCerebSettings } from '../components/CerebAdmin';
+import { openCerebSettings } from '../components/SettingsCereb';
 import { CerebToday } from '../components/CerebToday';
 import { CerebMemory } from '../components/CerebMemory';
 import { CerebProgress } from '../components/CerebProgress';
@@ -14,8 +14,9 @@ import { CerebProgress } from '../components/CerebProgress';
  * The Cereb screen (patch 0004): the door of use. One status line says in plain words whether
  * all is well, a box lists what waits for the operator with the place that settles it, and three
  * views answer one question each: what Cereb does today, what it knows, whether it improves.
- * The administration (safety, mechanisms, catalogue, engine, benches) lives in Settings > Cereb
- * (docs/superpowers/specs/2026-12-20-ecran-cereb-design.md). From afar the operator reads the same
+ * The administration lives in the view that serves it (patch 0067: safety in Aujourd'hui, mechanisms,
+ * learning and benches in Progrès, the rest in Tasks, Monitor, Models, Serving and Settings > Tools);
+ * Settings > Cereb is the map. From afar the operator reads the same
  * views and answers the goals; what acts on the poste is not drawn. The gateway (:8012) stays the single
  * owner of the measurement: this screen reads it and recomputes nothing.
  */
@@ -67,7 +68,7 @@ export function CerebScreen() {
     const working = asObj(state?.mode).worker === true;
 
     const open = (item: WatchItem) => {
-        if (item.target === 'safety') openCerebSettings('safety');
+        if (item.target === 'safety') navigate('cereb', undefined, { tab: 'aujourdhui', focus: 'safety' });
         else if (item.target === 'planning') window.location.hash = '#/tasks?view=schedule&focus=held';
         else chooseTab('memoire');
     };
@@ -90,7 +91,7 @@ export function CerebScreen() {
                         onClick={() => { void (working ? act('pause', '/api/agent/stop') : act('reprise', '/api/worker/start')); }}>
                         {working ? 'Pause' : 'Reprendre'}
                     </Btn>
-                    <Btn size="sm" title="Ouvrir Réglages > Cereb : sûreté, mécanismes, catalogue, moteur, bancs" onClick={() => openCerebSettings()}>Réglages</Btn>
+                    <Btn size="sm" title="Ouvrir Réglages > Cereb : où se règle chaque sujet" onClick={() => openCerebSettings()}>Réglages</Btn>
                 </>
             )}>
             <Notice text={notice} />

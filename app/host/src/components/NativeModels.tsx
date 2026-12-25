@@ -1,6 +1,7 @@
 import { tr } from '../lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Screen } from './layout';
+import { CerebImagesSection } from './CerebAdmin';
 import { VersionPicker, versionName } from './VersionPicker';
 import { FamilySwitch } from './FamilySwitch';
 import { PcComputer } from './PcComputer';
@@ -361,6 +362,7 @@ export function NativeModels({ onOtherModels, onReady, onImport, onConnectEngine
    </div>
    <aside className="stack stack--lg"><PcComputer gpuName={pcGpu?.name} engineMissing={!(native?.hardware?.gpus ?? []).length && engineMissingFor(native, selectedFamily?.family) && !native?.engine?.wrongMake} ramGb={pcRam} vramGb={pcVram} vramAllGb={pcGpus.reduce((n, g) => n + g.vram_gb, 0) || undefined} loaded={loadedModels} selectedLoaded={!!selectedSize && loadedModels.some(m => m.id === selectedSize.id)} inUse={keptModels.length ? { ramGb: Math.round(keptRam), vramGb: Math.round(keptVramOn(chosenCards)) } : null} fit={q4Figures.fit ?? null}/><section className="st-card"><h2 className="h4">{tr("Model files")}</h2><code className="native-path">{native?.downloadDirectory ?? installed?.dataFolder ?? native?.installed?.data_folder ?? 'Choose an installation'}</code><div className="model-files__actions"><Btn size="sm" variant="secondary" onClick={() => { setSettingsSection('Storage'); go('settings'); }}>{tr("Storage settings")}</Btn><Btn size="sm" variant="secondary" onClick={onOtherModels} className="other-models">{tr("Other local models\u2026")}</Btn></div></section><div className="native-api-link"><Btn size="sm" variant="ghost" icon="link" onClick={() => { setSettingsSection('Models'); go('settings'); }}>{tr("Connect an API model")}</Btn></div></aside>
   </div>
+  <div style={{ marginTop: 24 }}><CerebImagesSection /></div>
   
   <NativeDeleteDialog id={deleting} onClose={() => setDeleting(null)}/>
   <NativeResetDialog id={resetting} installValues={downloadValues} onClose={() => setResetting(null)} onStarted={setJobId}/>

@@ -2,12 +2,17 @@ import { Fragment } from 'react';
 import { CognitionPanel, frText, Section, truncate } from './Cognition';
 import { Pill } from './ui';
 import { asArr, asObj, Chip, dim, type Json, mono, num, spanText, txt, useRoute } from './CerebKit';
+import { isDaily } from '../lib/cereb-remote';
+import { useLocation } from '../lib/router';
+import { CerebSafetySections } from './CerebAdmin';
 
 /**
  * Cereb (patch 0004), view "Aujourd'hui": what Cereb pursues and what it is doing now. Two
- * sections, both open; everything else lives in Mémoire, Progrès or Settings > Cereb.
+ * sections, both open; on the administration door (patch 0067) Sûreté and the gate's approvals
+ * follow, closed. Everything else lives in Mémoire, Progrès or the view that serves it.
  */
 export function CerebToday() {
+    const focus = useLocation().query.get('focus');
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Section id="today-goals" title="Buts et agenda" sub="ce que Cereb poursuit et ce que le travailleur fera ensuite ; le détail et les actions vivent dans Tâches · Planning" defaultOpen>
@@ -18,6 +23,7 @@ export function CerebToday() {
                     <CognitionPanel title="Activité" />
                 </div>
             </Section>
+            {isDaily() ? null : <CerebSafetySections focus={focus} />}
         </div>
     );
 }

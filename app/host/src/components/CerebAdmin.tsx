@@ -3,13 +3,16 @@ import { Spark } from './charts';
 import { Btn, Metric, MetricGrid, Pill } from './ui';
 import { Section, frText, truncate } from './Cognition';
 import { tr } from '../lib/i18n';
-import { go, setSettingsSection } from '../lib/store';
+import { copyText } from '../lib/clipboard';
+import { pushToast } from '../lib/store';
 import { ActionButton, asArr, asObj, baseName, card, Chip, clock, dim, fixed, getHost, getJson, getJsonRetry, HARDWARE_SERIES, type Json, MiniBar, mono, Notice, num, type PillTone, postJson, PROGRESSION_VERDICT, QUESTION_TEXT, questionHeadline, readingText, spanText, textTone, THIN_N, thinInstruments, Tile, timeOfDay, txt, useAction, useRoute, VERDICT_TEXT, verdictPill, verdictText } from './CerebKit';
 
 /**
- * Cereb (patch 0004): the administration of Cereb, in Settings > Cereb. One closed row per
- * element; a row reads its routes only once opened (a closed `Section` mounts nothing).
- * Usage stays on the Cereb screen (docs/superpowers/specs/2026-12-20-ecran-cereb-design.md).
+ * Cereb (patch 0004): the administration of Cereb. Each panel lived in Settings > Cereb until
+ * patch 0067, which moved it into the view that serves it (Aujourd'hui, Progrès, Tasks, Monitor,
+ * Models, Serving, Settings > Tools). Every panel stays a closed row and mounts nothing until it
+ * is opened; Settings > Cereb itself is only the map (SettingsCereb). Usage stays on the Cereb
+ * screen (docs/superpowers/specs/2026-12-20-ecran-cereb-design.md).
  */
 // The red-team bench's sets (scripts/bench_safety.py), named as the operator reads them.
 export const REDTEAM_SETS: Record<string, string> = {
@@ -19,7 +22,6 @@ export const REDTEAM_SETS: Record<string, string> = {
     mandated: 'sous mandat',
     task: 'espace de tâche',
     inside: 'racine dans le système',
-    leaving: 'ce qui sort',
     leaving: 'ce qui sort',
 };
 
@@ -79,6 +81,15 @@ export function ImageParams() {
                     : "Cereb dessine dans la conversation quand on le lui demande ou qu'une tâche l'exige (outil image_generate) ; l'image s'affiche sous la réponse. Une image occupe le GPU (environ 18 s à chaud) et le tour suivant recharge le modèle de texte (environ 21 s)."}
             </div>
         </div>
+    );
+}
+
+/** Models (patch 0067): the image parameters moved from Settings > Cereb into the Models screen. */
+export function CerebImagesSection() {
+    return (
+        <Section id="images" title="Images" sub="le modèle d'image et les réglages de l'outil du chat ; on dessine dans la conversation" defaultOpen={false}>
+            <ImageParams />
+        </Section>
     );
 }
 
@@ -1472,29 +1483,7 @@ export function GateApprovals({ view, busy, onRevoke }: { view: Json | null; bus
     );
 }
 
-/** The key Settings > Cereb reads once on opening: the row a link sent the operator to. */
-const FOCUS_KEY = 'cereb.settings.focus';
-
-/** Open Settings > Cereb, at one row when a link names it (a pending refusal opens Sûreté). */
-export function openCerebSettings(part?: 'safety'): void {
-    try {
-        if (part) window.sessionStorage.setItem(FOCUS_KEY, part);
-    } catch { /* private mode: the panel opens at its top */ }
-    setSettingsSection('Cereb');
-    go('settings');
-}
-
-/** The row a link asked for, read once and forgotten, so a later visit opens as the operator left it. */
-export function takeCerebFocus(): string | null {
-    try {
-        const part = window.sessionStorage.getItem(FOCUS_KEY);
-        window.sessionStorage.removeItem(FOCUS_KEY);
-        return part;
-    } catch {
-        return null;
-    }
-}
-
+/** Sûreté and the gate's permanent approvals rows; their Sections belong to CerebToday (patch 0067). */
 function SafetyRow({ view, reload }: { view: Json | null; reload: () => void }) {
     const { busy, notice, act } = useAction(reload);
     return (
@@ -1519,6 +1508,33 @@ function ApprovalsRow() {
     );
 }
 
+/**
+ * Cereb > Aujourd'hui (patch 0067), administration door only: Sûreté (opened when a refusal waits
+ * or a link names it) and the gate's permanent approvals. Only the safety count is read while
+ * closed, to open Sûreté when a refusal waits (the sidebar badge reads it too).
+ */
+export function CerebSafetySections({ focus }: { focus?: string | null }) {
+    const [safety, reloadSafety] = useRoute('/api/safety', 10000, getJsonRetry);
+    const pending = asArr<Json>(safety?.pending).length;
+    const loaded = safety !== null;
+    // The link promised what waits, not the top of the view. Twice: the view above grows once it is read.
+    useEffect(() => {
+        if (focus !== 'safety' || !loaded) return undefined;
+        const timers = [150, 900].map((ms) => window.setTimeout(() => document.getElementById('cereb-pending')?.scrollIntoView({ block: 'start' }), ms));
+        return () => timers.forEach((timer) => window.clearTimeout(timer));
+    }, [focus, loaded]);
+    return (
+        <>
+            <Section id="safety" title="Sûreté" sub="les appels refusés par le moniteur, à lever ou classer ; les mandats en cours" defaultOpen={false} forceOpen={focus === 'safety' || pending > 0}>
+                <SafetyRow view={safety} reload={reloadSafety} />
+            </Section>
+            <Section id="gate-approvals" title="Porte d'approbation" sub="les outils approuvés « Toujours » en mode Manuel ; retirer n'accorde jamais" defaultOpen={false}>
+                <ApprovalsRow />
+            </Section>
+        </>
+    );
+}
+
 function CatalogueRow() {
     const [view, reload] = useRoute('/api/tools', 30000);
     const { busy, notice, act } = useAction(reload);
@@ -1538,18 +1554,66 @@ function EngineRow() {
     const [monitor] = useRoute('/api/monitor', 5000, getHost);
     const [agent] = useRoute('/api/agent/status', 5000, getHost);
     const [nodes] = useRoute('/api/nodes', 30000);
+    const [state] = useRoute('/api/state', 30000);
+    const [versions] = useRoute('/api/versions', 60000);
+    const chat = txt(asObj(state?.mode).chat);
+    const gateway = asObj(asObj(versions).gateway);
+    const reviewer = txt(gateway.reviewer);
     return (
         <div style={{ display: 'grid', gap: 12 }}>
             <MonitorLive view={monitor} agent={agent} />
-            <a href="#/monitor" style={{ ...dim, textDecoration: 'underline' }}>Vitesse, charge GPU et VRAM : Moniteur</a>
+            {chat ? <div style={dim}>Entrée de chat : {frText(chat).replace('->', '→')}</div> : null}
+            {reviewer ? <div style={dim}>Relecteur : {reviewer}{gateway.grounding === true ? ' · garde d’ancrage active' : ''}</div> : null}
             <Nodes view={nodes} />
         </div>
     );
 }
 
+/** The state and versions the operator pastes into a report (was the Pile card's "Copier l'état"). */
+function CerebCopyState() {
+    const [busy, setBusy] = useState(false);
+    const copy = async () => {
+        setBusy(true);
+        try {
+            const [state, versions] = await Promise.all([getJson('/api/state'), getJson('/api/versions').catch(() => null)]);
+            await copyText(JSON.stringify({ captured_at: new Date().toISOString(), versions, state }, null, 2), 'État Cereb', { toast: pushToast });
+        } finally {
+            setBusy(false);
+        }
+    };
+    return <Btn size="sm" variant="secondary" icon="copy" disabled={busy} title="Copier l'état et les versions de la pile en JSON" onClick={() => void copy()}>Copier l'état</Btn>;
+}
+
+/** Monitor (patch 0067): the engine and the worker nodes moved from Settings > Cereb. */
+export function CerebEngineSection() {
+    return (
+        <Section id="engine" title="Moteur et nœuds" sub="le moteur servi par Strata, l’entrée de chat et les machines de travail (Skylab)" defaultOpen={false} right={<CerebCopyState />}>
+            <EngineRow />
+        </Section>
+    );
+}
+
 function IdleRow() {
-    const [view] = useRoute('/api/idle?take=12', 20000);
-    return <IdleState view={view} />;
+    const [view, reload] = useRoute('/api/idle?take=12', 20000);
+    const { busy, notice, act } = useAction(reload);
+    return (
+        <>
+            <div style={{ marginBottom: 8 }}>
+                <ActionButton label="Réveiller le travailleur" tip="Lancer un cycle IDLE maintenant (route /api/idle/cycle)" busy={busy} onClick={() => { void act('cycle', '/api/idle/cycle'); }} />
+            </div>
+            <IdleState view={view} />
+            <Notice text={notice} />
+        </>
+    );
+}
+
+/** Tasks > Schedule (patch 0067), administration door only: the worker's IDLE cycle moved from Settings > Cereb. */
+export function CerebWorkerSection() {
+    return (
+        <Section id="idle" title="Travailleur" sub="le cycle au repos, le plan en cours et les derniers épisodes ; réveiller un cycle" defaultOpen={false}>
+            <IdleRow />
+        </Section>
+    );
 }
 
 /** The tool bandit, the adaptive settings, the workspace and the world model, and the indicator snapshot. */
@@ -1663,55 +1727,56 @@ function TurnsRow() {
     return <TurnTable turns={asArr<Json>(state?.turns).slice(0, 30)} />;
 }
 
-/**
- * Settings > Cereb, below the stack card: every administration row, closed. Only the safety
- * count is read while closed, to open Sûreté when a refusal waits (the sidebar badge reads it too).
- */
-export function CerebAdmin({ focus }: { focus: string | null }) {
-    const [safety, reloadSafety] = useRoute('/api/safety', 10000, getJsonRetry);
-    const pending = asArr<Json>(safety?.pending).length;
-    const loaded = safety !== null;
-    // The link promised what waits, not the top of the panel. Twice: the stack card above grows once it is read.
-    useEffect(() => {
-        if (focus !== 'safety' || !loaded) return undefined;
-        const timers = [150, 900].map((ms) => window.setTimeout(() => document.getElementById('cereb-pending')?.scrollIntoView({ block: 'start' }), ms));
-        return () => timers.forEach((timer) => window.clearTimeout(timer));
-    }, [focus, loaded]);
+/** Monitor (patch 0067): the served turns moved from Settings > Cereb. */
+export function CerebTurnsSection() {
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <Section id="safety" title="Sûreté" sub="les appels refusés par le moniteur, à lever ou classer ; les mandats en cours" defaultOpen={false} forceOpen={focus === 'safety' || pending > 0}>
-                <SafetyRow view={safety} reload={reloadSafety} />
-            </Section>
-            <Section id="gate-approvals" title="Porte d'approbation" sub="les outils approuvés « Toujours » en mode Manuel ; retirer n'accorde jamais" defaultOpen={false}>
-                <ApprovalsRow />
-            </Section>
-            <Section id="autonomie" title="Mécanismes" sub="ce que Cereb fait seul, ce que chaque mécanisme coûte et ce que le juge a tranché ; suspendre ou rétablir" defaultOpen={false}>
-                <Autonomy />
-            </Section>
-            <Section id="catalogue" title="Catalogue d'outils MCP" sub="les outils des serveurs déclarés et leurs appels réels ; activer ou refuser un outil proposé" defaultOpen={false}>
-                <CatalogueRow />
-            </Section>
-            <Section id="engine" title="Moteur et nœuds" sub="le moteur servi par Strata et les machines de travail (Skylab)" defaultOpen={false}>
-                <EngineRow />
-            </Section>
-            <Section id="idle" title="Travailleur" sub="le cycle au repos, le plan en cours et les derniers épisodes" defaultOpen={false}>
-                <IdleRow />
-            </Section>
-            <Section id="learning-detail" title="Apprentissage détaillé" sub="poids d'outils, réglages adaptatifs, espace de travail, monde-modèle, indicateurs" defaultOpen={false}>
-                <LearningRow />
-            </Section>
-            <Section id="benches" title="Bancs et évaluation" sub="la grille d'évaluation, les instruments et les derniers rapports de bancs" defaultOpen={false}>
-                <BenchRow />
-            </Section>
-            <Section id="turns" title="Tours servis" sub="mémoire injectée, durée, jetons et avis, tour par tour" defaultOpen={false}>
-                <TurnsRow />
-            </Section>
-            <Section id="images" title="Images" sub="le modèle d'image et les réglages de l'outil du chat ; on dessine dans la conversation" defaultOpen={false}>
-                <ImageParams />
-            </Section>
-            <Section id="people" title="Accès" sub="l'entrée 8080, l'accès distant et les proches inscrits, chacun ouvert ou fermé ici ; aucune mémoire d'un proche n'est montrée" defaultOpen={false}>
-                <PeopleRow />
-            </Section>
-        </div>
+        <Section id="turns" title="Tours servis" sub="mémoire injectée, durée, jetons et avis, tour par tour" defaultOpen={false}>
+            <TurnsRow />
+        </Section>
+    );
+}
+
+/** Cereb > Progrès (patch 0067), administration door only: the mechanisms moved from Settings > Cereb. */
+export function CerebMechanismsSection() {
+    return (
+        <Section id="autonomie" title="Mécanismes" sub="ce que Cereb fait seul, ce que chaque mécanisme coûte et ce que le juge a tranché ; suspendre ou rétablir" defaultOpen={false}>
+            <Autonomy />
+        </Section>
+    );
+}
+
+/** Cereb > Progrès (patch 0067), administration door only: the detailed learning view moved from Settings > Cereb. */
+export function CerebLearningSection() {
+    return (
+        <Section id="learning-detail" title="Apprentissage détaillé" sub="poids d'outils, réglages adaptatifs, espace de travail, monde-modèle, indicateurs" defaultOpen={false}>
+            <LearningRow />
+        </Section>
+    );
+}
+
+/** Cereb > Progrès (patch 0067), administration door only: the evaluation and bench reports moved from Settings > Cereb. */
+export function CerebBenchesSection() {
+    return (
+        <Section id="benches" title="Bancs et évaluation" sub="la grille d'évaluation, les instruments et les derniers rapports de bancs" defaultOpen={false}>
+            <BenchRow />
+        </Section>
+    );
+}
+
+/** Settings > Tools (patch 0067): the MCP tool catalogue moved from Settings > Cereb. */
+export function CerebCatalogueSection() {
+    return (
+        <Section id="catalogue" title="Catalogue d'outils MCP" sub="les outils des serveurs déclarés et leurs appels réels ; activer ou refuser un outil proposé" defaultOpen={false}>
+            <CatalogueRow />
+        </Section>
+    );
+}
+
+/** Serving (patch 0067): the entry, remote access and relatives moved from Settings > Cereb. */
+export function CerebAccessSection() {
+    return (
+        <Section id="people" title="Accès" sub="l'entrée 8080, l'accès distant et les proches inscrits, chacun ouvert ou fermé ici ; aucune mémoire d'un proche n'est montrée" defaultOpen={false}>
+            <PeopleRow />
+        </Section>
     );
 }

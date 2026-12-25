@@ -1,4 +1,4 @@
-// Cereb (patch 0004): the shape of the Cereb screen and of Settings > Cereb. Source guards: the DOM is not available here.
+// Cereb (patch 0004, administration moved into its views by patch 0067): the shape of the Cereb screen and of Settings > Cereb. Source guards: the DOM is not available here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -37,9 +37,8 @@ test('a fact or an identity typed by the operator is cleared only once the gatew
 
 test('the live camera is unplugged: no surface opens it, an open one is still said', () => {
   const settings = source('src/components/SettingsCereb.tsx');
-  assert.doesNotMatch(settings, /\/api\/vision\/senses/);
-  assert.doesNotMatch(settings, /Allumer la caméra/);
-  assert.match(settings, /\{cameraOn \? <Badge label="caméra" value="ouverte"/);
+  assert.doesNotMatch(settings, /\/api\/vision\/senses|Allumer la caméra/);
+  assert.match(source('src/lib/cereb-watch.ts'), /caméra ouverte/);
 });
 
 test('a closed section mounts nothing, so it asks the gateway for nothing', () => {
@@ -62,29 +61,79 @@ test('a section can be opened by whoever sends the operator to it', () => {
 
 const ADMIN_SECTIONS = ['safety', 'gate-approvals', 'autonomie', 'catalogue', 'engine', 'idle', 'learning-detail', 'benches', 'turns', 'images', 'people'];
 
-test('Settings > Cereb holds the administration, one closed row per element, in a fixed order', () => {
-  const file = source('src/components/CerebAdmin.tsx');
-  const start = file.indexOf('export function CerebAdmin(');
-  const admin = file.slice(start, file.indexOf('\n}\n', start));
-  assert.ok(start >= 0, 'CerebAdmin is exported');
-  const ids = [...admin.matchAll(/<Section id="([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(ids, ADMIN_SECTIONS);
-  for (const match of admin.matchAll(/<Section id="[^"]+"[^>]*>/gs)) {
-    assert.match(match[0], /defaultOpen=\{false\}/, match[0].slice(0, 60));
-  }
-  assert.match(admin, /<Section id="safety"[^>]*forceOpen=\{focus === 'safety' \|\| pending > 0\}/s);
-});
+/** One exported wrapper of CerebAdmin.tsx, from its export to the closing brace at column 0. */
+function wrapper(file, name) {
+  const start = file.indexOf(`export function ${name}(`);
+  assert.ok(start >= 0, `${name} is exported`);
+  return file.slice(start, file.indexOf('\n}\n', start));
+}
 
-test('Settings > Cereb no longer lists the views of the screen nor explains its numbers', () => {
+test('Settings > Cereb is only the map: no read, no action, no closed row, one link per destination', () => {
   const settings = source('src/components/SettingsCereb.tsx');
-  assert.doesNotMatch(settings, /VIEWS|#\/cereb\?tab=|Comment lire ces chiffres/);
-  assert.match(settings, /<CerebAdmin focus=\{focus\} \/>/);
+  assert.doesNotMatch(settings, /useRoute|useEffect|useState|fetch\(|getJson|postJson|copyText|<CerebAdmin|defaultOpen/);
+  assert.match(settings, /export function openCerebSettings/);
+  for (const target of ['#/monitor', '#/tasks?view=schedule', '#/cereb?tab=aujourdhui&focus=safety', '#/cereb?tab=aujourdhui', '#/cereb?tab=progres', '#/models', '#/serving']) {
+    assert.ok(settings.includes(target), target);
+  }
+  assert.match(settings, /section: 'Tools'/);
+  assert.match(settings, /setSettingsSection\(row\.section \?\? 'Tools'\)/);
 });
 
-test('pictures are drawn in the conversation: Settings > Cereb keeps the image parameters, never a studio', () => {
+test('each administration panel is a closed section with one home, in the view that serves it', () => {
+  const admin = source('src/components/CerebAdmin.tsx');
+  const homes = {
+    CerebSafetySections: ['safety', 'gate-approvals'],
+    CerebMechanismsSection: ['autonomie'],
+    CerebLearningSection: ['learning-detail'],
+    CerebBenchesSection: ['benches'],
+    CerebCatalogueSection: ['catalogue'],
+    CerebEngineSection: ['engine'],
+    CerebWorkerSection: ['idle'],
+    CerebTurnsSection: ['turns'],
+    CerebImagesSection: ['images'],
+    CerebAccessSection: ['people'],
+  };
+  const found = [];
+  for (const [name, ids] of Object.entries(homes)) {
+    const body = wrapper(admin, name);
+    assert.deepEqual([...body.matchAll(/<Section id="([^"]+)"/g)].map((match) => match[1]), ids, name);
+    for (const match of body.matchAll(/<Section id="[^"]+"[^>]*>/gs)) {
+      assert.match(match[0], /defaultOpen=\{false\}/, `${name}: ${match[0].slice(0, 60)}`);
+    }
+    found.push(...ids);
+  }
+  assert.deepEqual([...found].sort(), [...ADMIN_SECTIONS].sort());
+  const safety = wrapper(admin, 'CerebSafetySections');
+  assert.match(safety, /<Section id="safety"[^>]*forceOpen=\{focus === 'safety' \|\| pending > 0\}/s);
+  assert.doesNotMatch(admin, /export function CerebAdmin\(|export function openCerebSettings|export function takeCerebFocus/);
+  const rendered = {
+    'src/components/CerebToday.tsx': ['CerebSafetySections'],
+    'src/components/CerebProgress.tsx': ['CerebMechanismsSection', 'CerebLearningSection', 'CerebBenchesSection'],
+    'src/components/CerebSchedule.tsx': ['CerebWorkerSection'],
+    'src/screens/Monitor.tsx': ['CerebEngineSection', 'CerebTurnsSection'],
+    'src/screens/ModelRun.tsx': ['CerebImagesSection'],
+    'src/components/NativeModels.tsx': ['CerebImagesSection'],
+    'src/screens/Serving.tsx': ['CerebAccessSection'],
+    'src/components/SettingsTools.tsx': ['CerebCatalogueSection'],
+  };
+  for (const [path, names] of Object.entries(rendered)) {
+    const view = source(path);
+    for (const name of names) assert.ok(view.includes(`<${name}`), `${path} renders ${name}`);
+  }
+});
+
+test('the daily page (:8080 and from afar) keeps no administration: the moved panels stay on the administration door', () => {
+  assert.match(source('src/components/CerebToday.tsx'), /\{isDaily\(\) \? null : <CerebSafetySections focus=\{focus\} \/>\}/);
+  const progress = source('src/components/CerebProgress.tsx');
+  assert.match(progress, /\{isDaily\(\) \? null : \(/);
+  for (const name of ['CerebMechanismsSection', 'CerebLearningSection', 'CerebBenchesSection']) assert.ok(progress.includes(`<${name} />`), name);
+  assert.match(source('src/components/CerebSchedule.tsx'), /\{isDaily\(\) \? null : <CerebWorkerSection \/>\}/);
+});
+
+test('pictures are drawn in the conversation: the Images section keeps the image parameters, never a studio', () => {
   const admin = source('src/components/CerebAdmin.tsx');
   assert.doesNotMatch(admin, /ImageStudio|\/v1\/images\/generations|Générer/);
-  assert.match(admin, /<Section id="images" title="Images"[^>]*>\s*<ImageParams \/>/);
+  assert.match(wrapper(admin, 'CerebImagesSection'), /<Section id="images" title="Images"[^>]*>\s*<ImageParams \/>/);
   assert.match(admin, /image_generate/);
 });
 
@@ -99,11 +148,10 @@ test('Proches reads the registry and the door, shows no memory and opens or clos
   assert.match(row, /launchers\.guest\.people/);
 });
 
-test('Settings > Cereb names the screen and its Pause button as the screen does', () => {
+test('Settings > Cereb names no dashboard and keeps no pause control: the map sends to the views', () => {
   const settings = source('src/components/SettingsCereb.tsx');
-  assert.doesNotMatch(settings, /tableau de bord/);
-  assert.match(settings, /Ouvrir l’écran Cereb/);
-  assert.match(settings, /bouton Pause de l’écran Cereb/);
+  assert.doesNotMatch(settings, /tableau de bord|Ouvrir l’écran Cereb|bouton Pause de l’écran Cereb/);
+  assert.match(source('src/screens/Cereb.tsx'), /onClick=\{\(\) => openCerebSettings\(\)\}/);
 });
 
 const VIEWS = {
@@ -145,10 +193,11 @@ test('on a phone a goal or agenda row wraps whole words instead of squeezing its
 
 test('the points to watch send the operator where each one is settled', () => {
   const screen = source('src/screens/Cereb.tsx');
-  assert.match(screen, /openCerebSettings\('safety'\)/);
+  assert.match(screen, /navigate\('cereb', undefined, \{ tab: 'aujourdhui', focus: 'safety' \}\)/);
   assert.match(screen, /#\/tasks\?view=schedule&focus=held/);
   assert.match(screen, /watchItems\(/);
   assert.match(screen, /stackStatus\(/);
+  assert.match(source('src/components/SettingsCereb.tsx'), /#\/cereb\?tab=aujourdhui&focus=safety/);
 });
 
 test('what waits for the operator is where the link lands, with its answers', () => {

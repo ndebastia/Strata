@@ -2,10 +2,14 @@ import { Fragment, useEffect, useState } from 'react';
 import { frText, Section, truncate } from './Cognition';
 import { Pill } from './ui';
 import { asArr, asObj, dim, fixed, getJson, type Json, mono, num, PROGRESSION_VERDICT, QUESTION_TEXT, questionHeadline, THIN_N, thinInstruments, txt, useRoute, VERDICT_TEXT, verdictPill, verdictText } from './CerebKit';
+import { isDaily } from '../lib/cereb-remote';
+import { CerebBenchesSection, CerebLearningSection, CerebMechanismsSection } from './CerebAdmin';
 
 /**
  * Cereb (patch 0004), view "Progrès": does Cereb improve? The five questions of the last
- * comparable cell and the progression bench are open; the strategy bank stays closed.
+ * comparable cell and the progression bench are open; the strategy bank stays closed. On the
+ * administration door (patch 0067) the mechanisms, the detailed learning view and the benches
+ * follow, closed too. Usage stays identical on :8080 and from afar.
  */
 export function CerebProgress() {
     return (
@@ -19,6 +23,13 @@ export function CerebProgress() {
             <Section id="progress-strategies" title="Stratégies apprises" sub="la banque de stratégies que le juge de progression allume ou éteint ; jamais des réponses" defaultOpen={false}>
                 <StrategiesRow />
             </Section>
+            {isDaily() ? null : (
+                <>
+                    <CerebMechanismsSection />
+                    <CerebLearningSection />
+                    <CerebBenchesSection />
+                </>
+            )}
         </div>
     );
 }
@@ -93,7 +104,9 @@ function ProgressionCurve({ view }: { view: Json | null }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 {verdict ? (
-                    <span title="Lecture de ce seul passage (dernière époque). La décision revient au juge de progression, qui cumule les passages : Réglages > Cereb, Mécanismes.">
+                    <span title={isDaily()
+                        ? "Lecture de ce seul passage (dernière époque). La décision revient au juge de progression, qui cumule les passages."
+                        : "Lecture de ce seul passage (dernière époque). La décision revient au juge de progression, qui cumule les passages : section Mécanismes ci-dessous."}>
                         <Pill tone={PROGRESSION_VERDICT[verdict] ?? 'plain'} badge>{`ce passage : ${verdictText(verdict)}`}</Pill>
                     </span>
                 ) : null}
@@ -145,7 +158,8 @@ function ProgressionCurve({ view }: { view: Json | null }) {
 /**
  * The five questions as one line each: the answer, its verdict against the last
  * comparable cell and the instruments behind it. The trend, the instruments and
- * the grid live in Settings > Cereb (benches); this strip only answers "does it improve?".
+ * the grid live in the Bancs et évaluation section below (administration door); this
+ * strip only answers "does it improve?".
  */
 function EvalVerdicts({ reload = 0 }: { reload?: number }) {
     const [evaluation, setEvaluation] = useState<Json | null>(null);
@@ -183,7 +197,7 @@ function EvalVerdicts({ reload = 0 }: { reload?: number }) {
             <div style={{ ...dim, fontSize: 10 }} title={txt(evaluation.verdict)}>
                 cellule {txt(cell.cereb_version) || '?'} · {txt(evaluation.when) || 'date inconnue'}
                 {' · '}{evaluation.publishable === true ? 'publiable' : 'non publiable (campagne incomplète ou arbre modifié)'}
-                {' · instruments et grille : Réglages > Cereb, Bancs et évaluation'}
+                {isDaily() ? '' : ' · instruments et grille : section Bancs et évaluation ci-dessous'}
             </div>
         </div>
     );

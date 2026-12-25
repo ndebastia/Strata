@@ -10,6 +10,7 @@ import { useImeKeys } from '../lib/ime-keys';
 import { api } from '../lib/client';
 import { pushToast } from '../lib/store';
 import { Btn, Dialog, ErrorNotice, Field, Icon, Select } from './ui';
+import { CerebCatalogueSection } from './CerebAdmin';
 
 export interface ToolGroup {
   id: string;
@@ -209,6 +210,8 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
       </div> : <div className="provider-empty"><Icon name="tool" size={26} /><strong>{tr('No tools of your own yet')}</strong><p className="small muted">{tr('For example: “Write release notes in our house style”, or a command that checks your website is up.')}</p></div>}
       <div style={{ marginTop: 12 }}><Btn icon="plus" block onClick={() => { setFormError(''); setDraft(blank()); }}>{tr('Add a tool')}</Btn></div>
     </section>
+
+    <CerebCatalogueSection />
 
     <Dialog open={draft !== null} title={tr(draft?.id ? 'Edit tool' : 'Add a tool')} compact onClose={() => setDraft(null)} actions={<><Btn onClick={() => setDraft(null)}>{tr('Cancel')}</Btn><Btn variant="primary" disabled={busy} onClick={() => void submit()}>{tr('Save tool')}</Btn></>}>
       {draft ? <div className="stack">
