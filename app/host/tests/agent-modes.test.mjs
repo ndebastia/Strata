@@ -197,7 +197,7 @@ test('MODE the choice follows the chat: it changes on the next turn, keeps the s
   assert.ok(states(manual).includes('proposed'));
   assert.equal(r.bridge.sessionOf('m-switch'), session);
   // A mode the app does not offer (older stored value) or none at all is Manual, never something looser.
-  for (const [chat, mode] of [['m-odd-1', 'auto'], ['m-odd-2', undefined], ['m-odd-3', 'danger-full-access']]) {
+  for (const [chat, mode] of [['m-odd-1', 'an-older-mode'], ['m-odd-2', undefined], ['m-odd-3', 'danger-full-access']]) {
     const f = await r.run(chat, 'SCRIPT:retrywrite odd.txt x', { mode, answer: 'deny' });
     assert.ok(states(f).includes('proposed'), `${mode} asks like Manual`);
   }
