@@ -7,6 +7,7 @@ import { installHostToken } from './lib/host-token';
 import { App } from './app/App';
 import { installDropGuard } from './components/DropZone';
 import { startRecovery } from './lib/recovery';
+import { registerShell } from './lib/cereb-app';
 import { translationsReady } from './lib/i18n';
 
 const el = document.getElementById('root');
@@ -15,6 +16,7 @@ if (!el) throw new Error('#root missing');
 installHostToken();   // #7130: before any request, the page's changes carry the host's launch secret
 installDropGuard();
 startRecovery();
+void registerShell();
 
 const syncWindowVisibility = () => {
   document.documentElement.toggleAttribute('data-window-hidden', document.visibilityState === 'hidden');

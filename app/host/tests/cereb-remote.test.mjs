@@ -32,7 +32,7 @@ test(':8080 is the operator\'s page from afar: the same screens, settings and co
   for (const panel of ['Models', 'Context and memory', 'Tools', 'Cereb', 'Storage', 'About'])
     assert.deepEqual([offersPanel(panel, here, '8080'), offersPanel(panel, afar, ''), offersPanel(panel, here, '8791')], [false, false, true], panel);
   assert.deepEqual([offersPanel('Appearance', here, '8080'), offersPanel('Appearance', afar, '')], [true, true]);
-  for (const [field, daily, admin] of [['Language', true, true], ['Reading size', true, true], ['Sound when work finishes', true, false], ['Reply width', true, false],
+  for (const [field, daily, admin] of [['Language', true, true], ['Reading size', true, true], ['Sound when work finishes', true, false], ['Reply width', true, false], ['Me prévenir sur cet appareil', true, false],
     ['Auto-run Strata at startup', false, true], ['Model server port', false, true], ['Your rules', false, true], ['Font', false, true]])
     assert.deepEqual([offersField(field, here, '8080', false), offersField(field, afar, '', false), offersField(field, here, '8791', false), offersField(field, here, '8791', true)], [daily, daily, admin, true], field);
   for (const [id, group, daily, admin] of [['new', 'Session', true, false], ['chat:slot:1', 'Chat', true, false], ['focus', 'Session', true, false], ['palette', 'Session', true, true],

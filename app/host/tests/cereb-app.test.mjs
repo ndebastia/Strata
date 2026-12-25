@@ -1,0 +1,179 @@
+// Cereb (patch 0069): the installable shell. A navigation always goes to the network (the page carries this launch's
+// token), a push carries no text (the phone composes it), and the notifications are asked for on a tap only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import '../public/sw.js';
+import { noticeFor, pushState, registerShell, turnPushOff, turnPushOn } from '../src/lib/cereb-app.ts';
+
+const { answerFor, shouldShow, kindsFrom } = globalThis.cerebShell;
+const navigation = (url) => ({ mode: 'navigate', url });
+const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
+
+test('only a navigation is answered: by the network, or by the offline page without it', () => {
+  assert.equal(answerFor({ mode: 'cors', url: 'https://x/assets/x.js' }, true), null);
+  assert.equal(answerFor({ mode: 'cors', url: 'https://x/cereb-gw/api/state' }, false), null);
+  assert.equal(answerFor(navigation('https://x/'), true), 'reseau');
+  assert.equal(answerFor(navigation('https://x/'), false), 'offline');
+});
+
+test('nothing is shown while a window is in front', () => {
+  assert.equal(shouldShow([{ visibilityState: 'hidden' }, { visibilityState: 'visible' }]), false);
+  assert.equal(shouldShow([{ visibilityState: 'hidden' }]), true);
+  assert.equal(shouldShow([]), true);
+});
+
+test('the words of a notice are composed here, and an unknown one stays vague', () => {
+  assert.match(noticeFor(['but']).title, /attend votre avis/);
+  assert.match(noticeFor(['reponse']).title, /a répondu/);
+  assert.equal(noticeFor([]).title, 'Cereb a du nouveau');
+});
+
+test('an expired session or an unreadable answer gives no kind', () => {
+  assert.deepEqual(kindsFrom(403, '<html>'), []);
+  assert.deepEqual(kindsFrom(200, 'x'), []);
+  assert.deepEqual(kindsFrom(200, '{"ok":true,"notices":[{"kind":"but","at":5}]}'), ['but']);
+});
+
+/** The worker's own listeners, run as a service worker would run them. */
+function worker({ fetch, windows = [] }) {
+  const listeners = {};
+  const shown = [];
+  const context = {
+    ServiceWorkerGlobalScope: class {}, fetch, URL,
+    addEventListener: (name, listener) => { listeners[name] = listener; },
+    caches: { match: async (path) => `cached ${path}` },
+    clients: { matchAll: async () => windows, openWindow: async (url) => { shown.push(['open', url]); } },
+    registration: { showNotification: async (title, options) => { shown.push([title, options.data.url]); } },
+  };
+  context.self = context;
+  vm.runInNewContext(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
+  const emit = async (name, event = {}) => {
+    let done;
+    listeners[name]({ ...event, waitUntil: (work) => { done = work; }, respondWith: (work) => { done = work; } });
+    return done;
+  };
+  return { emit, shown };
+}
+
+test('a navigation is served by the network, and by the offline page only when it fails', async () => {
+  const reached = worker({ fetch: async () => 'page' });
+  assert.equal(await reached.emit('fetch', { request: navigation('https://x/') }), 'page');
+  const cut = worker({ fetch: async () => { throw new TypeError('offline'); } });
+  assert.equal(await cut.emit('fetch', { request: navigation('https://x/') }), 'cached /offline.html');
+  const read = { mode: 'cors', url: 'https://x/api/state' };
+  assert.equal(await cut.emit('fetch', { request: read }), undefined);
+});
+
+test('a push reads the notices, shows one and says it was shown', async () => {
+  const sent = [];
+  const sw = worker({ fetch: async (url, init) => {
+    sent.push([url, init.method ?? 'GET', init.credentials, init.body ?? '']);
+    return json({ ok: true, notices: [{ kind: 'but', at: 12 }] });
+  } });
+  await sw.emit('push');
+  assert.equal(JSON.stringify(sw.shown), JSON.stringify([['Cereb attend votre avis', '/#/cereb']]));
+  assert.deepEqual(sent, [['/cereb-gw/api/push/notices', 'GET', 'include', ''],
+    ['/cereb-gw/api/push/seen', 'POST', 'include', '{"kind":"but","at":12}']]);
+});
+
+test('a push on an expired session still says something; a visible window says nothing', async () => {
+  const expired = worker({ fetch: async () => { throw new TypeError('redirected to the sign-in page'); } });
+  await expired.emit('push');
+  assert.equal(JSON.stringify(expired.shown), JSON.stringify([['Cereb a du nouveau', '/#/chat']]));
+  const windows = [{ visibilityState: 'visible' }];
+  const front = worker({ fetch: async () => assert.fail('nothing to read'), windows });
+  await front.emit('push');
+  assert.equal(front.shown.length, 0);
+});
+
+test('a tap brings the open window back, else opens the screen of the notice', async () => {
+  let focused = 0;
+  const notification = { close() {}, data: { url: '/#/cereb' } };
+  const open = worker({ windows: [{ focus: async () => { focused += 1; } }] });
+  await open.emit('notificationclick', { notification });
+  const none = worker({});
+  await none.emit('notificationclick', { notification });
+  assert.equal(focused, 1);
+  assert.equal(JSON.stringify([open.shown, none.shown]), JSON.stringify([[], [['open', '/#/cereb']]]));
+});
+
+/** A browser with a service worker and notifications; `calls` keeps what reached it, in order. */
+function browser({ permission = 'granted', subscribed = false, saved = true } = {}) {
+  const calls = [];
+  const unsubscribe = async () => { calls.push('local'); current = null; return true; };
+  const subscription = { endpoint: 'https://push.example/1', unsubscribe };
+  let current = subscribed ? subscription : null;
+  const registration = { pushManager: {
+    getSubscription: async () => current,
+    subscribe: async (options) => {
+      calls.push(`subscribe ${options.applicationServerKey} ${options.userVisibleOnly}`);
+      current = subscription;
+      return current;
+    },
+  } };
+  const serviceWorker = {
+    register: async (url) => { calls.push(`register ${url}`); },
+    ready: Promise.resolve(registration),
+    getRegistration: async () => registration,
+  };
+  return { calls, deps: {
+    serviceWorker,
+    notification: { permission, requestPermission: async () => permission },
+    fetch: async (url, init) => {
+      const route = url.slice(url.indexOf('/api/'));
+      calls.push(init?.body ? `${route} ${init.body}` : route);
+      if (route === '/api/push/key') return json({ ok: true, key: 'KEY' });
+      return saved ? json({ ok: true, devices: 1 }) : json({ ok: false, error: 'refused' }, 400);
+    },
+  } };
+}
+
+test('a browser without push offers nothing', async () => {
+  assert.equal(await pushState({}), 'absent');
+  assert.equal(await turnPushOn({}), 'absent');
+});
+
+test('without the permission nothing is subscribed', async () => {
+  const { calls, deps } = browser({ permission: 'denied' });
+  assert.equal(await turnPushOn(deps), 'refuse');
+  assert.equal(await pushState(deps), 'refuse');
+  assert.deepEqual(calls, []);
+});
+
+test('turning on subscribes and sends the address alone', async () => {
+  const { calls, deps } = browser();
+  assert.equal(await pushState(deps), 'eteint');
+  assert.equal(await turnPushOn(deps), 'allume');
+  assert.deepEqual(calls, ['register /sw.js', '/api/push/key', 'subscribe KEY true',
+    '/api/push/subscribe {"endpoint":"https://push.example/1"}']);
+  assert.equal(await pushState(deps), 'allume');
+});
+
+test('an address the gateway refuses is not kept by the device', async () => {
+  const { calls, deps } = browser({ saved: false });
+  assert.equal(await turnPushOn(deps), 'eteint');
+  assert.equal(calls.at(-1), 'local');
+});
+
+test('turning off tells the gateway before the device forgets', async () => {
+  const { calls, deps } = browser({ subscribed: true });
+  assert.equal(await turnPushOff(deps), 'eteint');
+  assert.deepEqual(calls, ['/api/push/unsubscribe {"endpoint":"https://push.example/1"}', 'local']);
+});
+
+test('the shell registers where it can, and never throws into the page', async () => {
+  assert.equal(await registerShell({}), false);
+  const refused = async () => { throw new Error('insecure'); };
+  assert.equal(await registerShell({ serviceWorker: { register: refused } }), false);
+  assert.equal(await registerShell({ serviceWorker: { register: async () => ({}) } }), true);
+});
+
+test('the page asks for its manifest with the session, under the name Cereb', () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.match(read('index.html'), /<link rel="manifest" href="\/site\.webmanifest" crossorigin="use-credentials" \/>/);
+  const manifest = JSON.parse(read('public/site.webmanifest'));
+  const { name, short_name: short, id, start_url: start } = manifest;
+  assert.deepEqual([name, short, id, start], ['Cereb', 'Cereb', '/', '/#/chat']);
+});
