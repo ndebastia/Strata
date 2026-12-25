@@ -78,7 +78,7 @@
  "cereb77": "L’heure à laquelle une exécution doit s’arrêter",
  "cereb78": "Début {0} → Fin {1} · {2}",
  "cereb79": "Laissez vide pour la limite habituelle de 15 minutes. Indiquez une heure pour laisser la tâche travailler plus longtemps, jusqu’au lendemain.",
- "cereb80": "L’heure de fin ne peut pas être calculée pour cette planification : modifiez-la ci-dessus.",
+ "cereb80": "L’heure de fin ne peut pas être calculée pour cette planification : modifiez-la ci-dessus.",
  "cereb81": "Chaque exécution peut durer jusqu’à {0}",
  "cereb82": "{0} h",
  "cereb83": "{0} h {1} min",
