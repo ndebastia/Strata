@@ -54,6 +54,19 @@ export function CerebSchedule({ owner }: { owner: 'all' | BoardOwner }) {
   const held = (goals?.goals ?? []).filter(g => g.status === 'en attente' && g.proposal);
 
   return <div className="stack cereb-schedule">
+    {showGoals ? <section className="stack stack--sm" aria-labelledby="cereb-plan">
+      <h2 className="h4" id="cereb-plan">{tr('Coming up for Cereb')}</h2>
+      <p className="small muted">{tr('Its studies, its goals and the night runs, at the time each one becomes due; they start once nobody uses the engine.')}{goals?.waiting ? ` ${tr('{0} goals waiting', [goals.waiting])}` : ''}</p>
+      {!backgroundKnown ? <p className="small muted">{tr('The gateway did not answer.')}</p> : !planned.length ? <p className="small muted">{tr('Nothing is planned.')}</p> : <div className="task-list">
+        {planned.map(row => <article key={`${row.kind}:${row.goal}:${row.title}:${row.detail}`} className="task-row">
+          <span className="task-icon" data-state={isDue(row.at) ? 'active' : 'paused'}><Icon name={row.kind === 'nuit' ? 'clock' : 'brain'} size={20}/></span>
+          <div className="task-copy">
+            <div className="task-row__head"><h3 className="h4">{frText(row.title)}</h3><span className="task-cadence-badge">{tr(KIND[row.kind] ?? 'Goal')}</span></div>
+            <p className="small muted">{[isDue(row.at) ? tr('Due now') : moment(row.at), row.detail].filter(Boolean).join(' \u00b7 ')}</p>
+          </div>
+        </article>)}
+      </div>}
+    </section> : null}
     {showGoals && held.length ? <section className="stack stack--sm" aria-labelledby="cereb-held" ref={heldRef} style={{ scrollMarginTop: 80 }}>
       <h2 className="h4" id="cereb-held">{tr('Cereb’s proposals waiting for you')}</h2>
       <p className="small muted">{tr('Cereb named a cause and a remedy it may not apply itself; the goal reopens when its measure is read anew.')}</p>
@@ -75,19 +88,6 @@ export function CerebSchedule({ owner }: { owner: 'all' | BoardOwner }) {
           </div>
         </article>)}
       </div>
-    </section> : null}
-    {showGoals ? <section className="stack stack--sm" aria-labelledby="cereb-plan">
-      <h2 className="h4" id="cereb-plan">{tr('Coming up for Cereb')}</h2>
-      <p className="small muted">{tr('Its studies, its goals and the night runs, at the time each one becomes due; they start once nobody uses the engine.')}{goals?.waiting ? ` ${tr('{0} goals waiting', [goals.waiting])}` : ''}</p>
-      {!backgroundKnown ? <p className="small muted">{tr('The gateway did not answer.')}</p> : !planned.length ? <p className="small muted">{tr('Nothing is planned.')}</p> : <div className="task-list">
-        {planned.map(row => <article key={`${row.kind}:${row.goal}:${row.title}:${row.detail}`} className="task-row">
-          <span className="task-icon" data-state={isDue(row.at) ? 'active' : 'paused'}><Icon name={row.kind === 'nuit' ? 'clock' : 'brain'} size={20}/></span>
-          <div className="task-copy">
-            <div className="task-row__head"><h3 className="h4">{frText(row.title)}</h3><span className="task-cadence-badge">{tr(KIND[row.kind] ?? 'Goal')}</span></div>
-            <p className="small muted">{[isDue(row.at) ? tr('Due now') : moment(row.at), row.detail].filter(Boolean).join(' \u00b7 ')}</p>
-          </div>
-        </article>)}
-      </div>}
     </section> : null}
     {showJobs ? <section className="stack stack--sm" aria-labelledby="cereb-jobs">
       <h2 className="h4" id="cereb-jobs">{tr('Background work')}</h2>

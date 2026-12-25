@@ -165,6 +165,8 @@ test('the schedule shows what Cereb will do next, before the periodic work, and 
   const schedule = source('src/components/CerebSchedule.tsx');
   assert.match(schedule, /planned\.map\(/);
   assert.ok(schedule.indexOf('id="cereb-plan"') < schedule.indexOf('id="cereb-jobs"'), 'the plan comes before the background work');
+  assert.ok(schedule.indexOf('id="cereb-plan"') < schedule.indexOf('id="cereb-held"'), 'the schedule opens on the plan');
+  assert.match(source('src/screens/Tasks.tsx'), /ready && !visible\.length && !query && owner !== 'person' \? null/, 'no empty card above the plan');
   assert.doesNotMatch(schedule, /turns a goal into a task/, 'no goal ever became a Strata task');
   const board = source('src/lib/use-board.ts');
   for (const field of ['planned', 'recent']) assert.ok(board.includes(`agenda?.${field} ?? []`), field);
