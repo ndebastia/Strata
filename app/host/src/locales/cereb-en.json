@@ -82,5 +82,12 @@
  "cereb81": "Each run may last up to {0}",
  "cereb82": "{0} h",
  "cereb83": "{0} h {1} min",
- "cereb84": "{0} min"
+ "cereb84": "{0} min",
+ "cereb85": "Received from a share: {0}",
+ "cereb86": "{0} file(s)",
+ "cereb87": "Add",
+ "cereb88": "Ignore",
+ "cereb89": "Too big or too many, not added: {0}",
+ "cereb90": "The share could not be read.",
+ "cereb91": "The files will be added when Cereb can take them: press Add then."
 }

@@ -3,7 +3,7 @@
  * app carries this launch's token and the API is live, so neither is ever kept. A push has no content (it is a signal):
  * the words are composed here from the kinds of notice the gateway holds. The decisions are on globalThis.cerebShell so
  * that the page and Node's test runner use them too; the listeners start only inside a service worker.
- * Patch 0070: what another app shares is posted here, kept in IndexedDB and left there for the composer to take.
+ * Patch 0070: what another app shares is posted here and kept in IndexedDB until the person adds or ignores it.
  */
 const OFFLINE = '/offline.html';
 const PUSH = '/cereb-gw/api/push';
@@ -44,7 +44,7 @@ function noticeFor(kinds) {
   return { title: 'Cereb a du nouveau', body: 'Ouvrez Cereb pour le voir.' };
 }
 
-/** The latest share, kept until the composer takes it: `take` reads and erases it in one transaction. */
+/** The latest share, kept until the person adds it or ignores it: reading does not erase. */
 function shareStore(factory) {
   const run = (work) => new Promise((resolve, reject) => {
     const opening = factory.open('cereb-share', 1);
@@ -60,9 +60,38 @@ function shareStore(factory) {
   });
   return {
     put: (record) => run((store) => store.put(record, 'last')),
-    take: () => run((store) => { const read = store.get('last'); store.delete('last'); return read; }),
+    peek: () => run((store) => store.get('last')),
+    // Only the record that was read is replaced or erased: a share that arrived since stays.
+    settle: (id, rest) => run((store) => {
+      const read = store.get('last');
+      read.onsuccess = () => {
+        if (read.result?.id !== id) return;
+        if (rest) store.put(rest, 'last');
+        else store.delete('last');
+      };
+      return read;
+    }),
   };
 }
+
+/** What of a share is kept: any site can post one, so the files are bounded in number and in bytes. */
+function bounded(files) {
+  const kept = [];
+  const refused = [];
+  let bytes = 0;
+  for (const file of files) {
+    if (kept.length < 16 && bytes + file.size <= 48 * 1024 * 1024) {
+      kept.push(file);
+      bytes += file.size;
+    } else refused.push(file.name);
+  }
+  return { files: kept, refused: refused.length > 16 ? [...refused.slice(0, 16), '…'] : refused };
+}
+
+/** Said in place of the chat when a share could not be kept; it repeats nothing of what was posted. */
+const LOST = '<!doctype html><html lang="fr"><meta charset="utf-8">'
+  + '<meta name="viewport" content="width=device-width"><title>Cereb</title>'
+  + '<p>Le partage n’a pas pu être gardé sur cet appareil.</p><p><a href="/#/chat">Ouvrir Cereb</a></p></html>';
 
 globalThis.cerebShell = { answerFor, shouldShow, noticesFrom, noticeFor, shareStore };
 
@@ -95,15 +124,13 @@ async function announce() {
 
 /** Keeps what was shared, then opens the chat with nothing in the address: the page reads it from the store. */
 async function keepShared(request) {
-  const store = shareStore(indexedDB);
   try {
     const form = await request.formData();
     const [title, text, url] = ['title', 'text', 'url'].map((name) => String(form.get(name) ?? ''));
-    const files = form.getAll('files').filter((entry) => typeof entry !== 'string');
-    await store.put({ title, text, url, files });
+    const sent = form.getAll('files').filter((entry) => typeof entry !== 'string');
+    await shareStore(indexedDB).put({ id: crypto.randomUUID(), title, text, url, ...bounded(sent) });
   } catch {
-    // A redirect carries no parameter: the page learns of the failure from the record itself.
-    await store.put({ failed: true }).catch(() => undefined);
+    return new Response(LOST, { status: 500, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
   }
   return Response.redirect(new URL('/#/chat', request.url), 303);
 }

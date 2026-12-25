@@ -82,5 +82,12 @@
  "cereb81": "Jeder Lauf darf bis zu {0} dauern",
  "cereb82": "{0} Std.",
  "cereb83": "{0} Std. {1} Min.",
- "cereb84": "{0} Min."
+ "cereb84": "{0} Min.",
+ "cereb85": "Aus einer Freigabe erhalten: {0}",
+ "cereb86": "{0} Datei(en)",
+ "cereb87": "Hinzufügen",
+ "cereb88": "Ignorieren",
+ "cereb89": "Zu groß oder zu viele, nicht hinzugefügt: {0}",
+ "cereb90": "Die Freigabe konnte nicht gelesen werden.",
+ "cereb91": "Die Dateien werden hinzugefügt, sobald Cereb sie annehmen kann: Tippen Sie dann auf Hinzufügen."
 }

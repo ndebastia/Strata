@@ -82,5 +82,12 @@
  "cereb81": "Cada execução pode durar até {0}",
  "cereb82": "{0} h",
  "cereb83": "{0} h {1} min",
- "cereb84": "{0} min"
+ "cereb84": "{0} min",
+ "cereb85": "Recebido por partilha: {0}",
+ "cereb86": "{0} ficheiro(s)",
+ "cereb87": "Adicionar",
+ "cereb88": "Ignorar",
+ "cereb89": "Demasiado grande ou demasiados, não adicionado: {0}",
+ "cereb90": "Não foi possível ler a partilha.",
+ "cereb91": "Os ficheiros serão adicionados quando o Cereb os puder receber: toque então em Adicionar."
 }

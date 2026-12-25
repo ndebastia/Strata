@@ -220,6 +220,8 @@ export function ComposerControls({ session, onPreview, onAttach, onAttachFile, o
         const preview = () => previewFile.current?.click();
         const dropped = (e: Event) => {
             const incoming = (e as CustomEvent<File[]>).detail ?? [];
+            // Tells a sender that keeps its files until they are taken (a share) that these were.
+            if (!streaming && !reading) e.preventDefault();
             if (!streaming && !reading) { void addFilesLatest.current(incoming); return; }
             // #5960: not taken while an answer is written or a file is read; it used to vanish without a word.
             const kind = busyDropKind(incoming);

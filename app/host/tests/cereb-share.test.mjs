@@ -1,12 +1,15 @@
 // Cereb (patch 0070): what another app shares reaches the composer. The worker keeps it and sends the person to the
-// chat with nothing in the address; the page takes it once, and nothing is sent until the person presses Send.
+// chat with nothing in the address; the composer offers it, and nothing is written or uploaded before a tap.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import '../public/sw.js';
 import { MAX_ATTACH_BYTES } from '../src/lib/chat-attach-file.ts';
-import { receiveShared, sharedText, takeShared } from '../src/lib/cereb-share.ts';
+import {
+  addShare, dismissShareProblem, ignoreShare, joinDraft, lookForShare, sharedText, shareState, shareSummary,
+  watchShare,
+} from '../src/lib/cereb-share.ts';
 
 const { answerFor, shareStore } = globalThis.cerebShell;
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -17,14 +20,21 @@ function fakeIndexedDB(refuses = () => false) {
   const transaction = () => {
     const steps = [];
     let failed = false;
-    const later = (step) => { const request = {}; steps.push(() => { request.result = step(); }); return request; };
+    const later = (step) => {
+      const request = {};
+      steps.push(() => { request.result = step(); request.onsuccess?.(); });
+      return request;
+    };
     const store = {
       put: (value, key) => later(() => { failed = refuses(value); if (!failed) records.set(key, value); return key; }),
       get: (key) => later(() => records.get(key)),
       delete: (key) => later(() => { records.delete(key); }),
     };
     const tx = { objectStore: () => store };
-    queueMicrotask(() => { steps.forEach((step) => step()); (failed ? tx.onabort : tx.oncomplete)(); });
+    queueMicrotask(() => {
+      for (let at = 0; at < steps.length; at += 1) steps[at]();
+      (failed ? tx.onabort : tx.oncomplete)();
+    });
     return tx;
   };
   return { open: () => {
@@ -34,20 +44,41 @@ function fakeIndexedDB(refuses = () => false) {
   } };
 }
 
-/** A store holding one record, erased when taken. */
+/** The page's view of the store, in memory: one record, settled only by its own id. */
 function holding(record) {
-  let kept = record;
-  return { take: async () => { const taken = kept; kept = undefined; return taken; } };
+  const store = {
+    kept: record,
+    peek: async () => store.kept,
+    settle: async (id, rest) => { if (store.kept?.id === id) store.kept = rest; },
+  };
+  return store;
 }
 
+const broken = { peek: async () => { throw new Error('no database'); }, settle: async () => {} };
 const file = (name, type, size = 3) => new File([new Uint8Array(size)], name, { type });
-const shared = (parts) => ({ title: '', text: '', url: '', files: [], ...parts });
+const shared = (parts) => ({ id: 'one', title: '', text: '', url: '', files: [], ...parts });
+
+/** The composer as the page hands it over, keeping what reaches it; `busy` refuses files. */
+function composer({ busy = false } = {}) {
+  const calls = [];
+  return { calls, write: (text) => calls.push(['write', text]),
+    attach: (files) => { if (busy) return false; calls.push(['attach', files.map((f) => f.name)]); return true; } };
+}
+
+/** The module's state is the page's own: each test starts from an empty one. */
+async function offering(record) {
+  dismissShareProblem();
+  await ignoreShare(holding(shareState().offer ?? undefined));
+  const store = holding(record);
+  await lookForShare(store);
+  return store;
+}
 
 /** The worker's fetch listener, with a share posted to it. */
 async function post(form, indexedDB) {
   const listeners = {};
   const context = {
-    ServiceWorkerGlobalScope: class {}, URL, Response, indexedDB,
+    ServiceWorkerGlobalScope: class {}, URL, Response, indexedDB, crypto,
     fetch: async () => assert.fail('a share never reaches the network'),
     addEventListener: (name, listener) => { listeners[name] = listener; },
   };
@@ -92,58 +123,133 @@ test('what was shared is kept, the address the person lands on carries none of i
     [file('a.pdf', 'application/pdf')]), factory);
   assert.equal(answer.status, 303);
   assert.equal(answer.headers.get('location'), 'https://x/#/chat');
-  const taken = await takeShared(shareStore(factory));
-  assert.equal(taken.text, 'secret\nhttps://a.example/x');
-  assert.deepEqual(taken.files.map((f) => [f.name, f.refused]), [['a.pdf', undefined]]);
-  assert.equal(await takeShared(shareStore(factory)), null);
+  const record = await shareStore(factory).peek();
+  assert.equal(sharedText(record), 'secret\nhttps://a.example/x');
+  assert.deepEqual([Array.from(record.files, (f) => f.name), [...record.refused]], [['a.pdf'], []]);
+  assert.ok(record.id);
 });
 
-test('a share that cannot be kept still lands on the chat, which says so', async () => {
-  const unreadable = fakeIndexedDB();
-  const answer = await post(() => { throw new TypeError('bad form'); }, unreadable);
-  assert.equal(answer.headers.get('location'), 'https://x/#/chat');
-  await assert.rejects(takeShared(shareStore(unreadable)));
-  const full = fakeIndexedDB((record) => !record.failed);
-  assert.equal((await post(() => formOf({ text: 't' }), full)).status, 303);
-  await assert.rejects(takeShared(shareStore(full)));
+test('the store is read without being emptied, and settled only for the record that was read', async () => {
+  const store = shareStore(fakeIndexedDB());
+  await store.put({ id: 'first', text: 'a' });
+  assert.equal((await store.peek()).text, 'a');
+  await store.put({ id: 'second', text: 'b' });
+  await store.settle('first');
+  assert.equal((await store.peek()).id, 'second');
+  await store.settle('second', { id: 'second', text: 'rest' });
+  assert.equal((await store.peek()).text, 'rest');
+  await store.settle('second');
+  assert.equal(await store.peek(), undefined);
 });
 
-test('taken once, then nothing', async () => {
-  const store = holding(shared({ text: 'bonjour' }));
-  assert.deepEqual(await takeShared(store), { text: 'bonjour', files: [] });
-  assert.equal(await takeShared(store), null);
+test('the worker keeps a bounded number of files and bytes, and names the rest', async () => {
+  const many = Array.from({ length: 40 }, (_, at) => file(`${at}.txt`, 'text/plain'));
+  const counted = fakeIndexedDB();
+  await post(() => formOf({}, many), counted);
+  const first = await shareStore(counted).peek();
+  assert.equal(first.files.length, 16);
+  assert.deepEqual([first.refused.length, first.refused[0], first.refused.at(-1)], [17, '16.txt', '…']);
+  const heavy = fakeIndexedDB();
+  const big = ['a', 'b', 'c'].map((name) => file(`${name}.jpg`, 'image/jpeg', 20 * 1024 * 1024));
+  await post(() => formOf({}, big), heavy);
+  const second = await shareStore(heavy).peek();
+  assert.deepEqual([Array.from(second.files, (f) => f.name), [...second.refused]], [['a.jpg', 'b.jpg'], ['c.jpg']]);
 });
 
-test('a file over the limit of the attachments is marked, a picture is redrawn smaller instead', async () => {
-  const files = [file('gros.pdf', 'application/pdf', MAX_ATTACH_BYTES + 1),
-    file('juste.pdf', 'application/pdf', MAX_ATTACH_BYTES), file('photo.jpg', 'image/jpeg', MAX_ATTACH_BYTES + 1)];
-  const taken = await takeShared(holding(shared({ files })));
-  assert.deepEqual(taken.files.map((f) => f.refused), ['trop gros', undefined, undefined]);
+test('a share that cannot be kept is answered by a page that says so and repeats nothing of it', async () => {
+  const full = fakeIndexedDB(() => true);
+  const unreadable = () => { throw new TypeError('bad form'); };
+  for (const answer of [await post(() => formOf({ text: 'secret' }), full), await post(unreadable, fakeIndexedDB())]) {
+    assert.equal(answer.status, 500);
+    assert.match(answer.headers.get('content-type'), /^text\/html/);
+    const page = await answer.text();
+    assert.match(page, /Le partage n’a pas pu être gardé/);
+    assert.doesNotMatch(page, /secret/);
+  }
 });
 
-/** The composer as the page hands it over, keeping what reaches it. */
-function composer() {
-  const calls = [];
-  return { calls, write: (text) => calls.push(['write', text]), report: (message) => calls.push(['report', message]),
-    attach: (files) => calls.push(['attach', files.map((f) => f.name)]) };
+test('the offer says what came, without the whole of it', () => {
+  assert.deepEqual(shareSummary(shared({ title: 'Titre', text: 'Regarde' })), { words: 'Titre', count: 0 });
+  const long = shareSummary(shared({ text: `${'mot\n'.repeat(40)}`, files: [file('a.pdf', 'application/pdf')],
+    refused: ['b'] }));
+  assert.deepEqual([long.words.length, long.words.endsWith('…'), long.words.includes('\n'), long.count],
+    [61, true, false, 2]);
+});
+
+test('the draft keeps what was written, and the share follows it', () => {
+  assert.equal(joinDraft('', 'reçu'), 'reçu');
+  assert.equal(joinDraft('  ', 'reçu'), 'reçu');
+  assert.equal(joinDraft('mon début', 'reçu'), 'mon début\n\nreçu');
+});
+
+test('looking for a share only offers it', async () => {
+  const record = shared({ text: 'bonjour' });
+  const store = await offering(record);
+  assert.equal(shareState().offer, record);
+  assert.equal(store.kept, record);
+});
+
+test('a tap on Add delivers the text then the files, and only then erases', async () => {
+  const store = await offering(shared({ text: 'lis ceci', files: [file('a.txt', 'text/plain')] }));
+  const to = composer();
+  await addShare(to, true, store);
+  assert.deepEqual(to.calls, [['write', 'lis ceci'], ['attach', ['a.txt']]]);
+  assert.deepEqual([store.kept, shareState().offer], [undefined, null]);
+});
+
+for (const [name, ready, busy] of [['no model is ready', false, false], ['the composer is busy', true, true]]) {
+  test(`while ${name}, the text is written once and the files wait, and it says so`, async () => {
+    const store = await offering(shared({ text: 'lis ceci', files: [file('a.txt', 'text/plain')] }));
+    await addShare(composer({ busy }), ready, store);
+    assert.deepEqual([shareState().waiting, store.kept.text, store.kept.files.length], [true, '', 1]);
+    const later = composer();
+    await addShare(later, true, store);
+    assert.deepEqual(later.calls, [['attach', ['a.txt']]]);
+    assert.deepEqual([store.kept, shareState().waiting], [undefined, false]);
+  });
 }
 
-test('the composer gets the text, then the files, and names what it was not given', async () => {
+test('a file over the limit is named, a picture is redrawn smaller instead', async () => {
+  const files = [file('gros.pdf', 'application/pdf', MAX_ATTACH_BYTES + 1),
+    file('juste.pdf', 'application/pdf', MAX_ATTACH_BYTES), file('photo.jpg', 'image/jpeg', MAX_ATTACH_BYTES + 1)];
+  const store = await offering(shared({ files, refused: ['trop.txt'] }));
   const to = composer();
-  const files = [file('gros.pdf', 'application/pdf', MAX_ATTACH_BYTES + 1), file('a.txt', 'text/plain')];
-  await receiveShared(to, holding(shared({ text: 'lis ceci', files })));
-  assert.deepEqual(to.calls.slice(0, 2), [['write', 'lis ceci'], ['attach', ['a.txt']]]);
-  assert.match(to.calls[2][1], /gros\.pdf/);
-  assert.match(to.calls[2][1], /12 Mo/);
+  await addShare(to, true, store);
+  assert.deepEqual(to.calls, [['attach', ['juste.pdf', 'photo.jpg']]]);
+  assert.equal(shareState().refused, 'gros.pdf, trop.txt');
 });
 
-test('the composer is left alone without a share, and told of one it cannot read', async () => {
-  const quiet = composer();
-  await receiveShared(quiet, holding(undefined));
-  assert.deepEqual(quiet.calls, []);
-  const told = composer();
-  await receiveShared(told, holding({ failed: true }));
-  assert.deepEqual(told.calls, [['report', 'Le partage n’a pas pu être lu.']]);
+test('what the composer is told outlives the composer', async () => {
+  const store = await offering(shared({ refused: ['gros.pdf'] }));
+  const leave = watchShare(() => {});
+  await addShare(composer(), true, store);
+  leave();
+  assert.equal(shareState().refused, 'gros.pdf');
+  dismissShareProblem();
+  assert.equal(shareState().refused, '');
+});
+
+test('Ignore erases the share and writes nothing', async () => {
+  const store = await offering(shared({ text: 'non' }));
+  await ignoreShare(store);
+  assert.deepEqual([store.kept, shareState().offer], [undefined, null]);
+});
+
+test('a share replaced since it was shown is shown again, not delivered unseen', async () => {
+  const store = await offering(shared({ text: 'ancien' }));
+  store.kept = shared({ id: 'two', text: 'nouveau' });
+  const to = composer();
+  await addShare(to, true, store);
+  assert.deepEqual([to.calls, shareState().offer.id, store.kept.id], [[], 'two', 'two']);
+});
+
+test('a database that cannot be read says nothing, unless a share is known to be waiting', async () => {
+  await offering(undefined);
+  await lookForShare(broken);
+  assert.deepEqual([shareState().offer, shareState().unreadable], [null, false]);
+  await offering(shared({ text: 'attend' }));
+  await addShare(composer(), true, broken);
+  assert.equal(shareState().unreadable, true);
 });
 
 test('the installed app offers itself to the other apps, for what the composer takes', () => {
@@ -153,11 +259,39 @@ test('the installed app offers itself to the other apps, for what the composer t
     files: [{ name: 'files', accept: ['image/*', 'application/pdf', 'text/*'] }] });
 });
 
-test('the composer takes a share once it can answer, by the path of dropped files, and sends nothing', () => {
+test('the composer offers a share and takes it on a tap, by the path of dropped files, sending nothing', () => {
   const chat = read('src/screens/Chat.tsx');
-  const effect = /if \(!canChat \|\| streaming\) return;\s+void receiveShared\(\{[\s\S]*?\}, \[canChat, streaming\]\);/;
-  const [body] = effect.exec(chat);
-  assert.match(body, /new CustomEvent\(DROP_EVENT, \{ detail: files \}\)/);
-  assert.doesNotMatch(body, /onSubmit|handleSend|sendMessage/);
-  assert.match(chat, /<ErrorNotice message=\{shareProblem\}/);
+  const [offer] = /<CerebShare [\s\S]*?\}\}\/>/.exec(chat);
+  assert.match(offer, /ready=\{canChat && !streaming\}/);
+  assert.match(offer, /joinDraft\(draftRef\.current, text\)/);
+  assert.match(offer, /!window\.dispatchEvent\(new CustomEvent\(DROP_EVENT, \{ detail: files, cancelable: true \}\)\)/);
+  assert.doesNotMatch(offer, /onSubmit|handleSend|sendMessage/);
+  assert.match(read('src/components/ComposerControls.tsx'), /if \(!streaming && !reading\) e\.preventDefault\(\);/);
+  const card = read('src/components/CerebShare.tsx');
+  assert.match(card, /onClick=\{\(\) => void addShare\(composer, ready\)\}/);
+  assert.match(card, /onClick=\{\(\) => void ignoreShare\(\)\}/);
+  assert.doesNotMatch(card, /dangerouslySetInnerHTML/);
+});
+
+test('a conversation that begins under the composer does not remount it', () => {
+  const chat = read('src/screens/Chat.tsx');
+  const keys = ['<ChatToolbar key="toolbar"', '<div key="split" className="chatsplit"', '<Composer key="composer"'];
+  for (const key of keys)
+    assert.equal(chat.split(key).length - 1, 2, `${key} in both branches`);
+});
+
+test('the sentences of a share are in the Cereb catalogue of every language', () => {
+  const catalog = (lang) => JSON.parse(read(`src/locales/cereb-${lang}.json`));
+  const english = catalog('en');
+  const literals = [...read('src/components/CerebShare.tsx').matchAll(/tr\("([^"]+)"/g)].map((found) => found[1]);
+  assert.ok(literals.length >= 7, 'every sentence goes through tr');
+  for (const sentence of literals.filter((text) => text !== 'Dismiss')) {
+    const key = Object.keys(english).find((id) => english[id] === sentence);
+    assert.ok(key, sentence);
+    for (const lang of ['fr', 'de', 'es', 'he', 'ja', 'ko', 'pt', 'ru', 'zh']) {
+      const slots = (text) => (text.match(/\{\d+\}/g) ?? []).join();
+      assert.equal(slots(catalog(lang)[key] ?? ''), slots(sentence), `${lang} ${key}`);
+      assert.ok(catalog(lang)[key]?.trim(), `${lang} ${key}`);
+    }
+  }
 });
