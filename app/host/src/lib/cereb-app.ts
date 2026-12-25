@@ -1,7 +1,7 @@
 /**
  * Cereb (patch 0069): the page's side of the installable shell. It registers the service worker and turns on, or off,
  * the notifications of this device. A push carries no content, so the gateway is given the address of the subscription
- * alone.
+ * alone. It also says whether this device is offered the Android app.
  */
 // The worker's own file: the words of a notification are written there once, for it and for the page.
 import '../../public/sw.js';
@@ -107,4 +107,43 @@ export async function turnPushOff(deps: PushDeps = browser()): Promise<PushState
 export function noticeFor(kinds: string[]): { title: string; body: string } {
     const { cerebShell } = globalThis as unknown as { cerebShell: { noticeFor: typeof noticeFor } };
     return cerebShell.noticeFor(kinds);
+}
+
+/** The APK as the gateway serves it: asked for by HEAD, downloaded by the link of the settings. */
+export const ANDROID_APP = `${GATEWAY}/api/app/android`;
+
+export interface AndroidFacts {
+    userAgent: string;
+    /** True when the page runs as an installed app. */
+    standalone: boolean;
+    referrer: string;
+}
+
+/** An Android browser: not the installed app, which its display mode or its first referrer gives away. */
+function androidBrowser({ userAgent, standalone, referrer }: AndroidFacts): boolean {
+    return /Android/.test(userAgent) && !standalone && !referrer.startsWith('android-app://');
+}
+
+/**
+ * Whether the settings offer the Android app: to an Android browser, when the gateway answered 200 for the file.
+ * Any other answer, or none (`null`), hides the link without a word.
+ */
+export function androidOffer({ status, ...facts }: AndroidFacts & { status: number | null }): boolean {
+    return androidBrowser(facts) && status === 200;
+}
+
+/** What this page says of its device; nothing that could be Android where it cannot be read. */
+function device(): AndroidFacts {
+    try {
+        const standalone = matchMedia('(display-mode: standalone)').matches;
+        return { userAgent: navigator.userAgent, standalone, referrer: document.referrer };
+    } catch { return { userAgent: '', standalone: false, referrer: '' }; }
+}
+
+/** Asks the gateway for the file, only where the answer could show the link. */
+export async function offersAndroidApp(deps: AndroidFacts & { fetch?: typeof fetch } = device()): Promise<boolean> {
+    const { fetch: send = fetch, ...facts } = deps;
+    if (!androidBrowser(facts)) return false;
+    const answer = await send(ANDROID_APP, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
+    return androidOffer({ ...facts, status: answer?.status ?? null });
 }

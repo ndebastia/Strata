@@ -7,6 +7,7 @@ import { SettingsModels } from '../components/SettingsModels';
 import { SettingsTools } from '../components/SettingsTools';
 import { SettingsCereb } from '../components/SettingsCereb';
 import { CerebPushSetting, useCerebPush } from '../components/CerebPush';
+import { ANDROID_HINT, CerebAndroidLink, useAndroidApp } from '../components/CerebAndroid';
 import { SettingsStorage } from '../components/SettingsStorage';
 import { PrivacyNotes } from '../components/PrivacyNotes';
 import { AboutVersions, SettingsUpdates } from '../components/SettingsUpdates';
@@ -33,6 +34,7 @@ export function SettingsScreen() {
     const prefs = useStore(s => s);
     const [shell, saveShell] = useShellState();
     const push = useCerebPush();
+    const androidApp = useAndroidApp();
     const chosen = prefs.settingsSection === 'Engine' ? 'About' : prefs.settingsSection;
     const active = PANELS.some(p => p.name === chosen) ? chosen : PANELS[0].name;
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -50,6 +52,7 @@ export function SettingsScreen() {
         { section: 'General', label: 'Sound when work finishes', hint: 'Plays a short sound when an answer or task that took a while is finished, or when Strata is in the background.', aliases: 'audio chime done complete notification', control: <DoneSoundSetting /> },
         { section: 'General', label: 'Notify me when Strata needs an answer', hint: 'In Manual mode, shows a desktop notification when the assistant waits for your approval and Strata is in the background.', aliases: 'approval permission alert notification manual', control: <ApprovalNotifySetting /> },
         ...(push.state !== 'absent' ? [{ section: 'General', label: 'Me prévenir sur cet appareil', hint: push.hint, aliases: 'notification notify push phone telephone signal', control: <CerebPushSetting on={push.state === 'allume'} toggle={push.toggle} /> }] : []),
+        ...(androidApp ? [{ section: 'General', label: 'Application Android', hint: ANDROID_HINT, aliases: 'android apk application install installer telephone phone', control: <CerebAndroidLink /> }] : []),
         ...(shell?.tray ? [{ section: 'General', label: 'Minimise to tray', hint: 'Closing the window keeps Strata running in the tray, next to the clock. Choose Quit in the tray menu to stop it. Applies the next time Strata starts.', aliases: 'tray background close notification area', control: <TraySetting shell={shell} save={saveShell} /> }] : []),
         { section: 'General', label: 'Auto-run Strata at startup', hint: 'Starts Strata automatically when you sign in to your computer.', aliases: 'startup login boot launch automatically', control: <AutoStartSetting shell={shell} save={saveShell} /> },
         { section: 'General', label: 'Auto-load last used model', hint: 'Loads the model you used last automatically when Strata starts, if it is ready on disk.', aliases: 'startup model load automatic last used', control: <AutoLoadModelSetting /> },

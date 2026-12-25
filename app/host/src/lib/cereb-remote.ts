@@ -40,7 +40,7 @@ const DAILY_SCREENS = new Set(['chat', 'tasks', 'cereb', 'settings']);
 /** Settings kept by each browser: those of any page, and those only a conversation reads. */
 const PAGE_FIELDS = new Set(['Language', 'Keyboard shortcuts', 'Appearance', 'Reading size', 'Interface size', 'Spacing', 'Motion', 'Transparency']);
 const CHAT_FIELDS = new Set(['While an answer is being written', 'Sound when work finishes', 'Notify me when Strata needs an answer', 'Number quotes',
-    'Me prévenir sur cet appareil',
+    'Me prévenir sur cet appareil', 'Application Android',
     'Hide failed steps', 'Reply width', 'Focus reading']);
 const CHAT_COMMANDS = new Set(['new', 'dictation', 'focus', 'export']);
 

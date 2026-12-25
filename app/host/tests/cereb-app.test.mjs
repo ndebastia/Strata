@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import '../public/sw.js';
-import { noticeFor, pushState, registerShell, turnPushOff, turnPushOn } from '../src/lib/cereb-app.ts';
+import {
+  androidOffer, noticeFor, offersAndroidApp, pushState, registerShell, turnPushOff, turnPushOn,
+} from '../src/lib/cereb-app.ts';
+import { offersField } from '../src/lib/cereb-remote.ts';
 
 const { answerFor, shouldShow, noticesFrom } = globalThis.cerebShell;
 const navigation = (url) => ({ mode: 'navigate', url });
@@ -200,4 +203,52 @@ test('the page asks for its manifest with the session, under the name Cereb', ()
   const manifest = JSON.parse(read('public/site.webmanifest'));
   const { name, short_name: short, id, start_url: start } = manifest;
   assert.deepEqual([name, short, id, start], ['Cereb', 'Cereb', '/', '/#/chat']);
+});
+
+const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/141.0 Mobile Safari/537.36';
+const PHONE = { userAgent: ANDROID, standalone: false, referrer: '' };
+
+test('the Android app is offered to an Android browser when the gateway has the file, and only then', () => {
+  assert.equal(androidOffer({ ...PHONE, status: 200 }), true);
+  assert.equal(androidOffer({ ...PHONE, referrer: 'https://x/', status: 200 }), true);
+  const hidden = [
+    { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Safari/604.1' },
+    { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/141.0 Safari/537.36' },
+    { standalone: true }, { referrer: 'android-app://ca.cereb.clan' },
+    { status: 404 }, { status: 403 }, { status: 501 }, { status: null },
+  ];
+  for (const change of hidden)
+    assert.equal(androidOffer({ ...PHONE, status: 200, ...change }), false, JSON.stringify(change));
+});
+
+test('the file is asked of the gateway by HEAD, and a failure hides the link', async () => {
+  const asked = [];
+  const answering = (status) => async (url, init) => {
+    asked.push([url.slice(url.indexOf('/api/')), init.method]);
+    return new Response(null, { status });
+  };
+  assert.equal(await offersAndroidApp({ ...PHONE, fetch: answering(200) }), true);
+  assert.equal(await offersAndroidApp({ ...PHONE, fetch: answering(404) }), false);
+  assert.deepEqual(asked, [['/api/app/android', 'HEAD'], ['/api/app/android', 'HEAD']]);
+  const cut = async () => { throw new TypeError('offline'); };
+  assert.equal(await offersAndroidApp({ ...PHONE, fetch: cut }), false);
+});
+
+test('nothing is asked where the app could not be offered', async () => {
+  const fetch = async () => assert.fail('asked for nothing');
+  assert.equal(await offersAndroidApp({ ...PHONE, standalone: true, fetch }), false);
+  assert.equal(await offersAndroidApp({ ...PHONE, userAgent: 'Node.js', fetch }), false);
+  assert.equal(await offersAndroidApp(undefined), false);
+});
+
+test('Settings offers the file as a download, next to the notifications, to the daily page', () => {
+  const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
+  const settings = read('screens/Settings.tsx');
+  assert.match(settings, /const androidApp = useAndroidApp\(\);/);
+  assert.match(settings, /label: 'Me prévenir sur cet appareil'.*\n\s+\.\.\.\(androidApp \? \[\{.*label: 'Application Android'/);
+  const card = read('components/CerebAndroid.tsx');
+  assert.match(card, /<a [^>]*href=\{ANDROID_APP\} download="cereb\.apk">/);
+  assert.match(card, /Installer l’application Android/);
+  assert.equal(offersField('Application Android', 'clan.example', '', false), true);
+  assert.equal(offersField('Application Android', 'localhost', '8080', false), true);
 });
