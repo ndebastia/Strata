@@ -75,7 +75,7 @@ export function agentPromptFor(platform = process.platform, { modelNames = false
  * @param {{platform?: string, search?: boolean}} [options]
  * @returns {object} the `config` of the `preset-standard` row
  */
-export function standardPreset({ platform = process.platform, search = false, off = new Set(), skillsDir = null, skillTool = true, compaction = [], compactionLimits = {}, modelNames = false } = {}) {
+export function standardPreset({ platform = process.platform, search = false, fetch = true, off = new Set(), skillsDir = null, skillTool = true, compaction = [], compactionLimits = {}, modelNames = false } = {}) {
   const windows = platform === 'win32';
   const plugins = [
     { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix: agentPromptFor(platform, { modelNames }), complete: true, includeRuntimeContext: false } },
@@ -114,7 +114,7 @@ export function standardPreset({ platform = process.platform, search = false, of
     },
     { id: 'tool-ask-user', name: '@deepseek-ai/dsh-tool-ask-user' },
     { id: 'tool-todo', name: '@deepseek-ai/dsh-tool-todo', config: { allowParallelInProgress: true } },
-    { id: 'tool-web', name: '@deepseek-ai/dsh-tool-web', config: { fetch: !off.has('fetch'), search: search && !off.has('search'), searchTimeoutMs: 60000 } },
+    { id: 'tool-web', name: '@deepseek-ai/dsh-tool-web', config: { fetch: fetch && !off.has('fetch'), search: search && !off.has('search'), searchTimeoutMs: 60000 } },
     { id: 'present', name: '@deepseek-ai/dsh-tool-present' },
     { id: 'tool-plugin-manager', name: '@deepseek-ai/dsh-plugin-manager/tools', disabled: true },
   ];

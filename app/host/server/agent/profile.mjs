@@ -69,6 +69,8 @@ const EDIT_RECOVERY_PLUGIN = fileURLToPath(new URL('./plugins/strata-edit-recove
 export const MODELS_PLUGIN = fileURLToPath(new URL('./plugins/strata-models.mjs', import.meta.url));
 const QUESTIONS_PLUGIN = fileURLToPath(new URL('./plugins/strata-questions.mjs', import.meta.url));
 export const SEARCH_PLUGIN = fileURLToPath(new URL('./plugins/strata-search.mjs', import.meta.url));
+/** Cereb patch 0066: `web_fetch` read by Cereb's gateway (plugins/strata-reader.mjs). */
+const READER_PLUGIN = fileURLToPath(new URL('./plugins/strata-reader.mjs', import.meta.url));
 /** The app's own tool server for the tools a person writes (instructions, commands). */
 export const CUSTOM_TOOLS_SCRIPT = fileURLToPath(new URL('./custom-tools-mcp.mjs', import.meta.url));
 /** Run as administrator (#5968): the app's one-tool server that asks Windows for the rights, one command at a time. */
@@ -543,6 +545,9 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
   const ownRows = [...own('instructions', tools.hasInstructionTools), ...own('commands', tools.hasCommandTools), ...browserRows, ...visualBrowserRows, ...memoryRows, ...adminRows];
   // Web search: DuckDuckGo with no key unless the person chose a keyed service AND saved its key (then that one; never a half-set-up one).
   const searchOn = !tools.off.has('search');
+  // Cereb patch 0066: behind Cereb's gateway its reader answers web_fetch, unless the person switched "Open web pages" off.
+  const gatewayRoot = String(process.env.CEREB_GATEWAY_URL ?? '').trim().replace(/\/v1\/?$/, '').replace(/\/$/, '');
+  const readerUrl = gatewayRoot && !tools.off.has('fetch') ? `${gatewayRoot}/api/web/read` : '';
   const keyed = ['exa', 'perplexity', 'deepseek'].includes(tools.search.provider) && tools.search.key ? tools.search.provider : null;
   if (searchOn && keyed) env.STRATA_SEARCH_KEY = tools.search.key;
   const webRows = !searchOn ? [] : keyed === 'deepseek'
@@ -572,8 +577,9 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     ...(subagentRoutes.length ? [{ insert: [{ id: 'strata-models', name: MODELS_PLUGIN, config: { routes: subagentRoutes } }] }] : []),
     ...(mcp.length || ownRows.length ? [{ insert: [...mcp, ...ownRows] }] : []),
     ...webRows,
+    ...(readerUrl ? [{ insert: [{ id: 'strata-reader', name: READER_PLUGIN, config: { url: readerUrl } }] }] : []),
     // The reminder tools would be a second scheduler beside the app's Tasks. The tool groups the person switched off in Settings -> Tools are left out.
-    { id: 'preset-standard', name: '@deepseek-ai/dsh-agent-preset', config: standardPreset({ off: tools.off, search: searchOn, skillsDir, compaction, compactionLimits, modelNames: subagentRoutes.length > 0, skillTool: process.env.STRATA_AGENT_ALL_TOOLS === '1' || hasEnabledSkills(skillsDir) }) },
+    { id: 'preset-standard', name: '@deepseek-ai/dsh-agent-preset', config: standardPreset({ off: tools.off, search: searchOn, fetch: !readerUrl, skillsDir, compaction, compactionLimits, modelNames: subagentRoutes.length > 0, skillTool: process.env.STRATA_AGENT_ALL_TOOLS === '1' || hasEnabledSkills(skillsDir) }) },
     // Strata names its chats itself; the Harness's own title request would be an extra model call on
     // every first prompt (and, for an API route, an unrequested one).
     { id: 'session-title-llm', disabled: true },
