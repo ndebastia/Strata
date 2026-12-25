@@ -235,9 +235,11 @@ test('the file is asked of the gateway by HEAD, and a failure hides the link', a
 });
 
 test('nothing is asked where the app could not be offered', async () => {
-  const fetch = async () => assert.fail('asked for nothing');
-  assert.equal(await offersAndroidApp({ ...PHONE, standalone: true, fetch }), false);
-  assert.equal(await offersAndroidApp({ ...PHONE, userAgent: 'Node.js', fetch }), false);
+  let calls = 0;
+  const fetch = async () => { calls += 1; return new Response(null, { status: 200 }); };
+  for (const change of [{ standalone: true }, { userAgent: 'Node.js' }, { referrer: 'android-app://ca.cereb.clan' }])
+    assert.equal(await offersAndroidApp({ ...PHONE, ...change, fetch }), false, JSON.stringify(change));
+  assert.equal(calls, 0);
   assert.equal(await offersAndroidApp(undefined), false);
 });
 
@@ -247,6 +249,7 @@ test('Settings offers the file as a download, next to the notifications, to the 
   assert.match(settings, /const androidApp = useAndroidApp\(\);/);
   assert.match(settings, /label: 'Me prévenir sur cet appareil'.*\n\s+\.\.\.\(androidApp \? \[\{.*label: 'Application Android'/);
   const card = read('components/CerebAndroid.tsx');
+  assert.match(card, /useEffect\(\(\) => \{ void offersAndroidApp\(\)\.then\(setOffered\); \}, \[\]\);/);
   assert.match(card, /<a [^>]*href=\{ANDROID_APP\} download="cereb\.apk">/);
   assert.match(card, /Installer l’application Android/);
   assert.equal(offersField('Application Android', 'clan.example', '', false), true);

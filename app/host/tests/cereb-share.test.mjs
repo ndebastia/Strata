@@ -161,6 +161,9 @@ test('the worker cuts the shared text fields, and marks only the cut text', asyn
   await post(() => formOf({ title: 't'.repeat(301), text: 'x'.repeat(20001), url: 'u'.repeat(2001) }), factory);
   const cut = await shareStore(factory).peek();
   assert.deepEqual([cut.title, cut.text, cut.url], ['t'.repeat(300), `${'x'.repeat(20000)}…`, 'u'.repeat(2000)]);
+  const halved = fakeIndexedDB();
+  await post(() => formOf({ text: `${'x'.repeat(19999)}😀` }), halved);
+  assert.equal((await shareStore(halved).peek()).text, `${'x'.repeat(19999)}…`);
   const fits = fakeIndexedDB();
   await post(() => formOf({ title: 't'.repeat(300), text: 'x'.repeat(20000), url: 'u'.repeat(2000) }), fits);
   const whole = await shareStore(fits).peek();
