@@ -73,5 +73,14 @@
  "cereb72": "Su motivo",
  "cereb73": "El modelo lee {0}. Cereb conserva el resto completo y recupera los pasajes que una pregunta necesita.",
  "cereb74": "En servicio: {0}",
- "cereb75": "{0} fuentes"
+ "cereb75": "{0} fuentes",
+ "cereb76": "Límite de duración",
+ "cereb77": "La hora a la que debe terminar una ejecución",
+ "cereb78": "Inicio {0} → Fin {1} · {2}",
+ "cereb79": "Déjelo vacío para el límite habitual de 15 minutos. Indique una hora para que la tarea trabaje más tiempo, hasta el día siguiente.",
+ "cereb80": "No se puede calcular la hora de fin para esta programación: cámbiela arriba.",
+ "cereb81": "Cada ejecución puede durar hasta {0}",
+ "cereb82": "{0} h",
+ "cereb83": "{0} h {1} min",
+ "cereb84": "{0} min"
 }

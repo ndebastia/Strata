@@ -10,6 +10,14 @@ export const TASK_MODES = ['plan', 'manual', 'bypass', 'cereb'];
 // Cereb (patch 0029): who a task belongs to. A cereb task runs in the `cereb` mode and yields to the person (createTaskService `yieldTo`).
 export const TASK_OWNERS = ['person', 'cereb'];
 const FINISHED = ['done', 'error', 'cancelled'];
+
+// A task may carry its own wall-clock limit for one run (`timeoutMs`); null or absent means the service default applies.
+const MAX_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000; // a practical ceiling for scheduled runs
+function normalizeTimeout(input) {
+  const n = Number(input);
+  if (!Number.isFinite(n) || n <= 0) return null; // not set, zero or garbage -> the service default
+  return Math.min(Math.round(n), MAX_TIMEOUT_MS);
+}
 export function validateTask(input) {
   const title = String(input.title ?? '').trim(), prompt = String(input.prompt ?? '').trim();
   if (!title || title.length > 120) throw new Error('Use a task name of 1–120 characters.');
@@ -27,7 +35,7 @@ export function validateTask(input) {
   if (!TASK_MODES.includes(mode)) throw new Error('Choose what this task may do.');
   const goalId = input.goalId ? String(input.goalId).slice(0, 120) : null;
   const folder = input.folder ? String(input.folder).slice(0, 1000) : null;
-  return { title, prompt, frequency: input.frequency, at, weekday, timeZone, mode, owner, goalId, folder, enabled: input.enabled !== false };
+  return { title, prompt, frequency: input.frequency, at, weekday, timeZone, mode, owner, goalId, folder, enabled: input.enabled !== false, timeoutMs: normalizeTimeout(input.timeoutMs) };
 }
 export function nextRun(task, after = Date.now()) {
   // A one-shot task is due until it has run once (a preempted run is `deferred`, so it stays due).
@@ -77,7 +85,9 @@ export function createTaskService({ read, write, run, notify = () => {}, now = D
     // A new run replaces the last one's problem (error and the note that something needed a yes) and its dismissal, so the board only ever shows the newest.
     t.status = 'running'; t.lastRunAt = new Date(now()).toISOString(); t.error = null; t.attention = null; t.ackedAt = null; t.lastLine = null; t.finishedAt = null; t.files = []; t.deferredAt = null; t.deferReason = null;
     t.nextRunAt = t.enabled ? nextRun(t, now()) : null; save();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs); timeout.unref?.();
+    // A task may carry its own limit (t.timeoutMs); without one the service default applies.
+    const runLimit = Number(t.timeoutMs) > 0 ? Number(t.timeoutMs) : timeoutMs;
+    const timeout = setTimeout(() => controller.abort(), runLimit); timeout.unref?.();
     try { const result = await run(t, controller.signal); t.output = result.text.slice(0, 100000); t.demo = result.demo; t.attention = result.attention ?? null; t.lastLine = lastLine(result.text); t.files = Array.isArray(result.files) ? result.files.slice(0, 30) : []; t.status = 'done'; }
     catch (e) {
       const why = preempted.get(id);

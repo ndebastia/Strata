@@ -73,5 +73,14 @@
  "cereb72": "Your reason",
  "cereb73": "The model reads {0} of it. Cereb keeps the rest whole and brings back the passages a question needs.",
  "cereb74": "Answering now: {0}",
- "cereb75": "{0} sources"
+ "cereb75": "{0} sources",
+ "cereb76": "Run limit",
+ "cereb77": "The clock time a run must stop by",
+ "cereb78": "Start {0} → Stop {1} · {2}",
+ "cereb79": "Leave empty for the default 15-minute limit. Set a time to let a run work longer, up to the next day.",
+ "cereb80": "The stop time cannot be worked out for this schedule — change the schedule above.",
+ "cereb81": "Each run may last up to {0}",
+ "cereb82": "{0} h",
+ "cereb83": "{0} h {1} min",
+ "cereb84": "{0} min"
 }
