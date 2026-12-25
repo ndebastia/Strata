@@ -6,7 +6,7 @@
  * the cards and /research work unchanged; `query` and `start` are new. A page Cereb refuses (its safety rules, a site that refuses
  * robots) is a failure: it is never read by another road. Only when the gateway itself does not answer is the page read plainly here.
  *
- *   config.url    the gateway's reading address, e.g. http://127.0.0.1:8012/api/web/read
+ *   config.url    the reading address (/api/web/read) of the gateway this host was given
  *   config.fetch  tests only: a pretend network
  */
 export const name = 'strata-reader';
