@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import '../public/sw.js';
 import { noticeFor, pushState, registerShell, turnPushOff, turnPushOn } from '../src/lib/cereb-app.ts';
 
-const { answerFor, shouldShow, kindsFrom } = globalThis.cerebShell;
+const { answerFor, shouldShow, noticesFrom } = globalThis.cerebShell;
 const navigation = (url) => ({ mode: 'navigate', url });
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
 
@@ -30,18 +30,18 @@ test('the words of a notice are composed here, and an unknown one stays vague', 
   assert.equal(noticeFor([]).title, 'Cereb a du nouveau');
 });
 
-test('an expired session or an unreadable answer gives no kind', () => {
-  assert.deepEqual(kindsFrom(403, '<html>'), []);
-  assert.deepEqual(kindsFrom(200, 'x'), []);
-  assert.deepEqual(kindsFrom(200, '{"ok":true,"notices":[{"kind":"but","at":5}]}'), ['but']);
+test('an expired session or an unreadable answer gives no notice', () => {
+  assert.deepEqual(noticesFrom(403, '<html>'), []);
+  assert.deepEqual(noticesFrom(200, 'x'), []);
+  assert.deepEqual(noticesFrom(200, '{"ok":true,"notices":[{"kind":"but","at":5}]}'), [{ kind: 'but', at: 5 }]);
 });
 
 /** The worker's own listeners, run as a service worker would run them. */
-function worker({ fetch, windows = [] }) {
+function worker({ fetch, windows = [], timeout = AbortSignal.timeout }) {
   const listeners = {};
   const shown = [];
   const context = {
-    ServiceWorkerGlobalScope: class {}, fetch, URL,
+    ServiceWorkerGlobalScope: class {}, fetch, URL, AbortSignal: { timeout },
     addEventListener: (name, listener) => { listeners[name] = listener; },
     caches: { match: async (path) => `cached ${path}` },
     clients: { matchAll: async () => windows, openWindow: async (url) => { shown.push(['open', url]); } },
@@ -78,14 +78,38 @@ test('a push reads the notices, shows one and says it was shown', async () => {
     ['/cereb-gw/api/push/seen', 'POST', 'include', '{"kind":"but","at":12}']]);
 });
 
-test('a push on an expired session still says something; a visible window says nothing', async () => {
+test('a push on an expired session still says something', async () => {
   const expired = worker({ fetch: async () => { throw new TypeError('redirected to the sign-in page'); } });
   await expired.emit('push');
   assert.equal(JSON.stringify(expired.shown), JSON.stringify([['Cereb a du nouveau', '/#/chat']]));
+});
+
+test('notices that do not come in time still end in a notification', async () => {
+  const waits = [];
+  const slow = worker({
+    fetch: async (url, init) => {
+      if (init.signal?.aborted) throw init.signal.reason;
+      return json({ ok: true, notices: [{ kind: 'but', at: 1 }] });
+    },
+    timeout: (ms) => { waits.push(ms); return AbortSignal.abort(); },
+  });
+  await slow.emit('push');
+  assert.deepEqual(waits, [8000]);
+  assert.equal(JSON.stringify(slow.shown), JSON.stringify([['Cereb a du nouveau', '/#/chat']]));
+});
+
+test('a visible window shows nothing, and the notices are taken all the same', async () => {
   const windows = [{ visibilityState: 'visible' }];
-  const front = worker({ fetch: async () => assert.fail('nothing to read'), windows });
+  const sent = [];
+  const front = worker({ windows, fetch: async (url) => {
+    sent.push(url);
+    return json({ ok: true, notices: [{ kind: 'reponse', at: 3 }] });
+  } });
   await front.emit('push');
-  assert.equal(front.shown.length, 0);
+  assert.deepEqual([sent, front.shown.length], [['/cereb-gw/api/push/notices'], 0]);
+  const cut = worker({ windows, fetch: async () => { throw new TypeError('offline'); } });
+  await cut.emit('push');
+  assert.equal(cut.shown.length, 0);
 });
 
 test('a tap brings the open window back, else opens the screen of the notice', async () => {

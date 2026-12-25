@@ -26,6 +26,7 @@ import { MemoriesUsed } from '../components/CerebMemories';
 import { ChatPhotos } from '../components/ChatPhotos';
 import { useChatPhotos, removeChatPhoto } from '../lib/chat-photos';
 import { attachmentsOf, changeAttachments, draftKeyOf, type ComposerAttachment } from '../lib/cereb-attachments';
+import { receiveShared } from '../lib/cereb-share';
 import { nativeState, useNative } from '../lib/native';
 import { COMPACT_FILES_FROM, fileAction, mainResult, previewOf } from '../lib/deliverables';
 import { noModelNotice } from '../lib/no-model';
@@ -925,6 +926,21 @@ function Composer({ composerRef, loaded, streaming, onSubmit, onKey, session, on
     const [fileError, setFileError] = useState('');
     const [slashOpen, setSlashOpen] = useState(false);
     const [slashDismissed, setSlashDismissed] = useState(false);
+    const [shareProblem, setShareProblem] = useState('');
+    // Cereb patch 0070: what another app shared arrives here once a model can answer, which is when a picture is
+    // attached rather than only previewed; it takes the path of dropped files, and nothing is sent.
+    useEffect(() => {
+        if (!canChat || streaming) return;
+        void receiveShared({
+            write: (text) => {
+                const value = draftRef.current.trim() ? `${draftRef.current}\n\n${text}` : text;
+                setDraft(value);
+                persistDraft(value, true);   // a document may open a conversation at once, which reads the stored draft
+            },
+            attach: (files) => window.dispatchEvent(new CustomEvent(DROP_EVENT, { detail: files })),
+            report: setShareProblem,
+        });
+    }, [canChat, streaming]);
     const slashHostRef = useRef<HTMLDivElement>(null);
     const ime = useRef(createImeGuard());
     const slashQuery = slashDismissed ? null : slashOpen ? '' : draft.startsWith('/') && !/\s/.test(draft) ? draft.slice(1) : null;
@@ -976,6 +992,8 @@ function Composer({ composerRef, loaded, streaming, onSubmit, onKey, session, on
         <div className="composer__inner">
           <ApprovalDock sessionId={session?.id}/>
           {tr(fileError ? <ErrorNotice message={fileError} action={tr("Dismiss")} onRetry={() => setFileError('')}/> : null)}
+          {shareProblem ? <ErrorNotice message={shareProblem} action={tr("Dismiss")}
+              onRetry={() => setShareProblem('')}/> : null}
           {tr(chatMode !== 'chat' ? <FolderChip chatId={session?.id} disabled={streaming} hasMessages={(session?.messages.length ?? 0) > 0}/> : null)}
           <GoalBar chatId={session?.id}/>
           <CerebStatus />

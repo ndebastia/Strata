@@ -16,7 +16,8 @@ test('a document or a text too big to inline goes to the chat folder, in a new c
     assert.ok(document.test(name), name);
   for (const name of ['photo.jpg', 'notes.txt', 'script.py'])
     assert.ok(!document.test(name), name);
-  assert.match(composer, /if \(!directory && \(DOCUMENT\.test\(file\.name\) \|\| \(textTypes\.test\(file\.name\) && file\.size > 256 \* 1024\)\) && file\.size <= 12 \* 1024 \* 1024\) \{/);
+  assert.match(composer, /if \(!directory && \(DOCUMENT\.test\(file\.name\) \|\| \(textTypes\.test\(file\.name\) && file\.size > 256 \* 1024\)\) && file\.size <= MAX_ATTACH_BYTES\) \{/);
+  assert.match(read('src/lib/chat-attach-file.ts'), /MAX_ATTACH_BYTES = 12 \* 1024 \* 1024;/);
   assert.match(composer, /let chatId = session\?\.id;\n\s+for \(const file of selected\.slice\(0, 64\)\) \{/);
   assert.match(composer, /chatId = newSession\(\)\.id; moveNewDraft\(chatId\); \}\n\s+const saved = await uploadChatFile\(file, chatId\);/);
 });

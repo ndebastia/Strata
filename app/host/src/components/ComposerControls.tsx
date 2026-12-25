@@ -15,7 +15,7 @@ import { moveNewDraft } from '../lib/cereb-attachments';
 import { artifactFromUrl, type PreviewArtifact } from '../lib/artifacts';
 import type { ChatMode, Session } from '../lib/types';
 import { attachChatPhoto } from '../lib/chat-photos';
-import { uploadChatFile, FILE_ACCEPT } from '../lib/chat-attach-file';
+import { uploadChatFile, FILE_ACCEPT, MAX_ATTACH_BYTES } from '../lib/chat-attach-file';
 import { useNative } from '../lib/native';
 import { QWEN4_EFFORT_MENU, QWEN4_DEFAULT_EFFORT_MENU, isQwen4Model } from '../lib/qwen4';
 import { GLIMMER_EFFORT_MENU, GLIMMER_DEFAULT_EFFORT_MENU } from '../lib/glimmer-catalog';
@@ -164,7 +164,7 @@ export function ComposerControls({ session, onPreview, onAttach, onAttachFile, o
                     continue;
                 }
                 // Cereb patch 0056: any document, or a text too big to inline, joins the chat as a PDF does; a new chat is made for it.
-                if (!directory && (DOCUMENT.test(file.name) || (textTypes.test(file.name) && file.size > 256 * 1024)) && file.size <= 12 * 1024 * 1024) {
+                if (!directory && (DOCUMENT.test(file.name) || (textTypes.test(file.name) && file.size > 256 * 1024)) && file.size <= MAX_ATTACH_BYTES) {
                     // A PDF goes to the chat's folder and is named in the next message; "Open a file" still previews it.
                     if (!chatId) { chatId = newSession().id; moveNewDraft(chatId); }
                     const saved = await uploadChatFile(file, chatId);
