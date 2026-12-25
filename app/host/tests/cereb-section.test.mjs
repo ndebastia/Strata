@@ -161,6 +161,16 @@ test('what waits for the operator is where the link lands, with its answers', ()
   for (const decision of ['applique', 'relancer', 'ecarter']) assert.ok(schedule.includes(`answer(goal, '${decision}')`), decision);
 });
 
+test('the schedule shows what Cereb will do next, before the periodic work, and promises no task', () => {
+  const schedule = source('src/components/CerebSchedule.tsx');
+  assert.match(schedule, /planned\.map\(/);
+  assert.ok(schedule.indexOf('id="cereb-plan"') < schedule.indexOf('id="cereb-jobs"'), 'the plan comes before the background work');
+  assert.doesNotMatch(schedule, /turns a goal into a task/, 'no goal ever became a Strata task');
+  const board = source('src/lib/use-board.ts');
+  for (const field of ['planned', 'recent']) assert.ok(board.includes(`agenda?.${field} ?? []`), field);
+  assert.match(source('src/components/CerebAdmin.tsx'), /trial\.rest/, 'a mechanism at rest says until when');
+});
+
 test('an age is said in the language of the page', async () => {
   const ages = async (language) => {
     const bundle = await build({

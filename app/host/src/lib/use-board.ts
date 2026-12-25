@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from './client';
 import { isRemote, operatorAfar } from './cereb-remote';
 import { boardCards, boardNeedCount, type BackgroundJob, type BoardPending, type BoardResult } from './board';
-import type { WorkerEpisode } from './board';
+import type { PlannedWork, RecentWork, WorkerEpisode } from './board';
 import { liveChatIds, loopChatIds, useStore } from './store';
 import type { Task } from './tasks';
 
@@ -11,8 +11,8 @@ import type { Task } from './tasks';
  * many parts of the page use them), turned into cards together with the chats in this browser.
  */
 // Cereb (patch 0030): `background` is the loop's agenda; `backgroundKnown` false while the gateway does not answer.
-interface Shared { tasks: Task[]; pending: BoardPending[] | null; background: BackgroundJob[]; backgroundKnown: boolean; ready: boolean; error: string }
-let shared: Shared = { tasks: [], pending: null, background: [], backgroundKnown: false, ready: false, error: '' };
+interface Shared { tasks: Task[]; pending: BoardPending[] | null; background: BackgroundJob[]; backgroundKnown: boolean; planned: PlannedWork[]; recent: RecentWork[]; ready: boolean; error: string }
+let shared: Shared = { tasks: [], pending: null, background: [], backgroundKnown: false, planned: [], recent: [], ready: false, error: '' };
 // Cereb (patch 0035): the worker's last episode, read with the board; null while the gateway does not answer.
 let worker: WorkerEpisode | null = null;
 const listeners = new Set<() => void>();
@@ -37,7 +37,7 @@ async function refresh() {
     const [tasks, waiting, agenda] = await Promise.all([
       api.get<{ tasks: Task[] }>('/api/tasks'),
       api.get<{ chats: { chatId: string; folder: string | null; pending: { callId: string; at: number }[] }[] }>('/api/agent/pending').catch(() => null),
-      api.get<{ rows: BackgroundJob[] }>('/api/cereb/agenda').catch(() => null),
+      api.get<{ rows: BackgroundJob[]; planned?: PlannedWork[]; recent?: RecentWork[] }>('/api/cereb/agenda').catch(() => null),
     ]);
     worker = workerEpisode((await idle)?.thoughts);
     shared = {
@@ -45,6 +45,7 @@ async function refresh() {
       // Unknown (the host did not answer) is not the same as "nothing waits": the chats' own cards are trusted then.
       pending: waiting ? waiting.chats.map(c => ({ chatId: c.chatId, folder: c.folder, callIds: c.pending.map(p => p.callId), at: Math.min(...c.pending.map(p => p.at)) })) : null,
       background: agenda?.rows ?? [], backgroundKnown: !!agenda,
+      planned: agenda?.planned ?? [], recent: agenda?.recent ?? [],
       ready: true, error: '',
     };
   } catch (e) {
@@ -104,7 +105,7 @@ function workerEpisode(thoughts: IdleThought[] | undefined): WorkerEpisode | nul
   return last ? { at: (last.ts ?? 0) * 1000, goal: String(last.goal), outcome: String(last.outcome ?? ''), effect: String(last.effect ?? '') } : null;
 }
 
-export function useBoard(): { board: BoardResult; ready: boolean; error: string; tasks: Task[]; background: BackgroundJob[]; backgroundKnown: boolean } {
+export function useBoard(): { board: BoardResult; ready: boolean; error: string; tasks: Task[]; background: BackgroundJob[]; backgroundKnown: boolean; planned: PlannedWork[] } {
   const [, tick] = useState(0);
   useEffect(() => subscribe(() => tick(n => n + 1)), []);
   const sessions = useStore(s => s.sessions), activeSession = useStore(s => s.activeSession), live = useStore(s => s.liveChats);
@@ -112,10 +113,10 @@ export function useBoard(): { board: BoardResult; ready: boolean; error: string;
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
   useEffect(() => { const t = setInterval(() => setMinute(Math.floor(Date.now() / 60_000)), 30_000); return () => clearInterval(t); }, []);
   const board = useMemo(
-    () => boardCards({ worker, tasks: shared.tasks, sessions, liveChats: liveChatIds(), loopChats: loopChatIds(), pending: shared.pending, activeSession, now: Date.now(), background: shared.background }),
+    () => boardCards({ worker, tasks: shared.tasks, sessions, liveChats: liveChatIds(), loopChats: loopChatIds(), pending: shared.pending, activeSession, now: Date.now(), background: shared.background, recent: shared.recent }),
     // `live` (how many chats are mid-turn) changes whenever a turn starts or ends; the shared snapshot changes by object identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [shared, sessions, activeSession, live, minute],
   );
-  return { board, ready: shared.ready, error: shared.error, tasks: shared.tasks, background: shared.background, backgroundKnown: shared.backgroundKnown };
+  return { board, ready: shared.ready, error: shared.error, tasks: shared.tasks, background: shared.background, backgroundKnown: shared.backgroundKnown, planned: shared.planned };
 }

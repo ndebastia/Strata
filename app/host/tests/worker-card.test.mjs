@@ -23,3 +23,23 @@ test('no worker card while the gateway does not answer', () => {
   const b = boardCards(input({ worker: null }));
   assert.equal(b.columns.running.some(c => c.id === 'worker'), false);
 });
+
+const S = NOW / 1000;
+const episode = (over = {}) => ({ at: S - 600, goal: 'interet:genealogie:1', title: 'Genealogie', outcome: 'fait', effect: 'trois actes compares', sources: 3, ...over });
+
+test('what Cereb finished today is on the board, the latest pass of each goal, whatever its outcome', () => {
+  const b = boardCards(input({ recent: [episode(), episode({ at: S - 7200, effect: 'ancien' }), episode({ goal: 'banc:1', title: 'Banc', outcome: 'echec', effect: '', sources: 0 })] }));
+  assert.deepEqual(b.columns.done.map(c => [c.title, c.owner, c.source, c.chip.text, c.chip.tone]), [
+    ['Genealogie', 'cereb', 'background', 'Finished', 'good'], ['Banc', 'cereb', 'background', 'Failed', 'plain']]);
+  const [study, bench] = b.columns.done;
+  assert.equal(study.line, 'trois actes compares');
+  assert.deepEqual(study.meta, { text: '{0} sources', params: [3] });
+  assert.equal(study.at, (S - 600) * 1000);
+  assert.equal(bench.meta, undefined);
+  assert.equal(b.need, 0, 'a failed pass is Cereb\'s to retry, not the person\'s to answer');
+});
+
+test('the worker card names its goal by its title once the journal knows it', () => {
+  const b = boardCards(input({ worker: { at: NOW, goal: 'interet:genealogie:1', outcome: 'fait', effect: 'lu' }, recent: [episode()] }));
+  assert.equal(b.columns.running.find(c => c.id === 'worker').line, 'Genealogie - lu');
+});

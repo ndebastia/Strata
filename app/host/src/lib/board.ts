@@ -22,6 +22,11 @@ export interface BackgroundJob { action: string; label: string; last_run: number
 /** Cereb (patch 0035): the worker's last episode, from the gateway's idle feed. */
 export interface WorkerEpisode { at: number; goal: string; outcome: string; effect: string }
 
+/** Cereb (patch 0030): one thing Cereb will do (gateway /api/agenda `planned`): a study, a goal at its next try, a night run. `at` in seconds. */
+export interface PlannedWork { kind: string; at: number; title: string; detail: string; goal: string }
+/** Cereb (patch 0030): one pass on a goal that ended in the last day (gateway /api/agenda `recent`), the latest first. `at` in seconds. */
+export interface RecentWork { at: number; goal: string; title: string; outcome: string; effect: string; sources: number }
+
 /** What a button on a card does. The component maps each one to a call; the order of `menu` is the order shown. */
 export type BoardAction = 'stop-task' | 'run-again' | 'open-task' | 'open-chat' | 'stop-chat' | 'stop-loop' | 'approve' | 'deny' | 'continue' | 'dismiss' | 'view-result';
 
@@ -88,6 +93,8 @@ export interface BoardInput {
   background?: readonly BackgroundJob[];
   /** Cereb (patch 0035): the worker's last episode, null while the gateway does not answer. */
   worker?: WorkerEpisode | null;
+  /** Cereb (patch 0030): what Cereb finished in the last day. */
+  recent?: readonly RecentWork[];
 }
 
 export interface BoardResult {
@@ -323,12 +330,21 @@ export function boardCards(input: BoardInput): BoardResult {
   // Cereb (patch 0035): one read-only card for the worker, whose episodes are not Strata tasks.
   if (input.worker) {
     const w = input.worker;
-    columns.running.push({ key: 'background:worker', source: 'background', owner: 'cereb', id: 'worker', title: 'Travailleur Cereb', column: 'running', at: w.at, timeKind: 'plain', line: [w.goal, w.effect].filter(Boolean).join(' - ') || undefined, chip: w.outcome ? { text: w.outcome, tone: w.outcome === 'fait' ? 'good' : 'plain' } : undefined, primary: 'view-result', menu: [] });
+    const goal = input.recent?.find(r => r.goal === w.goal)?.title ?? w.goal;
+    columns.running.push({ key: 'background:worker', source: 'background', owner: 'cereb', id: 'worker', title: 'Travailleur Cereb', column: 'running', at: w.at, timeKind: 'plain', line: [goal, w.effect].filter(Boolean).join(' - ') || undefined, chip: w.outcome ? { text: w.outcome, tone: w.outcome === 'fait' ? 'good' : 'plain' } : undefined, primary: 'view-result', menu: [] });
   }
   /* ---- Cereb (patch 0030): the loop's periodic work, read-only, once it has run in the window ---- */
   for (const job of input.background ?? []) {
     const ran = (job.last_run ?? 0) * 1000;
     if (ran && now - ran <= window) columns.done.push({ key: `background:${job.action}`, source: 'background', owner: 'background', id: job.action, title: job.label, column: 'done', at: ran, timeKind: 'plain', chip: { text: 'Finished', tone: 'good' }, primary: 'view-result', menu: [] });
+  }
+  // One card per goal, its latest pass: a goal tried four times in a day is one piece of work.
+  const shown = new Set<string>();
+  for (const pass of input.recent ?? []) {
+    if (shown.has(pass.goal)) continue;
+    shown.add(pass.goal);
+    columns.done.push({ key: `background:goal:${pass.goal}`, source: 'background', owner: 'cereb', id: pass.goal, title: pass.title, column: 'done', at: pass.at * 1000, timeKind: 'plain', line: pass.effect || undefined,
+      ...(pass.sources ? { meta: { text: '{0} sources', params: [pass.sources] } } : {}), chip: pass.outcome === 'fait' ? { text: 'Finished', tone: 'good' } : { text: 'Failed', tone: 'plain' }, primary: 'view-result', menu: [] });
   }
   for (const list of Object.values(columns)) list.sort((a, b) => b.at - a.at);
   upcoming.sort((a, b) => a.at - b.at);

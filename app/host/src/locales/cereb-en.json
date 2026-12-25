@@ -30,12 +30,12 @@
  "cereb29": "Waits for the night ({0} h) or your absence",
  "cereb30": "Due now",
  "cereb31": "Next in {0}",
- "cereb32": "Cereb’s goals without a task",
- "cereb33": "Cereb turns a goal into a task when it works on it.",
+ "cereb32": "Coming up for Cereb",
+ "cereb33": "Its studies, its goals and the night runs, at the time each one becomes due; they start once nobody uses the engine.",
  "cereb34": "{0} goals waiting",
- "cereb35": "No open goal without a task.",
- "cereb36": "priority {0}",
- "cereb37": "Last attempt: {0}",
+ "cereb35": "Nothing is planned.",
+ "cereb36": "Study",
+ "cereb37": "Night run",
  "cereb38": "Once",
  "cereb39": "Cereb: changes only inside the chats’ project folders",
  "cereb40": "Partial",
@@ -72,5 +72,6 @@
  "cereb71": "Your reason: Cereb reads it before trying again; needed to drop a goal",
  "cereb72": "Your reason",
  "cereb73": "The model reads {0} of it. Cereb keeps the rest whole and brings back the passages a question needs.",
- "cereb74": "Answering now: {0}"
+ "cereb74": "Answering now: {0}",
+ "cereb75": "{0} sources"
 }

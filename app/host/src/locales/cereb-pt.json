@@ -30,12 +30,12 @@
  "cereb29": "Aguarda a noite ({0} h) ou a sua ausência",
  "cereb30": "Pendente agora",
  "cereb31": "Próxima em {0}",
- "cereb32": "Objetivos do Cereb sem tarefa",
- "cereb33": "O Cereb transforma um objetivo em tarefa quando trabalha nele.",
+ "cereb32": "A seguir para o Cereb",
+ "cereb33": "Seus estudos, seus objetivos e os trabalhos noturnos, na hora em que cada um vence; começam quando ninguém usa o motor.",
  "cereb34": "{0} objetivos aguardando",
- "cereb35": "Nenhum objetivo aberto sem tarefa.",
- "cereb36": "prioridade {0}",
- "cereb37": "Última tentativa: {0}",
+ "cereb35": "Nada previsto.",
+ "cereb36": "Estudo",
+ "cereb37": "Trabalho noturno",
  "cereb38": "Uma vez",
  "cereb39": "Cereb: altera apenas as pastas de projeto dos chats",
  "cereb40": "Parcial",
@@ -72,5 +72,6 @@
  "cereb71": "O seu motivo: o Cereb lê-o antes de tentar de novo; necessário para abandonar um objetivo",
  "cereb72": "O seu motivo",
  "cereb73": "O modelo lê {0}. O Cereb guarda o resto por inteiro e traz de volta as passagens de que uma pergunta precisa.",
- "cereb74": "Em serviço: {0}"
+ "cereb74": "Em serviço: {0}",
+ "cereb75": "{0} fontes"
 }

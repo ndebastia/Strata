@@ -1072,7 +1072,7 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
                                 <td>{txt(row.label)}{status === 'retire' && txt(row.retired_reason) ? <div style={{ ...dim, fontSize: 10 }}>{txt(row.retired_reason)}</div> : null}</td>
                                 <td><span style={{ fontSize: 10 }}><Pill tone={MECHANISM_STATUS[status]?.tone ?? 'plain'} badge>{MECHANISM_STATUS[status]?.text ?? status}</Pill></span></td>
                                 <td style={{ ...dim, fontSize: 11 }}>{txt(row.rhythm)}</td>
-                                <td style={mono}>{row.trial ? `${txt(trial.passes)}/${txt(trial.window)} · ${txt(trial.effects)} effet(s) · total ${txt(trial.total_effects)}/${txt(trial.total_passes)}` : '—'}</td>
+                                <td style={mono}>{row.trial ? `${txt(trial.passes)}/${txt(trial.window)} · ${txt(trial.effects)} effet(s) · total ${txt(trial.total_effects)}/${txt(trial.total_passes)}` : '—'}{txt(trial.rest) ? <div style={{ ...dim, fontSize: 10 }}>{txt(trial.rest)}</div> : null}</td>
                                 <td>
                                     <Btn size="sm" variant="secondary" disabled={busy !== ''}
                                         title={status === 'retire' ? 'Rétablir : le mécanisme reprend au prochain tour du travailleur, avec une fenêtre d’essai neuve' : 'Suspendre : le travailleur ne le lance plus jusqu’à ce que vous le rétablissiez'}

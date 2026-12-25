@@ -30,12 +30,12 @@
  "cereb29": "Wartet auf die Nacht ({0} Uhr) oder Ihre Abwesenheit",
  "cereb30": "Jetzt fällig",
  "cereb31": "Nächste in {0}",
- "cereb32": "Ziele von Cereb ohne Aufgabe",
- "cereb33": "Cereb macht aus einem Ziel eine Aufgabe, sobald es daran arbeitet.",
+ "cereb32": "Als Nächstes bei Cereb",
+ "cereb33": "Seine Studien, seine Ziele und die Nachtläufe, zu der Zeit, zu der sie jeweils fällig werden; sie starten, sobald niemand die Engine nutzt.",
  "cereb34": "{0} Ziele warten",
- "cereb35": "Kein offenes Ziel ohne Aufgabe.",
- "cereb36": "Priorität {0}",
- "cereb37": "Letzter Versuch: {0}",
+ "cereb35": "Nichts geplant.",
+ "cereb36": "Studie",
+ "cereb37": "Nachtlauf",
  "cereb38": "Einmal",
  "cereb39": "Cereb: ändert nur in den Projektordnern der Chats",
  "cereb40": "Teilweise",
@@ -72,5 +72,6 @@
  "cereb71": "Ihr Grund: Cereb liest ihn vor dem nächsten Versuch; nötig, um ein Ziel zu verwerfen",
  "cereb72": "Ihr Grund",
  "cereb73": "Das Modell liest davon {0}. Cereb behält den Rest vollständig und holt die Stellen zurück, die eine Frage braucht.",
- "cereb74": "Jetzt in Betrieb: {0}"
+ "cereb74": "Jetzt in Betrieb: {0}",
+ "cereb75": "{0} Quellen"
 }

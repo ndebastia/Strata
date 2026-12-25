@@ -30,12 +30,12 @@
  "cereb29": "Attend la nuit ({0} h) ou votre absence",
  "cereb30": "À faire maintenant",
  "cereb31": "Prochaine dans {0}",
- "cereb32": "Buts de Cereb sans tâche",
- "cereb33": "Cereb fait d’un but une tâche quand il s’y met.",
+ "cereb32": "À venir pour Cereb",
+ "cereb33": "Ses études, ses buts et les travaux de nuit, à l’heure où chacun devient dû ; ils démarrent quand personne n’utilise le moteur.",
  "cereb34": "{0} buts en attente",
- "cereb35": "Aucun but ouvert sans tâche.",
- "cereb36": "priorité {0}",
- "cereb37": "Dernière tentative : {0}",
+ "cereb35": "Rien n’est prévu.",
+ "cereb36": "Étude",
+ "cereb37": "Travail de nuit",
  "cereb38": "Une fois",
  "cereb39": "Cereb : ne modifie que les dossiers de projet des discussions",
  "cereb40": "Partiel",
@@ -72,5 +72,6 @@
  "cereb71": "Votre raison : Cereb la lit avant de réessayer ; nécessaire pour écarter un but",
  "cereb72": "Votre raison",
  "cereb73": "Le modèle en lit {0}. Cereb garde le reste en entier et rappelle les passages dont une question a besoin.",
- "cereb74": "En service : {0}"
+ "cereb74": "En service : {0}",
+ "cereb75": "{0} sources"
 }

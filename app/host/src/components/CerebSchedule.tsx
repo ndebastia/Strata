@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/client';
-import { tr } from '../lib/i18n';
+import { localeTag, tr } from '../lib/i18n';
 import type { BackgroundJob, BoardOwner } from '../lib/board';
 import { useBoard } from '../lib/use-board';
-import type { Task } from '../lib/tasks';
 import { useLocation } from '../lib/router';
 import { postJson } from './CerebKit';
 import { frText } from './Cognition';
 import { Btn, ErrorNotice, Icon } from './ui';
 
 /**
- * Cereb (patch 0030): the read-only part of Tasks -> Schedule. The worker's periodic work (gateway /api/agenda) and Cereb's open goals
- * that no task carries yet (gateway /api/goals), both through the host's same-origin /api/cereb/* routes. The person
- * edits nothing but the proposals that wait for them (gateway /api/goals/decide, this computer only): the worker owns its agenda, and a goal becomes a task (with every control of the board) when Cereb starts working on it.
+ * Cereb (patch 0030): the read-only part of Tasks -> Schedule. What Cereb will do next and the worker's periodic work (gateway /api/agenda),
+ * and the proposals held for the person (gateway /api/goals), through the host's same-origin /api/cereb/* routes. The person
+ * edits nothing but those proposals (gateway /api/goals/decide, this computer only): the worker owns its agenda.
  */
-interface Goal { id: string; title: string; kind?: string; status?: string; priority?: number; last?: { action?: string; outcome?: string } | null; proposal?: string; source?: string; applied?: number }
+interface Goal { id: string; title: string; status?: string; proposal?: string; source?: string; applied?: number }
 interface Goals { goals: Goal[]; waiting?: number; for_operator?: number }
 /**
  * Runs started and not finished since the last success (gateway /api/agenda, data/agenda-attempts.json):
@@ -22,16 +21,18 @@ interface Goals { goals: Goal[]; waiting?: number; for_operator?: number }
  */
 interface Unfinished { count: number; reason: string; last_when?: string; since_when?: string }
 const unfinishedOf = (job: BackgroundJob): Unfinished | null => (job as BackgroundJob & { unfinished?: Unfinished | null }).unfinished ?? null;
-/** The goal states the gateway counts as open (launchers/agent/goals.py OPEN). */
-const OPEN = new Set(['ouvert', 'en cours']);
+/** The kinds of planned work (gateway launchers/observe/plan_view.py). */
+const KIND: Record<string, string> = { etude: 'Study', but: 'Goal', nuit: 'Night run' };
+const isDue = (at: number) => at * 1000 <= Date.now() + 60_000;
+const moment = (at: number) => new Date(at * 1000).toLocaleString(localeTag(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 const inWords = (seconds: number) => {
   const min = Math.max(1, Math.round(seconds / 60));
   return min < 60 ? tr('{0} min', [min]) : min < 48 * 60 ? tr('{0} h', [Math.round(min / 60)]) : tr('{0} d', [Math.round(min / 1440)]);
 };
 
-export function CerebSchedule({ owner, tasks }: { owner: 'all' | BoardOwner; tasks: readonly Task[] }) {
-  const { background, backgroundKnown } = useBoard();
+export function CerebSchedule({ owner }: { owner: 'all' | BoardOwner }) {
+  const { background, backgroundKnown, planned } = useBoard();
   const [goals, setGoals] = useState<Goals | null>(null);
   const showJobs = owner === 'all' || owner === 'background', showGoals = owner === 'all' || owner === 'cereb';
   const [sending, setSending] = useState(''), [failure, setFailure] = useState('');
@@ -49,8 +50,6 @@ export function CerebSchedule({ owner, tasks }: { owner: 'all' | BoardOwner; tas
     finally { setSending(''); }
   };
   if (!showJobs && !showGoals) return null;
-  const carried = new Set(tasks.map(t => t.goalId).filter(Boolean));
-  const open = (goals?.goals ?? []).filter(g => OPEN.has(String(g.status ?? 'ouvert')) && !carried.has(g.id));
   // A goal whose remedy is the person's (a commit, a bench rerun): Cereb's proposal, read here rather than in its memory (gateway goals_view.held).
   const held = (goals?.goals ?? []).filter(g => g.status === 'en attente' && g.proposal);
 
@@ -77,6 +76,19 @@ export function CerebSchedule({ owner, tasks }: { owner: 'all' | BoardOwner; tas
         </article>)}
       </div>
     </section> : null}
+    {showGoals ? <section className="stack stack--sm" aria-labelledby="cereb-plan">
+      <h2 className="h4" id="cereb-plan">{tr('Coming up for Cereb')}</h2>
+      <p className="small muted">{tr('Its studies, its goals and the night runs, at the time each one becomes due; they start once nobody uses the engine.')}{goals?.waiting ? ` ${tr('{0} goals waiting', [goals.waiting])}` : ''}</p>
+      {!backgroundKnown ? <p className="small muted">{tr('The gateway did not answer.')}</p> : !planned.length ? <p className="small muted">{tr('Nothing is planned.')}</p> : <div className="task-list">
+        {planned.map(row => <article key={`${row.kind}:${row.goal}:${row.title}:${row.detail}`} className="task-row">
+          <span className="task-icon" data-state={isDue(row.at) ? 'active' : 'paused'}><Icon name={row.kind === 'nuit' ? 'clock' : 'brain'} size={20}/></span>
+          <div className="task-copy">
+            <div className="task-row__head"><h3 className="h4">{frText(row.title)}</h3><span className="task-cadence-badge">{tr(KIND[row.kind] ?? 'Goal')}</span></div>
+            <p className="small muted">{[isDue(row.at) ? tr('Due now') : moment(row.at), row.detail].filter(Boolean).join(' \u00b7 ')}</p>
+          </div>
+        </article>)}
+      </div>}
+    </section> : null}
     {showJobs ? <section className="stack stack--sm" aria-labelledby="cereb-jobs">
       <h2 className="h4" id="cereb-jobs">{tr('Background work')}</h2>
       <p className="small muted">{tr('Cereb’s worker runs these when nobody uses the engine.')}</p>
@@ -94,19 +106,6 @@ export function CerebSchedule({ owner, tasks }: { owner: 'all' | BoardOwner; tas
             </div>
           </article>;
         })}
-      </div>}
-    </section> : null}
-    {showGoals ? <section className="stack stack--sm" aria-labelledby="cereb-goals">
-      <h2 className="h4" id="cereb-goals">{tr('Cereb’s goals without a task')}</h2>
-      <p className="small muted">{tr('Cereb turns a goal into a task when it works on it.')}{goals?.waiting ? ` ${tr('{0} goals waiting', [goals.waiting])}` : ''}</p>
-      {goals === null ? <p className="small muted">{tr('Loading tasks…')}</p> : !open.length ? <p className="small muted">{tr('No open goal without a task.')}</p> : <div className="task-list">
-        {open.map(goal => <article key={goal.id} className="task-row">
-          <span className="task-icon" data-state="paused"><Icon name="brain" size={20}/></span>
-          <div className="task-copy">
-            <div className="task-row__head"><h3 className="h4">{goal.title}</h3><span className="task-cadence-badge">Cereb</span></div>
-            <p className="small muted">{[goal.kind, goal.priority != null ? tr('priority {0}', [goal.priority]) : '', goal.last?.action ? tr('Last attempt: {0}', [`${goal.last.action}${goal.last.outcome ? ` (${goal.last.outcome})` : ''}`]) : ''].filter(Boolean).join(' · ')}</p>
-          </div>
-        </article>)}
       </div>}
     </section> : null}
   </div>;
