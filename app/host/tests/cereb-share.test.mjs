@@ -8,7 +8,7 @@ import '../public/sw.js';
 import { MAX_ATTACH_BYTES } from '../src/lib/chat-attach-file.ts';
 import {
   addShare, dismissShareProblem, ignoreShare, joinDraft, lookForShare, sharedText, shareState, shareSummary,
-  watchShare,
+  shortName, watchShare,
 } from '../src/lib/cereb-share.ts';
 
 const { answerFor, shareStore } = globalThis.cerebShell;
@@ -156,6 +156,17 @@ test('the worker keeps a bounded number of files and bytes, and names the rest',
   assert.deepEqual([Array.from(second.files, (f) => f.name), [...second.refused]], [['a.jpg', 'b.jpg'], ['c.jpg']]);
 });
 
+test('the worker cuts the shared text fields, and marks only the cut text', async () => {
+  const factory = fakeIndexedDB();
+  await post(() => formOf({ title: 't'.repeat(301), text: 'x'.repeat(20001), url: 'u'.repeat(2001) }), factory);
+  const cut = await shareStore(factory).peek();
+  assert.deepEqual([cut.title, cut.text, cut.url], ['t'.repeat(300), `${'x'.repeat(20000)}…`, 'u'.repeat(2000)]);
+  const fits = fakeIndexedDB();
+  await post(() => formOf({ title: 't'.repeat(300), text: 'x'.repeat(20000), url: 'u'.repeat(2000) }), fits);
+  const whole = await shareStore(fits).peek();
+  assert.deepEqual([whole.title.length, whole.text.length, whole.url.length], [300, 20000, 2000]);
+});
+
 test('a share that cannot be kept is answered by a page that says so and repeats nothing of it', async () => {
   const full = fakeIndexedDB(() => true);
   const unreadable = () => { throw new TypeError('bad form'); };
@@ -217,6 +228,29 @@ test('a file over the limit is named, a picture is redrawn smaller instead', asy
   await addShare(to, true, store);
   assert.deepEqual(to.calls, [['attach', ['juste.pdf', 'photo.jpg']]]);
   assert.equal(shareState().refused, 'gros.pdf, trop.txt');
+});
+
+test('a refused file is named with a bounded name', async () => {
+  assert.equal(shortName('a'.repeat(80)), 'a'.repeat(80));
+  assert.equal(shortName('a'.repeat(81)), `${'a'.repeat(80)}…`);
+  assert.equal(shortName('😀'.repeat(81)), `${'😀'.repeat(80)}…`);
+  const files = [file(`${'g'.repeat(300)}.pdf`, 'application/pdf', MAX_ATTACH_BYTES + 1)];
+  const store = await offering(shared({ files, refused: ['r'.repeat(500)] }));
+  await addShare(composer(), true, store);
+  assert.equal(shareState().refused, `${'g'.repeat(80)}…, ${'r'.repeat(80)}…`);
+});
+
+test('the refused names are shown as plain text, never reworded as a failure', () => {
+  const card = read('src/components/CerebShare.tsx');
+  assert.doesNotMatch(card, /ErrorNotice|plainFailure/);
+  assert.match(card, /<p className="xs inline-error" role="alert"[^>]*>\{problem\}<\/p>/);
+  assert.match(card, /onClick=\{dismissShareProblem\}/);
+});
+
+test('the only way a share is added is the tap on Add', () => {
+  const card = read('src/components/CerebShare.tsx');
+  assert.equal(card.split('addShare(').length - 1, 1);
+  assert.match(card, /onClick=\{\(\) => void addShare\(composer, ready\)\}/);
 });
 
 test('what the composer is told outlives the composer', async () => {

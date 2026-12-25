@@ -4,7 +4,7 @@ import {
     watchShare,
 } from '../lib/cereb-share';
 import { tr } from '../lib/i18n';
-import { Btn, ErrorNotice } from './ui';
+import { Btn } from './ui';
 
 /** What another app shared (patch 0070): offered above the input, added or erased on a tap only. */
 export function CerebShare({ ready, composer }: { ready: boolean; composer: ShareComposer }) {
@@ -16,7 +16,10 @@ export function CerebShare({ ready, composer }: { ready: boolean; composer: Shar
     const what = summary
         ? [summary.words, summary.count ? tr("{0} file(s)", [summary.count]) : ''].filter(Boolean).join(', ') : '';
     return <>
-        {problem ? <ErrorNotice message={problem} action={tr("Dismiss")} onRetry={dismissShareProblem}/> : null}
+        {problem ? <div className="row row--between">
+            <p className="xs inline-error" role="alert" style={{ overflowWrap: 'anywhere' }}>{problem}</p>
+            <Btn variant="ghost" size="sm" onClick={dismissShareProblem}>{tr("Dismiss")}</Btn>
+        </div> : null}
         {summary ? <div className="parked" role="status">
             <div className="parked__item">
                 <span className="parked__text">{tr("Received from a share: {0}", [what])}</span>

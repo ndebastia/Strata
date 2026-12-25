@@ -88,6 +88,12 @@ function bounded(files) {
   return { files: kept, refused: refused.length > 16 ? [...refused.slice(0, 16), '…'] : refused };
 }
 
+/** A text field cut to `length`, so that the page can still hold it once added; never half a character. */
+function cut(value, length, mark = '') {
+  if (value.length <= length) return value;
+  return value.slice(0, length).replace(/[\uD800-\uDBFF]$/, '') + mark;
+}
+
 /** Said in place of the chat when a share could not be kept; it repeats nothing of what was posted. */
 const LOST = '<!doctype html><html lang="fr"><meta charset="utf-8">'
   + '<meta name="viewport" content="width=device-width"><title>Cereb</title>'
@@ -126,7 +132,10 @@ async function announce() {
 async function keepShared(request) {
   try {
     const form = await request.formData();
-    const [title, text, url] = ['title', 'text', 'url'].map((name) => String(form.get(name) ?? ''));
+    const field = (name) => String(form.get(name) ?? '');
+    const title = cut(field('title'), 300);
+    const text = cut(field('text'), 20000, '…');
+    const url = cut(field('url'), 2000);
     const sent = form.getAll('files').filter((entry) => typeof entry !== 'string');
     await shareStore(indexedDB).put({ id: crypto.randomUUID(), title, text, url, ...bounded(sent) });
   } catch {

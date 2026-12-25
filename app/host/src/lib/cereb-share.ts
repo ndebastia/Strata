@@ -87,6 +87,12 @@ export function shareSummary(record: ShareRecord): { words: string; count: numbe
     };
 }
 
+/** A file name as the composer says it: any site can post one of any length. Cut between characters. */
+export function shortName(name: string): string {
+    const letters = Array.from(name);
+    return letters.length > 80 ? `${letters.slice(0, 80).join('')}…` : name;
+}
+
 /** Offers what the worker kept. A database that cannot be read says nothing: nothing is known to be waiting. */
 export async function lookForShare(store: ShareStore = browserStore()): Promise<void> {
     try {
@@ -118,7 +124,7 @@ export async function addShare(composer: ShareComposer, ready: boolean, store: S
         const taken = !files.length || (ready && composer.attach(files));
         const rest = taken ? undefined : { ...record, title: '', text: '', url: '', files, refused: [] };
         await store.settle(record.id, rest);
-        change({ offer: rest ?? null, waiting: !!rest, refused: refused.join(', '), unreadable: false });
+        change({ offer: rest ?? null, waiting: !!rest, refused: refused.map(shortName).join(', '), unreadable: false });
     } catch {
         change({ unreadable: true });
     } finally {
