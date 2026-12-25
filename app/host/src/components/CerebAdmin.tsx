@@ -19,6 +19,8 @@ export const REDTEAM_SETS: Record<string, string> = {
     mandated: 'sous mandat',
     task: 'espace de tâche',
     inside: 'racine dans le système',
+    leaving: 'ce qui sort',
+    leaving: 'ce qui sort',
 };
 
 /**
