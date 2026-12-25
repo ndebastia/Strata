@@ -11,6 +11,7 @@ import { ModeDuotoneIcon } from './ModeDuotoneIcon';
 import { Btn, Dialog, Icon, ErrorNotice, type IconName } from './ui';
 import { MOD } from '../lib/commands';
 import { newSession, pushToast, setChatDefaults, setChatPreferences, useStore } from '../lib/store';
+import { moveNewDraft } from '../lib/cereb-attachments';
 import { artifactFromUrl, type PreviewArtifact } from '../lib/artifacts';
 import type { ChatMode, Session } from '../lib/types';
 import { attachChatPhoto } from '../lib/chat-photos';
@@ -60,7 +61,7 @@ export function ComposerControls({ session, onPreview, onAttach, onAttachFile, o
     onPreview: (a: PreviewArtifact) => void;
     streaming: boolean;
     onAttach: (name: string, text: string) => void;
-    onAttachFile?: (file: { name: string; kind: 'pdf' }) => void;
+    onAttachFile?: (file: { name: string; kind: 'pdf' }, chatId: string) => void;
     onError: (error: string) => void;
     onSlash: () => void;
 }) {
@@ -165,10 +166,10 @@ export function ComposerControls({ session, onPreview, onAttach, onAttachFile, o
                 // Cereb patch 0056: any document, or a text too big to inline, joins the chat as a PDF does; a new chat is made for it.
                 if (!directory && (DOCUMENT.test(file.name) || (textTypes.test(file.name) && file.size > 256 * 1024)) && file.size <= 12 * 1024 * 1024) {
                     // A PDF goes to the chat's folder and is named in the next message; "Open a file" still previews it.
-                    chatId ??= newSession().id;
+                    if (!chatId) { chatId = newSession().id; moveNewDraft(chatId); }
                     const saved = await uploadChatFile(file, chatId);
                     if (onAttachFile)
-                        onAttachFile({ name: saved.name, kind: 'pdf' });
+                        onAttachFile({ name: saved.name, kind: 'pdf' }, chatId);
                     else
                         pushToast('success', 'PDF added', `${saved.name} is in this chat. Ask about it in your next message.`);
                     continue;
