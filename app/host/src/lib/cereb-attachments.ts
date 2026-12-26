@@ -20,6 +20,12 @@ export const attachmentsOf = (key: string): ComposerAttachment[] => kept.get(key
 export const attachedText = (name: string, text: string): string =>
     `Attached file: ${name} (already open: its full text follows, answer from it)\n\n${text}`;
 
+const LABEL = /^Attached file: (.+) \(already open: its full text follows, answer from it\)$/gm;
+
+/** A sent message as its bubble shows it: the label keeps the file's name and loses the words meant for the model. */
+export const shownAttached = (content: string, label: (name: string) => string): string =>
+    content.replace(LABEL, (_whole, name: string) => label(name));
+
 /** Change the files of one conversation, shown or not, and return what it holds. */
 export function changeAttachments(key: string, change: (files: ComposerAttachment[]) => ComposerAttachment[]): ComposerAttachment[] {
     const next = change(attachmentsOf(key));
