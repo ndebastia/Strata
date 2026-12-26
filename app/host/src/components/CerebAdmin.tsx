@@ -6,6 +6,7 @@ import { tr } from '../lib/i18n';
 import { copyText } from '../lib/clipboard';
 import { pushToast } from '../lib/store';
 import { paceTile } from '../lib/cereb-pace';
+import { tuneReason } from '../lib/cereb-tune';
 import { ActionButton, asArr, asObj, baseName, card, Chip, clock, dim, fixed, getHost, getJson, getJsonRetry, HARDWARE_SERIES, type Json, MiniBar, mono, Notice, num, type PillTone, postJson, PROGRESSION_VERDICT, QUESTION_TEXT, questionHeadline, readingText, spanText, textTone, THIN_N, thinInstruments, Tile, timeOfDay, txt, useAction, useRoute, VERDICT_TEXT, verdictPill, verdictText } from './CerebKit';
 
 /**
@@ -1058,7 +1059,7 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
                     label="Réglage moteur"
                     value={TUNE_TEXT[tuneState] ?? (tuneState || '—')}
                     tone={tuneState === 'fresh' ? '#54c99a' : tuneState === 'soft' || tuneState === 'hard' || tuneState === 'aucun' ? '#e8a94c' : '#7d8698'}
-                    sub={reasons.length ? reasons.join(' · ')
+                    sub={reasons.length ? reasons.map(tuneReason).join(' · ')
                         : tune.preset ? `${txt(tune.preset)} · ${fixed(num(tune.decode_tok_s), 0)} tok/s · gain ${fixed(num(tune.gain_pct), 1)} % · ${stamp(tune.created_ts)}`
                             : view.tuning === undefined ? 'passerelle antérieure à cette mesure' : txt(tune.profile) || 'aucune run config'}
                     title="Strata mesure ses propres réglages (tune auto : rondes A/A entrelacées, un gain ne compte qu'au-dessus du bruit) et les dit périmés quand le moteur, le modèle, la carte ou le pilote change. Cereb ne coupe jamais son moteur pour régler : le re-contrôle (2 min) ou le nouveau réglage passe au prochain arrêt de la pile (engine_tune --if-due)."
