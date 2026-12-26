@@ -3,22 +3,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import vm from 'node:vm';
+import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
 import '../public/sw.js';
 import {
-  androidOffer, noticeFor, offersAndroidApp, pushState, registerShell, turnPushOff, turnPushOn,
+  androidOffer, followNotices, offersAndroidApp, pushState, registerShell, repairPush, turnPushOff, turnPushOn,
 } from '../src/lib/cereb-app.ts';
 import { offersField } from '../src/lib/cereb-remote.ts';
 
-const { answerFor, shouldShow, noticesFrom } = globalThis.cerebShell;
+const { answerFor, shouldShow, noticesFrom, noticeFor } = globalThis.cerebShell;
 const navigation = (url) => ({ method: 'GET', mode: 'navigate', url });
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
 
 test('only a navigation is answered: by the network, or by the offline page without it', () => {
-  assert.equal(answerFor({ mode: 'cors', url: 'https://x/assets/x.js' }, true), null);
-  assert.equal(answerFor({ mode: 'cors', url: 'https://x/cereb-gw/api/state' }, false), null);
-  assert.equal(answerFor(navigation('https://x/'), true), 'reseau');
-  assert.equal(answerFor(navigation('https://x/'), false), 'offline');
+  assert.equal(answerFor({ method: 'GET', mode: 'cors', url: 'https://x/assets/x.js' }), null);
+  assert.equal(answerFor({ method: 'GET', mode: 'cors', url: 'https://x/cereb-gw/api/state' }), null);
+  assert.equal(answerFor(navigation('https://x/')), 'reseau');
 });
 
 test('nothing is shown while a window is in front', () => {
@@ -74,7 +76,7 @@ test('a post from a form, as another site can send one, is left to the browser w
   const sw = worker({ fetch: async () => { fetched += 1; return 'page'; } });
   for (const path of ['/cereb-gw/api/push/unsubscribe', '/api/x']) {
     const request = { ...navigation(`https://x${path}`), method: 'POST' };
-    assert.equal(answerFor(request, true), null, path);
+    assert.equal(answerFor(request), null, path);
     assert.equal(await sw.emit('fetch', { request }), undefined, path);
   }
   assert.equal(fetched, 0);
@@ -126,15 +128,32 @@ test('a visible window shows nothing, and the notices are taken all the same', a
   assert.equal(cut.shown.length, 0);
 });
 
-test('a tap brings the open window back, else opens the screen of the notice', async () => {
-  let focused = 0;
+test('a tap brings the open window to the screen of the notice, else opens it there', async () => {
+  const done = [];
+  const window = { focus: async () => { done.push('focus'); }, postMessage: (message) => done.push(message.open) };
   const notification = { close() {}, data: { url: '/#/cereb' } };
-  const open = worker({ windows: [{ focus: async () => { focused += 1; } }] });
+  const open = worker({ windows: [window] });
   await open.emit('notificationclick', { notification });
   const none = worker({});
   await none.emit('notificationclick', { notification });
-  assert.equal(focused, 1);
+  assert.deepEqual(done, ['/#/cereb', 'focus']);
   assert.equal(JSON.stringify([open.shown, none.shown]), JSON.stringify([[], [['open', '/#/cereb']]]));
+});
+
+test('the open page goes to a screen the worker names, and to nothing else', () => {
+  let heard;
+  const workers = { addEventListener: (name, listener) => { assert.equal(name, 'message'); heard = listener; } };
+  const page = { hash: '#/chat/abc' };
+  followNotices(workers, page);
+  for (const data of [null, {}, { open: 'https://elsewhere.example/' }, { open: '/#/settings' }, 'x']) heard({ data });
+  assert.equal(page.hash, '#/chat/abc');
+  heard({ data: { open: '/#/cereb' } });
+  assert.equal(page.hash, '#/cereb');
+  heard({ data: { open: '/#/chat' } });
+  assert.equal(page.hash, '#/chat');
+  assert.doesNotThrow(() => followNotices({ addEventListener: () => { throw new Error('refused'); } }, page));
+  const main = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
+  assert.match(main, /^followNotices\(\);$/m);
 });
 
 /** A browser with a service worker and notifications; `calls` keeps what reached it, in order. */
@@ -201,6 +220,47 @@ test('turning off tells the gateway before the device forgets', async () => {
   assert.deepEqual(calls, ['/api/push/unsubscribe {"endpoint":"https://push.example/1"}', 'local']);
 });
 
+test('a device that is on is given to the gateway again when the page loads', async () => {
+  const { calls, deps } = browser({ subscribed: true });
+  await repairPush(deps);
+  assert.deepEqual(calls, ['/api/push/subscribe {"endpoint":"https://push.example/1"}']);
+  const main = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
+  assert.match(main, /^void registerShell\(\)\.then\(\(\) => repairPush\(\)\);$/m);
+});
+
+test('nothing is sent again without the permission or a subscription, and a failure says nothing', async () => {
+  for (const state of [{ permission: 'default', subscribed: true }, { permission: 'denied', subscribed: true }, {}]) {
+    const { calls, deps } = browser(state);
+    await repairPush(deps);
+    assert.deepEqual(calls, [], JSON.stringify(state));
+  }
+  await repairPush({});
+  const refused = browser({ subscribed: true, saved: false });
+  await repairPush(refused.deps);
+  assert.deepEqual(refused.calls, ['/api/push/subscribe {"endpoint":"https://push.example/1"}'], 'the device keeps it');
+  const cut = browser({ subscribed: true });
+  await repairPush({ ...cut.deps, fetch: async () => { throw new TypeError('offline'); } });
+  const broken = { getRegistration: async () => { throw new Error('no worker'); } };
+  await repairPush({ ...cut.deps, serviceWorker: broken });
+});
+
+test('a worker that never becomes ready ends in a failure after ten seconds', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { calls, deps } = browser();
+  deps.serviceWorker.ready = new Promise(() => {});
+  let state;
+  void turnPushOn(deps).then((value) => { state = value; });
+  const settled = () => new Promise((done) => setImmediate(done));
+  await settled();
+  t.mock.timers.tick(9999);
+  await settled();
+  assert.equal(state, undefined);
+  t.mock.timers.tick(1);
+  await settled();
+  assert.equal(state, 'eteint');
+  assert.deepEqual(calls, ['register /sw.js']);
+});
+
 test('the shell registers where it can, and never throws into the page', async () => {
   assert.equal(await registerShell({}), false);
   const refused = async () => { throw new Error('insecure'); };
@@ -265,4 +325,59 @@ test('Settings offers the file as a download, next to the notifications, to the 
   assert.match(card, /Installer l’application Android/);
   assert.equal(offersField('Application Android', 'clan.example', '', false), true);
   assert.equal(offersField('Application Android', 'localhost', '8080', false), true);
+});
+
+test('what only the daily page can serve is offered there alone, never in the desktop window', () => {
+  for (const field of ['Me prévenir sur cet appareil', 'Application Android']) {
+    assert.equal(offersField(field, 'clan.example', '', false), true, field);
+    assert.equal(offersField(field, '127.0.0.1', '8080', false), true, field);
+    assert.equal(offersField(field, '127.0.0.1', '8791', true), false, field);
+    assert.equal(offersField(field, '127.0.0.1', '5173', false), false, field);
+  }
+});
+
+/** CerebPush.tsx with a React that keeps its state from one call to the next, and a switch that waits to be let go. */
+async function pushSetting() {
+  const bundle = await build({
+    entryPoints: [fileURLToPath(new URL('../src/components/CerebPush.tsx', import.meta.url))],
+    bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
+    external: ['react', 'react/jsx-runtime', '../lib/cereb-app'],
+  });
+  const cells = [];
+  let at = 0, release;
+  const react = {
+    useState: (initial) => {
+      const own = at++;
+      if (!(own in cells)) cells[own] = initial;
+      return [cells[own], (value) => { cells[own] = value; }];
+    },
+    useEffect: () => {},
+  };
+  const app = { turnPushOn: () => new Promise((done) => { release = done; }) };
+  const jsx = { jsx: (type, props) => ({ type, props }) };
+  const modules = { react, 'react/jsx-runtime': jsx, '../lib/cereb-app': app };
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', bundle.outputFiles[0].text)(
+    (name) => modules[name] ?? createRequire(import.meta.url)(name), module, module.exports);
+  const { useCerebPush, CerebPushSetting } = module.exports;
+  const hook = () => { at = 0; return useCerebPush(); };
+  return { hook, button: () => CerebPushSetting(hook()).props, release: (state) => release(state) };
+}
+
+test('the switch waits while a change is in flight', async () => {
+  const { hook, button, release } = await pushSetting();
+  assert.equal(button().disabled, false);
+  const change = hook().toggle();
+  assert.equal(button().disabled, true);
+  release('allume');
+  await change;
+  assert.equal(button().disabled, false);
+  const settings = readFileSync(new URL('../src/screens/Settings.tsx', import.meta.url), 'utf8');
+  assert.match(settings, /<CerebPushSetting on=\{push\.state === 'allume'\} busy=\{push\.busy\} toggle=\{push\.toggle\}\/>/);
+});
+
+test('the offline page says only what is true at every door', () => {
+  const page = readFileSync(new URL('../public/offline.html', import.meta.url), 'utf8');
+  assert.match(page, /Cet appareil n’est pas en ligne, ou Cereb ne peut pas être joint\./);
+  assert.doesNotMatch(page, /poste/);
 });

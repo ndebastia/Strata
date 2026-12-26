@@ -10,15 +10,15 @@ const PUSH = '/cereb-gw/api/push';
 const SHARE = '/partage';
 
 /**
- * How a request is served: null (left to the browser), 'partage', 'reseau' or 'offline'. Only a navigation is ever
+ * How a request is served: null (left to the browser), 'partage' or 'reseau'. Only a navigation is ever
  * answered; the post of a share never goes to the network, which would refuse it and lose what it carries. Any other
  * post is left to the browser: sent again from here, another site's form would reach the gateway as the app's own.
  */
-function answerFor(request, online) {
+function answerFor(request) {
   if (request.mode !== 'navigate') return null;
   if (request.method === 'POST' && new URL(request.url).pathname === SHARE) return 'partage';
   if (request.method !== 'GET') return null;
-  return online ? 'reseau' : 'offline';
+  return 'reseau';
 }
 
 /** False while a window of the app is in front: the person already sees what happened. */
@@ -146,9 +146,12 @@ async function keepShared(request) {
   return Response.redirect(new URL('/#/chat', request.url), 303);
 }
 
+/** Brings the person to the screen of a notice; an open window is told which, so that it is not reloaded. */
 async function comeBack(url) {
   const [open] = await appWindows();
-  await (open ? open.focus() : clients.openWindow(url));
+  if (!open) return clients.openWindow(url);
+  open.postMessage({ open: url });
+  return open.focus();
 }
 
 if (typeof ServiceWorkerGlobalScope !== 'undefined') {
@@ -158,7 +161,7 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined') {
   });
   addEventListener('fetch', (event) => {
     // The network is always tried first: navigator.onLine says nothing about a host on this computer.
-    const how = answerFor(event.request, true);
+    const how = answerFor(event.request);
     if (how === 'partage') event.respondWith(keepShared(event.request));
     else if (how) event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE)));
   });

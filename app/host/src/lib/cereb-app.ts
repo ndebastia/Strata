@@ -1,14 +1,18 @@
 /**
- * Cereb (patch 0069): the page's side of the installable shell. It registers the service worker and turns on, or off,
- * the notifications of this device. A push carries no content, so the gateway is given the address of the subscription
- * alone. It also says whether this device is offered the Android app.
+ * Cereb (patch 0069): the page's side of the installable shell. It registers the service worker, turns on, or off,
+ * the notifications of this device and follows a tapped one. A push carries no content, so the gateway is given the
+ * address of the subscription alone. It also says whether this device is offered the Android app.
  */
-// The worker's own file: the words of a notification are written there once, for it and for the page.
-import '../../public/sw.js';
 // The extension lets node's own test runner load this module (tests/cereb-app.test.mjs).
 import { GATEWAY } from './cereb-voice.ts';
 
 export type PushState = 'absent' | 'refuse' | 'eteint' | 'allume';
+
+/** How long a worker may take to be ready before the activation is said to have failed. */
+const READY_MS = 10_000;
+
+/** The screens a notification leads to, as the worker writes them. */
+const NOTICE_SCREENS = new Set(['/#/cereb', '/#/chat']);
 
 interface Subscription {
     endpoint: string;
@@ -53,6 +57,26 @@ export async function registerShell(deps?: ShellDeps): Promise<boolean> {
     } catch { return false; }
 }
 
+/** Shows the screen of a tapped notification in this page: the worker names it, and only its own two are followed. */
+export function followNotices(
+    workers?: Pick<ServiceWorkerContainer, 'addEventListener'>, page?: { hash: string },
+): void {
+    try {
+        (workers ?? navigator.serviceWorker)?.addEventListener('message', (event) => {
+            const address = (event as MessageEvent<{ open?: string } | null>).data?.open ?? '';
+            if (NOTICE_SCREENS.has(address)) (page ?? location).hash = address.slice(1);
+        });
+    } catch { /* no service worker here: no notification to follow */ }
+}
+
+/** `promise`, or a failure after `ms`: a worker whose install failed never becomes ready. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T> {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('not ready')), ms);
+        promise.then(resolve, reject).finally(() => clearTimeout(timer));
+    });
+}
+
 /** Where the notifications of this device stand, for the setting to show. */
 export async function pushState(deps: PushDeps = browser()): Promise<PushState> {
     const { serviceWorker, notification } = deps;
@@ -82,7 +106,7 @@ export async function turnPushOn(deps: PushDeps = browser()): Promise<PushState>
     if (await notification.requestPermission() !== 'granted') return 'refuse';
     try {
         if (!await registerShell({ serviceWorker })) return 'eteint';
-        const { pushManager } = await serviceWorker.ready;
+        const { pushManager } = await within(serviceWorker.ready, READY_MS);
         const { key } = await (await send(`${GATEWAY}/api/push/key`)).json() as { key: string };
         const subscription = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
         if (await push(send, 'subscribe', subscription.endpoint)) return 'allume';
@@ -103,10 +127,18 @@ export async function turnPushOff(deps: PushDeps = browser()): Promise<PushState
     return pushState(deps);
 }
 
-/** The title and text of a notification for these kinds of notice, as the worker writes them. */
-export function noticeFor(kinds: string[]): { title: string; body: string } {
-    const { cerebShell } = globalThis as unknown as { cerebShell: { noticeFor: typeof noticeFor } };
-    return cerebShell.noticeFor(kinds);
+/**
+ * Gives the gateway this device's subscription again at the page's start: it may have forgotten a device that still
+ * shows as on (evicted, lost, or given a new address). Silent: the gateway ignores an address it already holds.
+ */
+export async function repairPush(deps: PushDeps = browser()): Promise<void> {
+    const { serviceWorker, notification, fetch: send = fetch } = deps;
+    if (!serviceWorker || notification?.permission !== 'granted') return;
+    try {
+        const registration = await serviceWorker.getRegistration();
+        const subscription = await registration?.pushManager.getSubscription();
+        if (subscription) await push(send, 'subscribe', subscription.endpoint);
+    } catch { /* the browser cannot say: the next page load asks again */ }
 }
 
 /** The APK as the gateway serves it: asked for by HEAD, downloaded by the link of the settings. */
