@@ -5,6 +5,7 @@ import { Section, frText, truncate } from './Cognition';
 import { tr } from '../lib/i18n';
 import { copyText } from '../lib/clipboard';
 import { pushToast } from '../lib/store';
+import { paceTile } from '../lib/cereb-pace';
 import { ActionButton, asArr, asObj, baseName, card, Chip, clock, dim, fixed, getHost, getJson, getJsonRetry, HARDWARE_SERIES, type Json, MiniBar, mono, Notice, num, type PillTone, postJson, PROGRESSION_VERDICT, QUESTION_TEXT, questionHeadline, readingText, spanText, textTone, THIN_N, thinInstruments, Tile, timeOfDay, txt, useAction, useRoute, VERDICT_TEXT, verdictPill, verdictText } from './CerebKit';
 
 /**
@@ -1002,6 +1003,7 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
     if (!view) return <div style={dim}>chargement…</div>;
     if (view.ok !== true) return <div style={dim}>route /api/autonomy indisponible : passerelle arrêtée ou antérieure à cette version</div>;
     const absence = asObj(view.absence);
+    const pace = paceTile(view.pace);
     const away = num(absence.absent_s);
     const open = absence.heavy_open;
     const engine = asObj(view.engine);
@@ -1033,6 +1035,7 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
                         ? "aucun tour de l'opérateur depuis le démarrage de la passerelle : l'absence n'est pas encore mesurable"
                         : "temps depuis votre dernier tour à la passerelle ; au-delà du seuil (ou la nuit), le réentraînement et le juge peuvent partir, et votre retour les préempte"}
                 />
+                <Tile label="Dosage" value={pace.value} tone={pace.tone} sub={pace.sub} title={pace.title} />
                 <Tile
                     label="Moteur sur 24 h"
                     value={busyS ? `${fixed((share('operateur') ?? 0) * 100, 0)} %` : '—'}
