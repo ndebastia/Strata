@@ -11,11 +11,13 @@ const SHARE = '/partage';
 
 /**
  * How a request is served: null (left to the browser), 'partage', 'reseau' or 'offline'. Only a navigation is ever
- * answered; the post of a share never goes to the network, which would refuse it and lose what it carries.
+ * answered; the post of a share never goes to the network, which would refuse it and lose what it carries. Any other
+ * post is left to the browser: sent again from here, another site's form would reach the gateway as the app's own.
  */
 function answerFor(request, online) {
   if (request.mode !== 'navigate') return null;
   if (request.method === 'POST' && new URL(request.url).pathname === SHARE) return 'partage';
+  if (request.method !== 'GET') return null;
   return online ? 'reseau' : 'offline';
 }
 

@@ -102,7 +102,7 @@ test('only the post of a share is kept, before the rule for navigations', () => 
   assert.equal(at('POST', '/partage'), 'partage');
   assert.equal(answerFor({ method: 'POST', mode: 'navigate', url: 'https://x/partage' }, false), 'partage');
   assert.equal(at('GET', '/partage'), 'reseau');
-  assert.equal(at('POST', '/autre'), 'reseau');
+  assert.equal(at('POST', '/autre'), null);
   assert.equal(at('POST', '/partage', 'cors'), null);
 });
 

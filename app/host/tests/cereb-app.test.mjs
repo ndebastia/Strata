@@ -11,7 +11,7 @@ import {
 import { offersField } from '../src/lib/cereb-remote.ts';
 
 const { answerFor, shouldShow, noticesFrom } = globalThis.cerebShell;
-const navigation = (url) => ({ mode: 'navigate', url });
+const navigation = (url) => ({ method: 'GET', mode: 'navigate', url });
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
 
 test('only a navigation is answered: by the network, or by the offline page without it', () => {
@@ -67,6 +67,17 @@ test('a navigation is served by the network, and by the offline page only when i
   assert.equal(await cut.emit('fetch', { request: navigation('https://x/') }), 'cached /offline.html');
   const read = { mode: 'cors', url: 'https://x/api/state' };
   assert.equal(await cut.emit('fetch', { request: read }), undefined);
+});
+
+test('a post from a form, as another site can send one, is left to the browser with what it says of itself', async () => {
+  let fetched = 0;
+  const sw = worker({ fetch: async () => { fetched += 1; return 'page'; } });
+  for (const path of ['/cereb-gw/api/push/unsubscribe', '/api/x']) {
+    const request = { ...navigation(`https://x${path}`), method: 'POST' };
+    assert.equal(answerFor(request, true), null, path);
+    assert.equal(await sw.emit('fetch', { request }), undefined, path);
+  }
+  assert.equal(fetched, 0);
 });
 
 test('a push reads the notices, shows one and says it was shown', async () => {
