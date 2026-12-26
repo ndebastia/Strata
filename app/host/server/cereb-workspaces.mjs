@@ -17,3 +17,17 @@ export function namesApart(list) {
     return [...kept, twin ? { ...w, name: nameApart(w.path, kept) } : w];
   }, []);
 }
+
+/**
+ * Cereb (patch 0073): the list after its first folder moved to `target`. The entry keeps its id and its name, and the folder
+ * it leaves becomes an earlier one (`aliases`), the rule the host already follows when it leaves the app's own folder:
+ * the chats saved under it stay listed.
+ */
+export function rootMoved(list, target) {
+  const [root, ...others] = list;
+  if (!root) throw new Error('No workspace to move.');
+  if (root.path === target) return list;
+  if (others.some((w) => w.path === target)) throw new Error('That folder is already in your workspaces.');
+  const aliases = [...new Set([...(root.aliases ?? []), root.path])].filter((p) => p !== target);
+  return [{ ...root, path: target, aliases }, ...others];
+}

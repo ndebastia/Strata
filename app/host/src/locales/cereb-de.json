@@ -90,5 +90,12 @@
  "cereb89": "Zu groß oder zu viele, nicht hinzugefügt: {0}",
  "cereb90": "Die Freigabe konnte nicht gelesen werden.",
  "cereb91": "Die Dateien werden hinzugefügt, sobald Cereb sie annehmen kann: Tippen Sie dann auf Hinzufügen.",
- "cereb92": "Angehängte Datei: {0}"
+ "cereb92": "Angehängte Datei: {0}",
+ "cereb93": "Ordner",
+ "cereb94": "Neue Chats öffnen sich im gewählten Ordner. Bereits hier aufgeführte Chats bleiben, und keine Datei wird verschoben.",
+ "cereb95": "Ordner geändert",
+ "cereb96": "Neue Chats öffnen sich in {0}.",
+ "cereb97": "Dieser Ordner konnte nicht geändert werden",
+ "cereb98": "Nur der erste Arbeitsbereich kann verschoben werden.",
+ "cereb99": "Wählen Sie einen Ordner außerhalb der App."
 }

@@ -90,5 +90,12 @@
  "cereb89": "Demasiado grande o demasiados, no se añadió: {0}",
  "cereb90": "No se pudo leer lo compartido.",
  "cereb91": "Los archivos se añadirán cuando Cereb pueda recibirlos: pulse entonces Añadir.",
- "cereb92": "Archivo adjunto: {0}"
+ "cereb92": "Archivo adjunto: {0}",
+ "cereb93": "Carpeta",
+ "cereb94": "Los chats nuevos se abren en la carpeta que elijas. Los chats que ya aparecen aquí se quedan y no se mueve ningún archivo.",
+ "cereb95": "Carpeta cambiada",
+ "cereb96": "Los chats nuevos se abren en {0}.",
+ "cereb97": "No se pudo cambiar esa carpeta",
+ "cereb98": "Solo se puede mover el primer espacio de trabajo.",
+ "cereb99": "Elige una carpeta fuera de la aplicación."
 }

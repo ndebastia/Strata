@@ -90,5 +90,12 @@
  "cereb89": "Demasiado grande ou demasiados, não adicionado: {0}",
  "cereb90": "Não foi possível ler a partilha.",
  "cereb91": "Os ficheiros serão adicionados quando o Cereb os puder receber: toque então em Adicionar.",
- "cereb92": "Ficheiro anexado: {0}"
+ "cereb92": "Ficheiro anexado: {0}",
+ "cereb93": "Pasta",
+ "cereb94": "As novas conversas abrem na pasta que escolher. As conversas já listadas aqui ficam, e nenhum ficheiro é movido.",
+ "cereb95": "Pasta alterada",
+ "cereb96": "As novas conversas abrem em {0}.",
+ "cereb97": "Não foi possível alterar essa pasta",
+ "cereb98": "Só o primeiro espaço de trabalho pode ser movido.",
+ "cereb99": "Escolha uma pasta fora da aplicação."
 }

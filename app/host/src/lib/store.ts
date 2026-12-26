@@ -1002,6 +1002,18 @@ export async function addWorkspace(path: string) {
   }
 }
 
+/** Cereb patch 0073: move the first workspace to another folder. Its chats stay listed under it; no file is moved. */
+export async function moveWorkspace(id: string, path: string) {
+  try {
+    const ws = await api.patch<Workspace>(`/api/workspaces/${id}`, { path });
+    const workspaces = state.workspaces.map(w => (w.id === id ? ws : w));
+    set({ workspaces, workspacePath: workspaces[0]?.path ?? '' });
+    pushToast('success', 'Folder changed', `New chats open in ${ws.path}.`);
+  } catch (err) {
+    pushToast('error', "Couldn't change that folder", err instanceof Error ? err.message : String(err));
+  }
+}
+
 /** The name the sidebar shows for a workspace; its folder is unchanged. */
 export async function renameWorkspace(id: string, name: string) {
   try {
