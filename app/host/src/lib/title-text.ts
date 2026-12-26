@@ -10,6 +10,11 @@
  */
 const WIDTH = 48;
 
+/** Cereb patch 0071: what a new conversation is titled from: the person's words; with none, the names of what they attached. */
+export function titleWords(typed: string, names: string[]): string {
+    return typed.trim() || names.join(', ');
+}
+
 export function shortTitle(text: string, width = WIDTH): string {
     // Cereb patch 0028: a surface bench tag is routing data for the gateway, not part of the title.
     text = text.replace(/^\[cereb_bench:[a-z0-9_-]{1,40}\]\s*/, '');

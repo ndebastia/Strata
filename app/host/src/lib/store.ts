@@ -2405,7 +2405,7 @@ export async function approvePlan(sessionId: string, planId: string) {
 /** "Start as goal" (and Resume on a paused plan): the host streams the run like any chat turn. */
 export async function startPlanGoal(planId: string) { await sendMessage('', { planId }); }
 
-export async function sendMessage(text: string, options: { fromLoop?: boolean; goalAction?: 'resume'; planId?: string; shown?: string; title?: string; markdown?: boolean; reattach?: string; requestId?: string; wake?: boolean } = {}) {
+export async function sendMessage(text: string, options: { fromLoop?: boolean; goalAction?: 'resume'; planId?: string; shown?: string; title?: string; titleFrom?: string; markdown?: boolean; reattach?: string; requestId?: string; wake?: boolean } = {}) {
   // `reattach`: a turn the host is still running for this chat (or finished while the page was away) is taken over again after a reload, not started.
   const reattach = options.reattach;
   if (state.streaming && !reattach) {
@@ -2477,7 +2477,7 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
     .map((m) => ({ role: m.role, content: m.content,photos:m.photos }))
     // Bounded so a long conversation cannot send an unbounded body.
     .slice(-40);
-  const provisionalTitle = shortTitle(body);
+  const provisionalTitle = shortTitle(options.titleFrom || body);
   const shouldAutoTitle = !reattach && !resume && !planStart && !options.title && prior.length === 0 && (state.sessions.find((s) => s.id === sessionId)?.messages.length ?? 0) === 0;
   let turnFinished = false;
 
@@ -2489,7 +2489,7 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
   }) : ({
     ...s,
     defaultTitle: false,
-    title: s.messages.length === 0 && !resume && !planStart ? (options.title ?? (shortTitle(body))) : s.title,
+    title: s.messages.length === 0 && !resume && !planStart ? (options.title ?? provisionalTitle) : s.title,
     updatedAt: new Date().toISOString(),
     messages: [...s.messages, ...(resume || planStart ? [] : [userMsg]), assistantMsg],
   }));

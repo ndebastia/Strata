@@ -1,6 +1,7 @@
 import {localeTag} from '../lib/i18n';
 import { tr } from '../lib/i18n';
 import { sessionTitle } from '../lib/session-title';
+import { titleWords } from '../lib/title-text';
 import { pauseForUpdate, resumeAfterUpdate } from '../lib/agent-pause';
 import { CerebWelcome } from '../components/CerebWelcome';
 import { lazyScreen } from '../lib/lazy-screen';
@@ -636,7 +637,8 @@ export function ChatScreen() {
         actions.setDraft('');
         actions.clearAttachments();
         if (session) clearQuotes(session.id);
-        void sendMessage(session ? quotedMessage(quotes, text, numberQuotes) : text);
+        // Cereb patch 0071: the text of an attached file is not the title of the conversation.
+        void sendMessage(session ? quotedMessage(quotes, text, numberQuotes) : text, attachments?.length ? { titleFrom: titleWords(rawDraft, attachments.map(a => a.name)) } : {});
     }, [session, queuedPhotos.length, streaming, whileBusy, quotes, numberQuotes, loaded]);
     const onComposerKey = useCallback((_e: React.KeyboardEvent) => { }, []);
     if (!session) {
