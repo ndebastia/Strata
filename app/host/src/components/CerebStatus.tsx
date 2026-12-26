@@ -3,7 +3,7 @@ import { useLiveStatus, type StatusFrame } from '../lib/live-status';
 import { gatewayUrl } from '../lib/cereb-remote';
 import { useStore } from '../lib/store';
 import type { ChatMessage } from '../lib/types';
-import { availabilityOf, STATE_COLOR, STATE_TEXT } from './CerebState';
+import { readingOf, STATE_COLOR, stateText } from './CerebState';
 
 /**
  * Permanent activity chip just above the composer: the turn on the left, the
@@ -18,7 +18,8 @@ import { availabilityOf, STATE_COLOR, STATE_TEXT } from './CerebState';
  *   (:8012) answers /api/agent from that agent's own surface files, so a stale
  *   surface reads as closed, never as "hearing" (same rule as the IDLE);
  * - the reply in flight is already in the page store (reasoning, tools, text). Between two turns the
- *   chip says whether Cereb is free, answering someone else or in maintenance (`CerebState`).
+ *   chip says whether Cereb is free, with other people, busy with a bench or a heavy cycle, or in
+ *   maintenance (`CerebState`).
  *
  * The microphone lights up on speech even while the turn shows "Ecrit": the
  * operator talking is what stops the answer (barge-in), so it must win the eye.
@@ -30,6 +31,8 @@ type Agent = {
     ok?: boolean;
     fresh?: boolean;
     cereb?: string;
+    cereb_why?: string;
+    cereb_users?: number;
     mic?: { state?: string; rms?: number | null; heard?: string | null };
 };
 
@@ -129,8 +132,8 @@ export function CerebStatus() {
         [frame, session, streaming],
     );
 
-    const between = turn === 'pret' && asked ? availabilityOf(agent) : null;
-    const color = between ? STATE_COLOR[between] : TURN_COLOR[turn];
+    const between = turn === 'pret' && asked ? readingOf(agent) : null;
+    const color = between ? STATE_COLOR[between.state] : TURN_COLOR[turn];
 
     // Only the console voice agent's microphone: a closed or unknown one is not said, since the
     // page holds its own for dictation and calls and says so in their panel (2026-12-20).
@@ -155,7 +158,7 @@ export function CerebStatus() {
                         animation: turn === 'pret' ? undefined : 'cerebPulse 1.6s infinite',
                     }}
                 />
-                {between ? STATE_TEXT[between] : TURN_TEXT[turn]}
+                {between ? stateText(between) : TURN_TEXT[turn]}
             </span>
             {mic ? (
             <span style={{ ...pill, borderColor: `${micColor}66` }} role="status" aria-live="polite">
