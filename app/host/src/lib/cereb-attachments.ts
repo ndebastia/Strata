@@ -13,6 +13,13 @@ export const draftKeyOf = (sessionId: string | undefined): string => `strata.cha
 
 export const attachmentsOf = (key: string): ComposerAttachment[] => kept.get(key) ?? NONE;
 
+/**
+ * How an attached text file enters the message (Cereb patch 0071). Under `File: name` the model went and read
+ * a file that is on no disk, 8 turns in 18; told the file is open and whole, it answers from it (18 in 18).
+ */
+export const attachedText = (name: string, text: string): string =>
+    `Attached file: ${name} (already open: its full text follows, answer from it)\n\n${text}`;
+
 /** Change the files of one conversation, shown or not, and return what it holds. */
 export function changeAttachments(key: string, change: (files: ComposerAttachment[]) => ComposerAttachment[]): ComposerAttachment[] {
     const next = change(attachmentsOf(key));

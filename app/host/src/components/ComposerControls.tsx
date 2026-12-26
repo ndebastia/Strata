@@ -11,7 +11,7 @@ import { ModeDuotoneIcon } from './ModeDuotoneIcon';
 import { Btn, Dialog, Icon, ErrorNotice, type IconName } from './ui';
 import { MOD } from '../lib/commands';
 import { newSession, pushToast, setChatDefaults, setChatPreferences, useStore } from '../lib/store';
-import { moveNewDraft } from '../lib/cereb-attachments';
+import { attachedText, moveNewDraft } from '../lib/cereb-attachments';
 import { artifactFromUrl, type PreviewArtifact } from '../lib/artifacts';
 import type { ChatMode, Session } from '../lib/types';
 import { attachChatPhoto } from '../lib/chat-photos';
@@ -190,7 +190,7 @@ export function ComposerControls({ session, onPreview, onAttach, onAttachFile, o
                     continue;
                 }
                 bytes += file.size;
-                texts.push(`File: ${path}\n\n${text}`);
+                texts.push(attachedText(path, text));
             }
             if (texts.length)
                 attachLatest.current(directory ? (selected[0].webkitRelativePath.split('/')[0] || 'Folder') : selected.filter(f => textTypes.test(f.name)).map(f => f.name).join(', '), texts.join('\n\n'));
