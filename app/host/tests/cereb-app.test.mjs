@@ -130,7 +130,10 @@ test('a visible window shows nothing, and the notices are taken all the same', a
 
 test('a tap brings the open window to the screen of the notice, else opens it there', async () => {
   const done = [];
-  const window = { focus: async () => { done.push('focus'); }, postMessage: (message) => done.push(message.open) };
+  const window = {
+    url: 'https://x/#/chat/abc', focus: async () => { done.push('focus'); },
+    postMessage: (message) => done.push(message.open), navigate: async () => assert.fail('the app is never reloaded'),
+  };
   const notification = { close() {}, data: { url: '/#/cereb' } };
   const open = worker({ windows: [window] });
   await open.emit('notificationclick', { notification });
@@ -138,6 +141,19 @@ test('a tap brings the open window to the screen of the notice, else opens it th
   await none.emit('notificationclick', { notification });
   assert.deepEqual(done, ['/#/cereb', 'focus']);
   assert.equal(JSON.stringify([open.shown, none.shown]), JSON.stringify([[], [['open', '/#/cereb']]]));
+});
+
+test('an open window that is not the app has nobody listening: it is taken to the screen of the notice', async () => {
+  for (const url of ['https://x/offline.html', 'https://x/partage']) {
+    const done = [];
+    const window = {
+      url, focus: async () => { done.push('focus'); },
+      postMessage: () => done.push('message'), navigate: async (to) => { done.push(to); },
+    };
+    const sw = worker({ windows: [window] });
+    await sw.emit('notificationclick', { notification: { close() {}, data: { url: '/#/cereb' } } });
+    assert.deepEqual([done, sw.shown], [['focus', '/#/cereb'], []], url);
+  }
 });
 
 test('the open page goes to a screen the worker names, and to nothing else', () => {
@@ -157,16 +173,17 @@ test('the open page goes to a screen the worker names, and to nothing else', () 
 });
 
 /** A browser with a service worker and notifications; `calls` keeps what reached it, in order. */
-function browser({ permission = 'granted', subscribed = false, saved = true } = {}) {
+function browser({ permission = 'granted', subscribed = false, saved = true, bound, key = 'KEY' } = {}) {
   const calls = [];
   const unsubscribe = async () => { calls.push('local'); current = null; return true; };
-  const subscription = { endpoint: 'https://push.example/1', unsubscribe };
+  const options = bound && { applicationServerKey: new Uint8Array(Buffer.from(bound, 'base64url')).buffer };
+  const subscription = { endpoint: 'https://push.example/1', unsubscribe, options };
   let current = subscribed ? subscription : null;
   const registration = { pushManager: {
     getSubscription: async () => current,
     subscribe: async (options) => {
       calls.push(`subscribe ${options.applicationServerKey} ${options.userVisibleOnly}`);
-      current = subscription;
+      current = bound ? { ...subscription, endpoint: 'https://push.example/2' } : subscription;
       return current;
     },
   } };
@@ -181,7 +198,7 @@ function browser({ permission = 'granted', subscribed = false, saved = true } = 
     fetch: async (url, init) => {
       const route = url.slice(url.indexOf('/api/'));
       calls.push(init?.body ? `${route} ${init.body}` : route);
-      if (route === '/api/push/key') return json({ ok: true, key: 'KEY' });
+      if (route === '/api/push/key') return json({ ok: true, key });
       return saved ? json({ ok: true, devices: 1 }) : json({ ok: false, error: 'refused' }, 400);
     },
   } };
@@ -223,9 +240,36 @@ test('turning off tells the gateway before the device forgets', async () => {
 test('a device that is on is given to the gateway again when the page loads', async () => {
   const { calls, deps } = browser({ subscribed: true });
   await repairPush(deps);
-  assert.deepEqual(calls, ['/api/push/subscribe {"endpoint":"https://push.example/1"}']);
+  assert.deepEqual(calls, ['/api/push/key', '/api/push/subscribe {"endpoint":"https://push.example/1"}']);
   const main = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
-  assert.match(main, /^void registerShell\(\)\.then\(\(\) => repairPush\(\)\);$/m);
+  // Renewed only where the switch that turns it off is offered.
+  assert.match(main, /^void registerShell\(\)\.then\(\(\) => \(isDaily\(\) \? repairPush\(\) : undefined\)\);$/m);
+});
+
+const KEY_BYTES = Buffer.from([4, 251, 255, 1, 2]);
+
+test('a subscription made for a key the gateway no longer has is renewed, and the new address sent', async () => {
+  const bound = KEY_BYTES.toString('base64url');
+  const key = Buffer.from([4, 9, 9, 9, 9]).toString('base64url');
+  const { calls, deps } = browser({ subscribed: true, bound, key });
+  await repairPush(deps);
+  assert.deepEqual(calls, ['/api/push/key', 'local', `subscribe ${key} true`,
+    '/api/push/subscribe {"endpoint":"https://push.example/2"}']);
+});
+
+test('the same key, however it is written, leaves the subscription as it is', async () => {
+  const bound = KEY_BYTES.toString('base64url');
+  for (const key of [bound, KEY_BYTES.toString('base64')]) {
+    const { calls, deps } = browser({ subscribed: true, bound, key });
+    await repairPush(deps);
+    assert.deepEqual(calls, ['/api/push/key', '/api/push/subscribe {"endpoint":"https://push.example/1"}'], key);
+  }
+  // A key that cannot be asked for renews nothing.
+  const cut = browser({ subscribed: true, bound });
+  const fetch = async (url, init) => (url.endsWith('/key') ? Promise.reject(new TypeError('offline'))
+    : cut.deps.fetch(url, init));
+  await repairPush({ ...cut.deps, fetch });
+  assert.deepEqual(cut.calls, ['/api/push/subscribe {"endpoint":"https://push.example/1"}']);
 });
 
 test('nothing is sent again without the permission or a subscription, and a failure says nothing', async () => {
@@ -237,7 +281,7 @@ test('nothing is sent again without the permission or a subscription, and a fail
   await repairPush({});
   const refused = browser({ subscribed: true, saved: false });
   await repairPush(refused.deps);
-  assert.deepEqual(refused.calls, ['/api/push/subscribe {"endpoint":"https://push.example/1"}'], 'the device keeps it');
+  assert.deepEqual(refused.calls.slice(1), ['/api/push/subscribe {"endpoint":"https://push.example/1"}'], 'the device keeps it');
   const cut = browser({ subscribed: true });
   await repairPush({ ...cut.deps, fetch: async () => { throw new TypeError('offline'); } });
   const broken = { getRegistration: async () => { throw new Error('no worker'); } };
@@ -259,6 +303,36 @@ test('a worker that never becomes ready ends in a failure after ten seconds', as
   await settled();
   assert.equal(state, 'eteint');
   assert.deepEqual(calls, ['register /sw.js']);
+});
+
+/** The state a change ends in once its ten seconds have passed; undefined while it still waits. */
+async function afterTenSeconds(t, change) {
+  let state;
+  void change.then((value) => { state = value; });
+  const settled = () => new Promise((done) => setImmediate(done));
+  await settled();
+  t.mock.timers.tick(10_000);
+  await settled();
+  return state;
+}
+
+for (const [name, hung] of [['the key', '/key'], ['the address', '/subscribe'], ['the push service', null]]) {
+  test(`turning on ends when ${name} never answers`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { deps } = browser();
+    const answer = deps.fetch;
+    if (hung) deps.fetch = (url, init) => (url.endsWith(hung) ? new Promise(() => {}) : answer(url, init));
+    else (await deps.serviceWorker.ready).pushManager.subscribe = () => new Promise(() => {});
+    assert.equal(await afterTenSeconds(t, turnPushOn(deps)), 'eteint');
+  });
+}
+
+test('turning off ends when the gateway never answers', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { calls, deps } = browser({ subscribed: true });
+  deps.fetch = () => new Promise(() => {});
+  assert.equal(await afterTenSeconds(t, turnPushOff(deps)), 'eteint');
+  assert.deepEqual(calls, ['local']);
 });
 
 test('the shell registers where it can, and never throws into the page', async () => {

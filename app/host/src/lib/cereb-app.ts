@@ -8,14 +8,15 @@ import { GATEWAY } from './cereb-voice.ts';
 
 export type PushState = 'absent' | 'refuse' | 'eteint' | 'allume';
 
-/** How long a worker may take to be ready before the activation is said to have failed. */
-const READY_MS = 10_000;
+/** How long each wait of a change may take before it is said to have failed, so the switch never stays busy. */
+const STEP_MS = 10_000;
 
 /** The screens a notification leads to, as the worker writes them. */
 const NOTICE_SCREENS = new Set(['/#/cereb', '/#/chat']);
 
 interface Subscription {
     endpoint: string;
+    options?: { applicationServerKey: ArrayBuffer | null };
     unsubscribe(): Promise<boolean>;
 }
 
@@ -69,7 +70,7 @@ export function followNotices(
     } catch { /* no service worker here: no notification to follow */ }
 }
 
-/** `promise`, or a failure after `ms`: a worker whose install failed never becomes ready. */
+/** `promise`, or a failure after `ms`: a failed install, a dead network or a mute push service never answers. */
 function within<T>(promise: Promise<T>, ms: number): Promise<T> {
     return new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('not ready')), ms);
@@ -90,10 +91,23 @@ export async function pushState(deps: PushDeps = browser()): Promise<PushState> 
 }
 
 async function push(send: typeof fetch, route: 'subscribe' | 'unsubscribe', endpoint: string): Promise<boolean> {
-    const answer = await send(`${GATEWAY}/api/push/${route}`, {
+    const answer = await within(send(`${GATEWAY}/api/push/${route}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }),
-    }).catch(() => null);
+    }), STEP_MS).catch(() => null);
     return !!answer?.ok;
+}
+
+/** The key the gateway signs its pushes with, as it writes it (base64url). */
+async function gatewayKey(send: typeof fetch): Promise<string> {
+    return (await (await send(`${GATEWAY}/api/push/key`)).json() as { key: string }).key;
+}
+
+/** True when a subscription was made for another key than `key`; compared as bytes, however the text is padded. */
+function boundElsewhere(bound: ArrayBuffer | null | undefined, key: string): boolean {
+    if (!bound) return false;
+    const wanted = atob(key.replace(/-/g, '+').replace(/_/g, '/'));
+    const held = new Uint8Array(bound);
+    return held.length !== wanted.length || held.some((byte, at) => byte !== wanted.charCodeAt(at));
 }
 
 /**
@@ -106,9 +120,10 @@ export async function turnPushOn(deps: PushDeps = browser()): Promise<PushState>
     if (await notification.requestPermission() !== 'granted') return 'refuse';
     try {
         if (!await registerShell({ serviceWorker })) return 'eteint';
-        const { pushManager } = await within(serviceWorker.ready, READY_MS);
-        const { key } = await (await send(`${GATEWAY}/api/push/key`)).json() as { key: string };
-        const subscription = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        const { pushManager } = await within(serviceWorker.ready, STEP_MS);
+        const key = await within(gatewayKey(send), STEP_MS);
+        const asked = pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        const subscription = await within(asked, STEP_MS);
         if (await push(send, 'subscribe', subscription.endpoint)) return 'allume';
         await subscription.unsubscribe();
         return 'eteint';
@@ -129,15 +144,23 @@ export async function turnPushOff(deps: PushDeps = browser()): Promise<PushState
 
 /**
  * Gives the gateway this device's subscription again at the page's start: it may have forgotten a device that still
- * shows as on (evicted, lost, or given a new address). Silent: the gateway ignores an address it already holds.
+ * shows as on (evicted, lost, or given a new address), or changed its key, which leaves the subscription dead.
+ * Silent: the gateway takes an address it already holds again, as its newest device.
  */
 export async function repairPush(deps: PushDeps = browser()): Promise<void> {
     const { serviceWorker, notification, fetch: send = fetch } = deps;
     if (!serviceWorker || notification?.permission !== 'granted') return;
     try {
         const registration = await serviceWorker.getRegistration();
-        const subscription = await registration?.pushManager.getSubscription();
-        if (subscription) await push(send, 'subscribe', subscription.endpoint);
+        let subscription = await registration?.pushManager.getSubscription();
+        if (!registration || !subscription) return;
+        const key = await gatewayKey(send).catch(() => undefined);
+        if (key && boundElsewhere(subscription.options?.applicationServerKey, key)) {
+            await subscription.unsubscribe();
+            const renewed = { userVisibleOnly: true, applicationServerKey: key };
+            subscription = await registration.pushManager.subscribe(renewed);
+        }
+        await push(send, 'subscribe', subscription.endpoint);
     } catch { /* the browser cannot say: the next page load asks again */ }
 }
 

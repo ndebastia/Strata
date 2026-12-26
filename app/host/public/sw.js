@@ -146,12 +146,19 @@ async function keepShared(request) {
   return Response.redirect(new URL('/#/chat', request.url), 303);
 }
 
-/** Brings the person to the screen of a notice; an open window is told which, so that it is not reloaded. */
+/**
+ * Brings the person to the screen of a notice. The open app is told which, so that it is not reloaded; any other
+ * window (the offline page, a share that failed) has nobody listening and is taken there.
+ */
 async function comeBack(url) {
   const [open] = await appWindows();
   if (!open) return clients.openWindow(url);
-  open.postMessage({ open: url });
-  return open.focus();
+  if (new URL(open.url).pathname === '/') {
+    open.postMessage({ open: url });
+    return open.focus();
+  }
+  await open.focus();
+  return open.navigate(url);
 }
 
 if (typeof ServiceWorkerGlobalScope !== 'undefined') {
