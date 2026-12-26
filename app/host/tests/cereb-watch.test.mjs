@@ -19,6 +19,17 @@ test('the first problem is named, in the order gateway, engine, refusals, embedd
   assert.equal(stackStatus({ ...live, memory: { embed_online: false } }, { ok: true, pending: [] }, null).text, 'embeddings hors service : recherche lexicale');
 });
 
+test('an outage the health pass recorded is the headline, not "tout va bien"', () => {
+  // 2026-12-26: both solid-state disks were over their day of writes behind a screen that read "tout va bien".
+  const disk = { check: 'disque:E:', since: 60, detail: '586 Go ecrits en 24 h, au-dela de 250' };
+  const one = stackStatus({ ...live, health: { read: 120, down: [disk] } }, { ok: true, pending: [] }, null);
+  assert.deepEqual([one.tone, one.text], ['warn', "disque E: au-delà de son budget d'écritures (586 Go en 24 h)"]);
+  const two = stackStatus({ ...live, health: { down: [disk, { check: 'instance:8821', since: 90, detail: 'muette' }] } }, null, null);
+  assert.equal(two.text, "2 pannes : disque E: au-delà de son budget d'écritures (586 Go en 24 h) ; instance 8821 en panne (muette)");
+  assert.equal(stackStatus({ ...live, health: { read: 120, down: [] } }, null, null).text, 'tout va bien');
+  assert.equal(stackStatus({ ...live, engine: { ready: false }, health: { down: [disk] } }, null, null).text, 'moteur muet', 'a mute engine comes first');
+});
+
 test('an open camera is said in the details', () => {
   const state = { ...live, senses: { vision: { publisher: { on: true } } } };
   assert.ok(stackStatus(state, { ok: true, pending: [] }, null).details.includes('caméra ouverte'));

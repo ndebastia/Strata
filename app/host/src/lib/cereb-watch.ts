@@ -24,7 +24,27 @@ function refusals(n: number): string {
     return `${n} refus de sûreté en attente`;
 }
 
-/** The headline of the screen: the first problem met (gateway, engine, refusals, embeddings), else "tout va bien". */
+/** The words of a check the health pass holds in outage (`state.health.down`), as the operator reads them. */
+function outageText(row: Json): string {
+    const check = String(row.check ?? '');
+    const detail = String(row.detail ?? '');
+    const disk = /^disque:(\w:)$/.exec(check);
+    if (disk) {
+        const written = /^(\d+) Go/.exec(detail);
+        return `disque ${disk[1]} au-delà de son budget d'écritures${written ? ` (${written[1]} Go en 24 h)` : ''}`;
+    }
+    return `${check.replace(':', ' ')} en panne${detail ? ` (${detail})` : ''}`;
+}
+
+/** The outages the health pass recorded: one sentence, the oldest first. */
+function outages(state: Json | null): string {
+    const down = asObj(state?.health).down;
+    const rows = Array.isArray(down) ? down.map(asObj).filter(row => row.check) : [];
+    if (!rows.length) return '';
+    return rows.length === 1 ? outageText(rows[0]) : `${rows.length} pannes : ${rows.map(outageText).join(' ; ')}`;
+}
+
+/** The headline of the screen: the first problem met (gateway, engine, refusals, embeddings, a recorded outage), else "tout va bien". */
 export function stackStatus(state: Json | null, safety: Json | null, goals: Json | null): StackStatus {
     const memory = asObj(state?.memory);
     const details: string[] = [];
@@ -37,6 +57,8 @@ export function stackStatus(state: Json | null, safety: Json | null, goals: Json
     if (asObj(state.engine).ready !== true) return { tone: 'warn', text: 'moteur muet', details };
     if (waiting) return { tone: 'warn', text: refusals(waiting), details };
     if (memory.embed_online === false) return { tone: 'warn', text: 'embeddings hors service : recherche lexicale', details };
+    const down = outages(state);
+    if (down) return { tone: 'warn', text: down, details };
     return { tone: 'ok', text: 'tout va bien', details };
 }
 
