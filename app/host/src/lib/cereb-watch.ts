@@ -24,24 +24,36 @@ function refusals(n: number): string {
     return `${n} refus de sûreté en attente`;
 }
 
-/** The words of a check the health pass holds in outage (`state.health.down`), as the operator reads them. */
-function outageText(row: Json): string {
+interface Outage { name: string; alone: string; read: string }
+
+/** A check the health pass holds in outage (`state.health.down`): its name, its sentence alone, what it read. */
+function outage(row: Json): Outage {
     const check = String(row.check ?? '');
     const detail = String(row.detail ?? '');
     const disk = /^disque:(\w:)$/.exec(check);
     if (disk) {
         const written = /^(\d+) Go/.exec(detail);
-        return `disque ${disk[1]} au-delà de son budget d'écritures${written ? ` (${written[1]} Go en 24 h)` : ''}`;
+        const name = `disque ${disk[1]}`;
+        return {
+            name,
+            alone: `${name} au-delà de son budget d'écritures${written ? ` (${written[1]} Go en 24 h)` : ''}`,
+            read: written ? `${name} ${written[1]} Go écrits en 24 h` : '',
+        };
     }
-    return `${check.replace(':', ' ')} en panne${detail ? ` (${detail})` : ''}`;
+    const name = check.replace(':', ' ');
+    return { name, alone: `${name} en panne${detail ? ` (${detail})` : ''}`, read: detail ? `${name} : ${detail}` : '' };
 }
 
-/** The outages the health pass recorded: one sentence, the oldest first. */
-function outages(state: Json | null): string {
+/**
+ * The outages the health pass recorded, the oldest first. The headline is a pill of one line: one
+ * outage says everything there, several are named and what each one read goes to the details.
+ */
+function outages(state: Json | null): { text: string; details: string[] } | null {
     const down = asObj(state?.health).down;
-    const rows = Array.isArray(down) ? down.map(asObj).filter(row => row.check) : [];
-    if (!rows.length) return '';
-    return rows.length === 1 ? outageText(rows[0]) : `${rows.length} pannes : ${rows.map(outageText).join(' ; ')}`;
+    const rows = (Array.isArray(down) ? down.map(asObj).filter(row => row.check) : []).map(outage);
+    if (!rows.length) return null;
+    if (rows.length === 1) return { text: rows[0].alone, details: [] };
+    return { text: `${rows.length} pannes : ${rows.map(row => row.name).join(', ')}`, details: rows.map(row => row.read).filter(Boolean) };
 }
 
 /** The headline of the screen: the first problem met (gateway, engine, refusals, embeddings, a recorded outage), else "tout va bien". */
@@ -58,7 +70,7 @@ export function stackStatus(state: Json | null, safety: Json | null, goals: Json
     if (waiting) return { tone: 'warn', text: refusals(waiting), details };
     if (memory.embed_online === false) return { tone: 'warn', text: 'embeddings hors service : recherche lexicale', details };
     const down = outages(state);
-    if (down) return { tone: 'warn', text: down, details };
+    if (down) return { tone: 'warn', text: down.text, details: [...down.details, ...details] };
     return { tone: 'ok', text: 'tout va bien', details };
 }
 

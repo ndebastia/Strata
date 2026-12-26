@@ -25,7 +25,10 @@ test('an outage the health pass recorded is the headline, not "tout va bien"', (
   const one = stackStatus({ ...live, health: { read: 120, down: [disk] } }, { ok: true, pending: [] }, null);
   assert.deepEqual([one.tone, one.text], ['warn', "disque E: au-delà de son budget d'écritures (586 Go en 24 h)"]);
   const two = stackStatus({ ...live, health: { down: [disk, { check: 'instance:8821', since: 90, detail: 'muette' }] } }, null, null);
-  assert.equal(two.text, "2 pannes : disque E: au-delà de son budget d'écritures (586 Go en 24 h) ; instance 8821 en panne (muette)");
+  // The headline is one short pill: with several outages it names them, and what each one read goes to the details.
+  assert.equal(two.text, '2 pannes : disque E:, instance 8821');
+  assert.deepEqual(two.details.slice(0, 2), ['disque E: 586 Go écrits en 24 h', 'instance 8821 : muette']);
+  assert.ok(!one.details.some(detail => detail.includes('disque')), 'one outage says everything in the headline');
   assert.equal(stackStatus({ ...live, health: { read: 120, down: [] } }, null, null).text, 'tout va bien');
   assert.equal(stackStatus({ ...live, engine: { ready: false }, health: { down: [disk] } }, null, null).text, 'moteur muet', 'a mute engine comes first');
 });
