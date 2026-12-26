@@ -3,6 +3,7 @@ import { frText, Section, truncate } from './Cognition';
 import { Pill } from './ui';
 import { asArr, asObj, dim, fixed, getJson, type Json, mono, num, PROGRESSION_VERDICT, QUESTION_TEXT, questionHeadline, THIN_N, thinInstruments, txt, useRoute, VERDICT_TEXT, verdictPill, verdictText } from './CerebKit';
 import { isDaily } from '../lib/cereb-remote';
+import { pShown } from '../lib/cereb-stats';
 import { CerebBenchesSection, CerebLearningSection, CerebMechanismsSection } from './CerebAdmin';
 
 /**
@@ -64,7 +65,7 @@ function ProgressionDetail({ epoch }: { epoch: Json | undefined }) {
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', fontSize: 11 }}>
             {num(paired.mcnemar_p) !== null ? (
                 <span title="Créneaux où un seul bras a raison (apprenant seul / gelé seul) et p du test de McNemar exact bilatéral : une lecture, la porte d'adoption reste la borne de Wilson">
-                    {`discordances ${txt(paired.learner_only)}/${txt(paired.frozen_only)}, p = ${fixed(num(paired.mcnemar_p), 2)}`}
+                    {`discordances ${txt(paired.learner_only)}/${txt(paired.frozen_only)}, ${pShown(num(paired.mcnemar_p))}`}
                 </span>
             ) : null}
             {families.length ? (
