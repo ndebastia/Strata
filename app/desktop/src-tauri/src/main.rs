@@ -654,13 +654,51 @@ fn host_already_serves(port: u16) -> bool {
     false
 }
 
+/// Cereb (patch 0079): the command that starts everything this window needs (engine, gateway, memory, host), written by Cereb's own
+/// scripts as `<data folder>/window-start.json`: `["program", "argument", ...]`. No file, or one that is not that: the app starts its own host.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+fn stack_command(text: &str) -> Option<Command> {
+    let words: Vec<String> = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    let (program, args) = words.split_first()?;
+    if !Path::new(program).is_absolute() {
+        return None;
+    }
+    let mut cmd = Command::new(program);
+    cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    hide_console(&mut cmd);
+    Some(cmd)
+}
+
+/// Run that command (it starts only what does not run yet) and give the port its host serves; None without the file. A stack that is
+/// already up is shown at once, the command then only wakes what is missing behind it.
+#[cfg(not(target_os = "linux"))]
+fn start_stack(wanted: u16) -> Option<Result<u16, String>> {
+    let text = std::fs::read_to_string(desktoplog::data_dir().join("window-start.json")).ok()?;
+    let mut cmd = stack_command(&text)?;
+    if let Err(e) = cmd.spawn() {
+        return Some(Err(format!("Cereb could not be started: {e}")));
+    }
+    let limit = Instant::now() + Duration::from_secs(120);
+    while Instant::now() < limit {
+        if host_already_serves(wanted) {
+            return Some(Ok(wanted));
+        }
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    Some(Err(format!("Cereb was started but its page did not answer on port {wanted} within 2 minutes")))
+}
+
 /// Windows and macOS: start the App Host from inside the app process and return the port it serves on.
 #[cfg(not(target_os = "linux"))]
 fn start_host(app: &tauri::AppHandle) -> Result<u16, String> {
     // Cereb (patch 0077): a host that already serves the page is shown, never owned. No process and no token are kept, so
     // closing this window stops nothing (stop_host has no child to end).
     let wanted = shell::wanted_port(&shell::read_prefs(), PREFERRED_PORT);
-    if host_already_serves(wanted) {
+    let stack = start_stack(wanted);
+    if let Some(Err(why)) = stack {
+        return Err(why);
+    }
+    if stack.is_some() || host_already_serves(wanted) {
         *app.state::<HostPort>().0.lock().unwrap() = Some(wanted);
         if let Some(log) = desktoplog::run_log() {
             log.line("shell", &format!("a Strata host already serves port {wanted}: this window shows it and leaves it running"));
@@ -1562,6 +1600,17 @@ mod tests {
         assert!(!host_already_serves(server));
         let free = pick_port().unwrap();
         assert!(!host_already_serves(free));
+    }
+
+    #[test]
+    fn the_stack_command_is_a_list_that_opens_with_a_full_path() {
+        let program = if cfg!(windows) { r"C:\Windows\powershell.exe" } else { "/bin/sh" };
+        let cmd = stack_command(&serde_json::json!([program, "-File", "a b.ps1"]).to_string()).unwrap();
+        assert_eq!(cmd.get_program(), program);
+        assert_eq!(cmd.get_args().collect::<Vec<_>>(), ["-File", "a b.ps1"]);
+        for refused in ["", "{}", "[]", r#"["powershell.exe"]"#] {
+            assert!(stack_command(refused).is_none(), "{refused}");
+        }
     }
 
     #[test]
