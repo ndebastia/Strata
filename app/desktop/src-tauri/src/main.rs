@@ -680,8 +680,26 @@ fn stack_command(text: &str) -> Option<Command> {
     }
     let mut cmd = Command::new(program);
     cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    hide_console(&mut cmd);
     Some(cmd)
+}
+
+/// Start a program that outlives this window. The app's kill-on-close job would end it, and everything it started, with the window
+/// (the whole stack fell that way on 2026-12-27). Where a job around the app refuses to let it out, the app's own job is disarmed instead.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+fn spawn_apart(cmd: &mut Command) -> std::io::Result<Child> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB);
+        if let Ok(child) = cmd.spawn() {
+            return Ok(child);
+        }
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        disarm_app_job();
+    }
+    cmd.spawn()
 }
 
 /// Run that command (it starts only what does not run yet) and give the port its host serves; None without the file. A stack that is
@@ -690,7 +708,7 @@ fn stack_command(text: &str) -> Option<Command> {
 fn start_stack(wanted: u16) -> Option<Result<u16, String>> {
     let text = std::fs::read_to_string(desktoplog::data_dir().join("window-start.json")).ok()?;
     let mut cmd = stack_command(&text)?;
-    if let Err(e) = cmd.spawn() {
+    if let Err(e) = spawn_apart(&mut cmd) {
         return Some(Err(format!("Cereb could not be started: {e}")));
     }
     let limit = Instant::now() + Duration::from_secs(120);
@@ -1630,6 +1648,46 @@ mod tests {
         let said: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
         let _ = std::fs::remove_file(&file);
         assert_eq!(said, serde_json::json!({ "pid": std::process::id(), "url": "http://127.0.0.1:5555", "token": "secret" }));
+    }
+
+    /// The test runs itself as "the window": a process in a kill-on-close job that starts the stack and dies with its job.
+    #[cfg(windows)]
+    #[test]
+    fn what_the_window_starts_outlives_it() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::os::windows::io::AsRawHandle;
+        const ROLE: &str = "CEREB_TEST_WINDOW";
+        let sleeper = || {
+            let mut cmd = Command::new(r"C:\Windows\System32\ping.exe");
+            cmd.args(["-n", "30", "127.0.0.1"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+            cmd
+        };
+        if std::env::var_os(ROLE).is_some() {
+            let _ = std::io::stdin().read_line(&mut String::new()); // in the job from here on
+            let apart = spawn_apart(&mut sleeper()).unwrap().id();
+            let inside = sleeper().spawn().unwrap().id();
+            println!("\nstarted {apart} {inside}");
+            std::thread::sleep(Duration::from_secs(60));
+            return;
+        }
+        let job = job::Job::kill_on_close().expect("a job object");
+        let mut window = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "tests::what_the_window_starts_outlives_it", "--nocapture"])
+            .env(ROLE, "1").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        assert!(job.assign_raw(window.as_raw_handle()));
+        window.stdin.take().unwrap().write_all(b"go\n").unwrap();
+        let said = BufReader::new(window.stdout.take().unwrap()).lines().map_while(Result::ok).find(|l| l.starts_with("started ")).unwrap();
+        let ids: Vec<&str> = said.split_whitespace().skip(1).collect();
+        drop(job);
+        window.wait().unwrap();
+        let runs = |id: &str| {
+            let list = Command::new("tasklist").args(["/fi", &format!("PID eq {id}"), "/nh"]).output().unwrap();
+            String::from_utf8_lossy(&list.stdout).to_lowercase().contains("ping.exe")
+        };
+        let (apart, inside) = (runs(ids[0]), runs(ids[1]));
+        let _ = Command::new("taskkill").args(["/f", "/pid", ids[0]]).output();
+        assert!(!inside, "the job ends what stays in it: the test really closes the window");
+        assert!(apart, "the stack goes on");
     }
 
     #[test]
