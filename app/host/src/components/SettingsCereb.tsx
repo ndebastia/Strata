@@ -21,6 +21,7 @@ interface Destination {
 }
 
 const DESTINATIONS: Destination[] = [
+    { label: 'Service', detail: 'démarrer, mettre en veille, redémarrer ou tout arrêter ; l’ouverture de session et les journaux', href: '#/cereb' },
     { label: 'Moteur et nœuds', detail: 'le moteur servi, sa fenêtre, l’entrée de chat et les machines de travail', href: '#/monitor' },
     { label: 'Tours servis', detail: 'mémoire injectée, durée, jetons et avis, tour par tour', href: '#/monitor' },
     { label: 'Travailleur', detail: 'le cycle au repos, le plan en cours et les derniers épisodes', href: '#/tasks?view=schedule' },

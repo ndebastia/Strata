@@ -16,6 +16,7 @@ import { MOD, handleAppShortcut, runCommand } from '../lib/commands';
 import { useMedia } from '../lib/responsive';
 import { Btn, Dialog, IconBtn, Toasts } from '../components/ui';
 import { Brand } from '../components/Brand';
+import { CerebServiceBar } from '../components/CerebService';
 import { ChatScreen } from '../screens/Chat';
 import { SubagentRow } from '../components/SubagentRow';
 import { api } from '../lib/client';
@@ -116,6 +117,7 @@ function AppShell() {
           <IconBtn name="new-chat" title={tr("New chat")} onClick={() => runCommand('new')}/>
         </div>
         <ConnectionBar />
+        {isDaily() ? null : <CerebServiceBar />}
         {tr(focus && location.route === 'chat' ? <FocusBar /> : null)}
         {tr(!ready ? <BootSkeleton /> : <Suspense fallback={<BootSkeleton />}><RouteView route={routeShown}/></Suspense>)}
       </main>

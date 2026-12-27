@@ -97,6 +97,7 @@ import { createDownloads } from './downloads.mjs';
 import { nativeUnloadPlan } from './storage-check.mjs';
 import { installBundledEngine, cleanupAfterInstall } from './bundled-engine.mjs';
 import { systemLocale } from './region.mjs';
+import { createCerebService } from './cereb-service.mjs';
 import { createShellNotifier, DEFAULT_PORT, parsePortNotice, readShellPrefs, writeShellPrefs } from './shell-prefs.mjs';
 import { findControl, createControl, componentsDirectory } from './control-runtime.mjs';
 import { listEngines, changeEngine } from './engine-library.mjs';
@@ -171,6 +172,7 @@ function appVersion() { return appVersionFrom({ env: process.env, here: HERE });
 const appUpdater = appUi.updater;
 /* Asked at each use: a window can open and close while this host runs (Cereb patch 0080). */
 const shellNotifier = () => createShellNotifier();
+const cerebService = createCerebService();
 /** What the page needs for the desktop settings: whether this is the desktop app, the port in use, the saved choices and a busy-port notice. */
 function shellState() {
   const saved = readShellPrefs();
@@ -2701,11 +2703,24 @@ async function api(req, res, path, method, url) {
   }
   /* The desktop shell's own choices (#3402, #3477): the port it asks for, the tray, and a desktop notification through the shell. */
   if (path === '/api/locale' && method === 'GET') return json(res, 200, systemLocale());
+  /* Cereb patch 0081: the whole stack as a manual service; absent from any host but the operator's own. */
+  if (path === '/api/service' || path === '/api/service/journal') {
+    if (!cerebService) return error(res, 404, 'Ce poste ne commande pas Cereb.');
+    try {
+      if (path.endsWith('/journal') && method === 'GET') return json(res, 200, await cerebService.journal(url.searchParams.get('nom') ?? ''));
+      if (path === '/api/service' && method === 'GET') return json(res, 200, await cerebService.state());
+      if (path === '/api/service' && method === 'POST') {
+        const b = await readBody(req);
+        return json(res, 200, typeof b?.autostart === 'boolean' ? await cerebService.autostart(b.autostart) : await cerebService.act(b?.verb, b?.force === true));
+      }
+    } catch (e) { return error(res, 502, e.message); }
+  }
   if (path === '/api/shell' && method === 'GET') return json(res, 200, shellState());
   if (path === '/api/shell/prefs' && method === 'POST') {
     const b = await readBody(req);
     try { writeShellPrefs(b); } catch (e) { return error(res, 400, e.message); }
-    if ('autoStart' in (b ?? {})) void shellNotifier()?.setAutoStart(b.autoStart === true).catch(() => {});
+    // Cereb patch 0081: the same entry whether a window is open or not.
+    if ('autoStart' in (b ?? {})) void (cerebService ? cerebService.autostart(b.autoStart === true) : shellNotifier()?.setAutoStart(b.autoStart === true))?.catch(() => {});
     return json(res, 200, shellState());
   }
   if (path === '/api/shell/notify' && method === 'POST') {

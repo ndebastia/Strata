@@ -6,6 +6,7 @@ import { navigate, useLocation } from '../lib/router';
 import { stackStatus, type Tone, type WatchItem, watchItems } from '../lib/cereb-watch';
 import { asObj, card, getJsonRetry, type Json, Notice, useAction, useRoute } from '../components/CerebKit';
 import { openCerebSettings } from '../components/SettingsCereb';
+import { CerebServiceCard } from '../components/CerebService';
 import { CerebToday } from '../components/CerebToday';
 import { CerebMemory } from '../components/CerebMemory';
 import { CerebProgress } from '../components/CerebProgress';
@@ -95,6 +96,7 @@ export function CerebScreen() {
                 </>
             )}>
             <Notice text={notice} />
+            {isDaily() ? null : <CerebServiceCard />}
             {stateView !== null && state === null ? (
                 <div style={{ marginBottom: 10 }}>
                     <ErrorNotice message="Passerelle indisponible (8012)." next="Démarrer la pile (tâche Cereb: start), puis réessayer." onRetry={reloadState} />
