@@ -77,8 +77,19 @@ export function parsePortNotice(value) {
 }
 
 /** The notification route of the shell's bridge (loopback, token). Null outside the desktop app. */
+/** Cereb (patch 0080): the bridge of a window that shows this host without having started it. The window writes the file named by
+ *  STRATA_SHELL_BRIDGE_FILE while it is open; a host started without that name (another person's) never looks. */
+function attachedWindow(env) {
+  if (!env.STRATA_SHELL_BRIDGE_FILE) return {};
+  try {
+    const said = JSON.parse(readFileSync(env.STRATA_SHELL_BRIDGE_FILE, 'utf8'));
+    process.kill(said.pid, 0);
+    return { base: String(said.url), token: String(said.token) };
+  } catch { return {}; }
+}
+
 export function createShellNotifier({ env = process.env, fetcher = fetch } = {}) {
-  const base = env.STRATA_SHELL_BRIDGE, token = env.STRATA_SHELL_TOKEN;
+  const { base, token } = env.STRATA_SHELL_BRIDGE ? { base: env.STRATA_SHELL_BRIDGE, token: env.STRATA_SHELL_TOKEN } : attachedWindow(env);
   if (!base || !token || !/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) return null;
   return {
     async notify({ title, body }) {

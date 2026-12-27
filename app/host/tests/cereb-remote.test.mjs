@@ -237,7 +237,7 @@ test('from afar a relative\'s board reads only what waits for an answer, and the
   const board = source('lib/use-board.ts');
   assert.match(board, /async function refresh\(\) \{\n  if \(inFlight\) return;\n[^\n]*Cereb patch 0051[^\n]*\n  if \(isRemote\(\) && !operatorAfar\(\)\) return refreshPending\(\);/);
   assert.match(board, /async function refreshPending\(\)[\s\S]{0,400}'\/api\/agent\/pending'/);
-  assert.match(source('app/App.tsx'), /if \(!isRemote\(\)\) void api\.post\('\/api\/shell\/title'/);
+  assert.match(source('app/App.tsx'), /if \(!isRemote\(\) && window\.__strataWindow\) void api\.post\('\/api\/shell\/title'/);
 });
 
 test('from afar a turn never asks for the poste\'s open modes (bypass, Cereb): it asks first', () => {

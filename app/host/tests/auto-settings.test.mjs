@@ -55,6 +55,6 @@ describe('Opt-in auto settings', () => {
     const server = readFileSync(join(root, 'server/index.mjs'), 'utf8');
     assert.match(server, /\/api\/native\/auto-load/);
     assert.match(server, /\/api\/chat\/title/);
-    assert.match(server, /shellNotifier\.setAutoStart/);
+    assert.match(server, /shellNotifier\(\)\?\.setAutoStart/);
   });
 });

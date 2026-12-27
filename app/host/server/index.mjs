@@ -169,11 +169,12 @@ const appUi = createAppUi({ shutdown: () => shutdown() });
 /* The app's version has one source: the desktop shell passes it (STRATA_APP_VERSION, from app/desktop/src-tauri/Cargo.toml). Outside the app it is read from the same file in a checkout, else 'dev'. */
 function appVersion() { return appVersionFrom({ env: process.env, here: HERE }); }
 const appUpdater = appUi.updater;
-const shellNotifier = createShellNotifier();
+/* Asked at each use: a window can open and close while this host runs (Cereb patch 0080). */
+const shellNotifier = () => createShellNotifier();
 /** What the page needs for the desktop settings: whether this is the desktop app, the port in use, the saved choices and a busy-port notice. */
 function shellState() {
   const saved = readShellPrefs();
-  const desktop = !!shellNotifier;
+  const desktop = !!shellNotifier();
   return {
     desktop,
     tray: desktop && process.platform !== 'linux',
@@ -2704,18 +2705,20 @@ async function api(req, res, path, method, url) {
   if (path === '/api/shell/prefs' && method === 'POST') {
     const b = await readBody(req);
     try { writeShellPrefs(b); } catch (e) { return error(res, 400, e.message); }
-    if ('autoStart' in (b ?? {}) && shellNotifier) void shellNotifier.setAutoStart(b.autoStart === true).catch(() => {});
+    if ('autoStart' in (b ?? {})) void shellNotifier()?.setAutoStart(b.autoStart === true).catch(() => {});
     return json(res, 200, shellState());
   }
   if (path === '/api/shell/notify' && method === 'POST') {
     const b = await readBody(req);
-    if (!shellNotifier || typeof b.title !== 'string') return json(res, 200, { shown: false });
-    try { return json(res, 200, await shellNotifier.notify({ title: b.title, body: String(b.body ?? '') })); } catch { return json(res, 200, { shown: false }); }
+    const shell = shellNotifier();
+    if (!shell || typeof b.title !== 'string') return json(res, 200, { shown: false });
+    try { return json(res, 200, await shell.notify({ title: b.title, body: String(b.body ?? '') })); } catch { return json(res, 200, { shown: false }); }
   }
   if (path === '/api/shell/title' && method === 'POST') {
     const b = await readBody(req);
-    if (!shellNotifier || typeof b.title !== 'string') return json(res, 200, { updated: false });
-    try { return json(res, 200, await shellNotifier.setTitle(b.title)); } catch { return json(res, 200, { updated: false }); }
+    const shell = shellNotifier();
+    if (!shell || typeof b.title !== 'string') return json(res, 200, { updated: false });
+    try { return json(res, 200, await shell.setTitle(b.title)); } catch { return json(res, 200, { updated: false }); }
   }
   /* The person changed the chat's mode while a turn runs: it applies to the next tool call, goal and helpers included. */
   if (path === '/api/chat/mode' && method === 'POST') {

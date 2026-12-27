@@ -55,8 +55,8 @@ function AppShell() {
     const windowTitle = formatWindowTitle(appVersion, servingEngine || engineVersion);
     useEffect(() => {
         document.title = isAdminDoor() ? `Administration · ${windowTitle}` : windowTitle;
-        // Cereb patch 0051: the window title belongs to the poste's desktop shell.
-        if (!isRemote()) void api.post('/api/shell/title', { title: windowTitle }).catch(() => undefined);
+        // Cereb patches 0051 and 0080: the window's title follows the page the window shows, not a browser tab on the same host.
+        if (!isRemote() && window.__strataWindow) void api.post('/api/shell/title', { title: windowTitle }).catch(() => undefined);
     }, [windowTitle]);
     const autoUpdateCheck = useStore((s) => s.autoUpdateCheck);
     const lastAutoUpdateCheckAt = useStore((s) => s.lastAutoUpdateCheckAt);

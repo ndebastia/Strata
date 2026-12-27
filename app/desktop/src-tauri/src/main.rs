@@ -654,6 +654,21 @@ fn host_already_serves(port: u16) -> bool {
     false
 }
 
+/// Cereb (patch 0080): where a window that shows a host it did not start leaves the address of its bridge, for that host to read.
+fn bridge_file() -> PathBuf {
+    desktoplog::data_dir().join("window-bridge.json")
+}
+
+/// The file says which process answers: a window that crashed leaves it behind, and the host then takes it for nothing.
+fn write_bridge(file: &Path, url: &str, token: &str) {
+    let said = serde_json::json!({ "pid": std::process::id(), "url": url, "token": token });
+    if let Err(e) = std::fs::write(file, said.to_string()) {
+        if let Some(log) = desktoplog::run_log() {
+            log.line("shell", &format!("no notification from this window, its bridge could not be written: {e}"));
+        }
+    }
+}
+
 /// Cereb (patch 0079): the command that starts everything this window needs (engine, gateway, memory, host), written by Cereb's own
 /// scripts as `<data folder>/window-start.json`: `["program", "argument", ...]`. No file, or one that is not that: the app starts its own host.
 #[cfg_attr(target_os = "linux", allow(dead_code))]
@@ -700,6 +715,10 @@ fn start_host(app: &tauri::AppHandle) -> Result<u16, String> {
     }
     if stack.is_some() || host_already_serves(wanted) {
         *app.state::<HostPort>().0.lock().unwrap() = Some(wanted);
+        // Cereb (patch 0080): that host was given no bridge at its start, so the window leaves it one: notifications and title.
+        if let Some(bridge) = updater::start(app, random_token(), wanted) {
+            write_bridge(&bridge_file(), &bridge.url, &bridge.token);
+        }
         if let Some(log) = desktoplog::run_log() {
             log.line("shell", &format!("a Strata host already serves port {wanted}: this window shows it and leaves it running"));
         }
@@ -786,6 +805,8 @@ pub(crate) fn stop_host(app: &tauri::AppHandle) {
     if let Some(state) = app.try_state::<HostProcess>() {
         if let Some(mut child) = state.0.lock().unwrap().take() {
             stop_host_child(&mut child, port, token.as_deref());
+        } else {
+            let _ = std::fs::remove_file(bridge_file());
         }
     }
 }
@@ -1600,6 +1621,15 @@ mod tests {
         assert!(!host_already_serves(server));
         let free = pick_port().unwrap();
         assert!(!host_already_serves(free));
+    }
+
+    #[test]
+    fn the_bridge_file_names_this_window_and_how_to_reach_it() {
+        let file = std::env::temp_dir().join(format!("cereb-bridge-{}.json", std::process::id()));
+        write_bridge(&file, "http://127.0.0.1:5555", "secret");
+        let said: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(said, serde_json::json!({ "pid": std::process::id(), "url": "http://127.0.0.1:5555", "token": "secret" }));
     }
 
     #[test]
