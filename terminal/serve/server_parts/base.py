@@ -184,7 +184,11 @@ LOOP_TAIL_CHARS = 2048           # chars at the end of the reasoning also checke
 LOOP_TAIL_PERIOD = 64            # a period at most this long in that tail reads as a fully repeated window
 
 
-def reasoning_repeat_coverage(text):
+LOOP_CLOSE_WORDS = 600           # reasoning_loop_close: the recent words looked at ...
+LOOP_CLOSE_COVERAGE = 0.7        # ... and the share of them inside passages seen three times that closes the thinking
+
+
+def reasoning_repeat_coverage(text, window=2000):
     """Coverage of recent words by 12-word passages seen at least three times.
 
     Only reasoning is supplied. The history (the last LOOP_HISTORY_WORDS words) detects repeated verification passes
@@ -198,7 +202,7 @@ def reasoning_repeat_coverage(text):
     if len(tail) == LOOP_TAIL_CHARS and any(tail[p:] == tail[:-p] for p in range(1, LOOP_TAIL_PERIOD + 1)):
         return 1.0
     words = re.findall(r"\w+|[^\w\s]", text.lower())[-LOOP_HISTORY_WORDS:]
-    width, window = 12, 2000
+    width = 12
     if len(words) < window:
         return 0.0
     grams = [tuple(words[i:i + width]) for i in range(len(words) - width + 1)]

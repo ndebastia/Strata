@@ -107,6 +107,8 @@ from serve.server_parts.base import (  # noqa: F401  (moved unchanged, file spli
     LOOP_HISTORY_WORDS,
     LOOP_TAIL_CHARS,
     LOOP_TAIL_PERIOD,
+    LOOP_CLOSE_COVERAGE,
+    LOOP_CLOSE_WORDS,
     LOW_EFFORT,
     PAR_COUNTERS,
     PICTURE_FORMATS,
@@ -5681,6 +5683,7 @@ class Service:
         self.vision_no_shrink_said = False
         self.last_image_at = 0.0                         # when an image turn last ended (the elastic encoder's idle)
         self.reasoning_loop_recovery = False
+        self.reasoning_loop_close = False                # config "reasoning_loop_close": a thought that only repeats itself is closed there
         self.reasoning_budget_configured = False         # the config named reasoning_budget_tokens (0 included): no family default
         self.reasoning_budget_tokens = 0                 # #123: the config's default thinking budget (0: none)
         self.repeat_stop_tokens = REPEAT_STOP_TOKENS     # #606: one token this many times in a row ends a reply (0: off)
@@ -7998,6 +8001,7 @@ class Service:
         nf_retried = False                              # #879: the request was sent again after non-finite logits
         timings, before = None, None                    # this request's timings; the engine's `last` before it
         recovery_count, reasoning_text, repeat_coverage = 0, "", 0.0
+        next_close_check, loop_closed = LOOP_CHECK_EVERY, False
         looped, next_loop_check = False, LOOP_CHECK_EVERY       # #728: reasoning that repeats whole passages
         loop_wrap = False       # a loop closed like the budget (no effort sentence to swap)
         raw_ids = []                                    # every generated id (STRATA_DEBUG: dump raw model text)
@@ -8220,7 +8224,7 @@ class Service:
                                 self._note(n, evs, st, rate)
                                 last_print = self._progress(last_print, st=st)
                                 for ev in evs:
-                                    if self.reasoning_loop_recovery and ev.kind == "reasoning":
+                                    if (self.reasoning_loop_recovery or self.reasoning_loop_close) and ev.kind == "reasoning":
                                         reasoning_text += ev.text or ""
                                     if ev.kind in ("content", "tool_start", "tool_call"):
                                         answered = True
@@ -8250,6 +8254,19 @@ class Service:
                                             if not noted and thought >= landing[0] and ended:
                                                 note = True
                                                 break
+                                if (not raw and self.reasoning_loop_close and not loop_closed
+                                        and (parser.state == "reasoning" or getattr(parser, "reasoning_now", False))
+                                        and n >= next_close_check and parser.clean and not parser.pending
+                                        and not detok.pending()):
+                                    # The effort swap below happens once, with the loop still in the context: the thought
+                                    # that went on repeating itself ran to its budget (12,288 tokens).  One that says only
+                                    # what it already said has decided: close it, and let the model act.
+                                    next_close_check = n + LOOP_CHECK_EVERY
+                                    close_coverage = reasoning_repeat_coverage(reasoning_text, LOOP_CLOSE_WORDS)
+                                    if close_coverage >= LOOP_CLOSE_COVERAGE:
+                                        repeat_coverage = close_coverage
+                                        loop_closed = loop_wrap = wrap = True
+                                        break
                                 if (not raw and self.reasoning_loop_recovery and not recovery_count
                                         and (parser.state == "reasoning" or getattr(parser, "reasoning_now", False))
                                         and n >= next_loop_check and parser.clean and not parser.pending
@@ -8564,7 +8581,8 @@ class Service:
                         if wrap and loop_wrap:
                             loop_wrap = False
                             print(f"[strata] repeated reasoning detected at {n} tokens (coverage={repeat_coverage:.3f}) "
-                                  "and no effort sentence to swap: wrapping up the thinking (reasoning_loop_recovery)",
+                                  + ("and nothing new: closing the thinking (reasoning_loop_close)" if loop_closed else
+                                     "and no effort sentence to swap: wrapping up the thinking (reasoning_loop_recovery)"),
                                   flush=True)
                         elif wrap:
                             print(f"[strata] thinking budget reached ({reached} tokens): wrapping up the thinking"
@@ -12593,6 +12611,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
               flush=True)
         recovery = "stop"
     svc.reasoning_loop_recovery = recovery
+    svc.reasoning_loop_close = cfg.get("reasoning_loop_close") is True
     monitor_env = env if a.engine == "strata" else None
     telemetry_backend = monitor_backend(cfg, monitor_env)
     svc.gpu_index = monitored_gpu(gpu_list(cfg), monitor_env, telemetry_backend)   # the card the engine runs on (#51, #4640)
