@@ -7735,7 +7735,10 @@ class Service:
         if not key or not reasoning:
             return
         written = self.recent_reasoning.setdefault(key, [])
-        written.append((self.tok.decode(ids[-160:]), reasoning))
+        # Cereb local patch 0076: the words the reasoning opens with are the reply's, not the prompt's; left at its end
+        # they pushed the message this turn follows out of _reasoning_for's reach, and the thinking was never given back
+        ctx = self.tok.decode(ids[-160:]).removesuffix(getattr(ids, "reasoning_prefix", ""))
+        written.append((ctx, reasoning))
         del written[:-32]
         self.recent_reasoning.move_to_end(key)
         # every turn of a long agent thread keeps its thinking: a turn whose thinking was forgotten renders without it,

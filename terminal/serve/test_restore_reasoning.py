@@ -38,9 +38,9 @@ class RestoreReasoning(unittest.TestCase):
     def setUp(self):
         self.svc.recent_reasoning.clear()
 
-    def chat(self, messages, stream=False):
+    def chat(self, messages, stream=False, **more):
         req = urllib.request.Request(self.base + "/v1/chat/completions",
-                                     data=json.dumps({"messages": messages, "stream": stream}).encode(),
+                                     data=json.dumps({"messages": messages, "stream": stream, **more}).encode(),
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=30) as r:
             r.read()
@@ -54,6 +54,15 @@ class RestoreReasoning(unittest.TestCase):
                 prompt = self.chat([{"role": "user", "content": "q1"}, {"role": "assistant", "content": "the answer"},
                                     {"role": "user", "content": "q2"}], stream)
                 self.assertIn("<think>\nmy private plan\n</think>\n\nthe answer", prompt)
+
+    def test_words_put_at_the_opening_of_the_thinking_do_not_lose_it(self):
+        """Cereb local patch 0076: they end the prompt, between the turn before and the reply."""
+        words = "I go on from step 12, in the language of the question, without writing the plan again. "
+        turn = [{"role": "user", "content": "q1"}]
+        self.chat(turn, reasoning_prefix=words)
+        prompt = self.chat([*turn, {"role": "assistant", "content": "the answer"}, {"role": "user", "content": "q2"}])
+        self.assertIn("my private plan\n</think>\n\nthe answer", prompt)
+        self.assertIn(f"<think>\n{words}", prompt)
 
     def test_client_thinking_and_unknown_answers_stay(self):
         self.chat([{"role": "user", "content": "q1"}])
