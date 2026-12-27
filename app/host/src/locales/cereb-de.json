@@ -104,5 +104,11 @@
  "cereb103": "Ausgetauschte Worte",
  "cereb104": "Werkzeugergebnisse",
  "cereb105": "Noch frei",
- "cereb106": "{0} alte Werkzeugergebnisse wurden beiseitegelegt. Jedes ausgetauschte Wort ist noch da."
+ "cereb106": "{0} alte Werkzeugergebnisse wurden beiseitegelegt. Jedes ausgetauschte Wort ist noch da.",
+ "cereb107": "{0} läuft und wurde nicht von hier gestartet (ein Dienst, `strata serve` oder ein anderes Programm) und kann daher nicht für Sie gestoppt werden. Stoppen Sie es selbst und führen Sie {1} erneut aus. Es wurde nichts geändert.",
+ "cereb108": "Empfohlen · 99,9 % der Originalqualität",
+ "cereb109": "Nahezu verlustfrei · 99,8 % der Originalqualität",
+ "cereb110": "Ausgewogen · 98,7 % Qualität (~95 % in 32 GB VRAM)",
+ "cereb111": "Kompakt · passt in 32 GB VRAM",
+ "cereb112": "Empfohlen · 26,2 GiB, passt problemlos in 32 GB VRAM"
 }

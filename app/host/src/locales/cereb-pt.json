@@ -104,5 +104,11 @@
  "cereb103": "Palavras trocadas",
  "cereb104": "Resultados de ferramentas",
  "cereb105": "Ainda livre",
- "cereb106": "{0} resultados antigos de ferramentas foram postos de lado. Cada palavra trocada continua lá."
+ "cereb106": "{0} resultados antigos de ferramentas foram postos de lado. Cada palavra trocada continua lá.",
+ "cereb107": "{0} está em serviço e não foi iniciado a partir daqui (um serviço, `strata serve` ou outro programa), por isso não pode ser parado por si. Pare-o e execute {1} novamente. Nada foi alterado.",
+ "cereb108": "Recomendado · 99,9% da qualidade original",
+ "cereb109": "Quase sem perdas · 99,8% da qualidade original",
+ "cereb110": "Equilibrado · 98,7% de qualidade (~95% em 32 GB de VRAM)",
+ "cereb111": "Compacto · cabe em 32 GB de VRAM",
+ "cereb112": "Recomendado · 26,2 GiB, cabe facilmente em 32 GB de VRAM"
 }

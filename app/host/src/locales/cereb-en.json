@@ -104,5 +104,11 @@
  "cereb103": "Words exchanged",
  "cereb104": "Tool results",
  "cereb105": "Still free",
- "cereb106": "{0} old tool results were set aside. Every word exchanged is still there."
+ "cereb106": "{0} old tool results were set aside. Every word exchanged is still there.",
+ "cereb107": "{0} is serving, and Strata did not start it from here (a service, `strata serve` or another program), so it cannot be stopped for you. Stop it yourself, then run {1} again. Nothing was changed.",
+ "cereb108": "Recommended · 99.9% base quality",
+ "cereb109": "Near-lossless · 99.8% base quality",
+ "cereb110": "Balanced · 98.7% quality (~95% in 32 GB VRAM)",
+ "cereb111": "Compact · fits 32 GB VRAM",
+ "cereb112": "Recommended · 26.2 GiB, fits 32 GB VRAM easily"
 }
