@@ -10,8 +10,8 @@ const catalogs = Object.fromEntries(await Promise.all(languages.map(async l => [
 const neighbours = ['en', 'tune-en', 'fix-en', 'gui-en', 'sav-en', 'ui-en'].map(async name => JSON.parse(await readFile(`src/locales/${name}.json`, 'utf8')));
 const merged = Object.assign({}, ...(await Promise.all(neighbours)));
 const slots = text => [...text.matchAll(/\{\d+\}/g)].map(m => m[0]).sort();
-const compiled = await build({ stdin: { contents: "export * from './src/lib/i18n';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.json': 'json' } });
-const { tr, setTranslationLanguage, loadCatalog } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
+const compiled = await build({ stdin: { contents: "export * from './src/lib/i18n'; export * from './src/lib/cereb-name';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.json': 'json' } });
+const { tr, setTranslationLanguage, loadCatalog, cerebName } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
 for (const l of ['zh', 'ja', 'de', 'es', 'ru', 'pt', 'ko', 'fr', 'he']) await loadCatalog(l);  // the non-English catalogs load on first use (src/lib/i18n.ts loadCatalog); load them before the first tr()
 
 test('every language has every damaged-chat string with the same slots and no empty text', () => {
@@ -31,7 +31,7 @@ test('the damaged-chat ids and texts do not collide with the catalogs they are m
   }
   for (const l of languages) {
     setTranslationLanguage(l);
-    for (const [id, text] of Object.entries(catalogs.en)) assert.equal(tr(text), catalogs[l][id], `${l}:${id}`);
+    for (const [id, text] of Object.entries(catalogs.en)) assert.equal(tr(text), cerebName(catalogs[l][id]), `${l}:${id}`);
   }
   setTranslationLanguage('ru');
   assert.equal(tr('Delete {0}.json'.replace('{0}', 's_9ab1cd')), catalogs.ru.dmg05.replace('{0}', 's_9ab1cd'));

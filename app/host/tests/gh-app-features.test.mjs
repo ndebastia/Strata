@@ -12,7 +12,7 @@ import { addEnergy, energyWh } from '../server/energy-meter.mjs';
 import { cleanPrefs, readShellPrefs, writeShellPrefs, parsePortNotice, createShellNotifier, validPort, DEFAULTS } from '../server/shell-prefs.mjs';
 import { parseNvidiaReadings } from '../server/device-probes.mjs';
 
-const compiled = await build({ stdin: { contents: "export * from './src/lib/attention'; export * from './src/lib/i18n';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.json': 'json' } });
+const compiled = await build({ stdin: { contents: "export * from './src/lib/attention'; export * from './src/lib/i18n'; export * from './src/lib/cereb-name';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.json': 'json' } });
 const A = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
 for (const l of ['zh', 'ja', 'de', 'es', 'ru', 'pt', 'ko', 'fr', 'he']) await A.loadCatalog(l);  // the non-English catalogs load on first use (src/lib/i18n.ts loadCatalog); load them before the first tr()
 
@@ -140,7 +140,7 @@ test('approval notifications: shell first, the page second, nothing when off or 
   assert.match(A.approvalNotice('write_file').body, /write_file/);
   assert.notEqual(A.approvalNotice('write_file').title, 'Strata needs your answer');
   A.setTranslationLanguage('en');
-  assert.equal(A.approvalNotice('').body, 'The assistant wants to use a tool. Open Strata to approve or deny.');
+  assert.equal(A.approvalNotice('').body, 'The assistant wants to use a tool. Open Cereb to approve or deny.');
 });
 
 test('every new string exists in all eight languages with the same slots, and does not collide with another catalog', async () => {
@@ -165,7 +165,7 @@ test('every new string exists in all eight languages with the same slots, and do
     A.setTranslationLanguage(l);
     assert.equal(A.tr('Energy since start'), gh[l].gh01, l);
     assert.equal(A.tr('Port {0} is used by another program, so Strata started on port {1}. Chats and settings saved on port {0} are not shown until Strata can use it again. Close the other program and restart Strata.', [47831, 51234]),
-      gh[l][busyId].replaceAll('{0}', '47831').replaceAll('{1}', '51234'), l);
+      A.cerebName(gh[l][busyId]).replaceAll('{0}', '47831').replaceAll('{1}', '51234'), l);
   }
   A.setTranslationLanguage('en');
 });
