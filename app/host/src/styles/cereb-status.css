@@ -1,0 +1,50 @@
+/* Cereb (patch 0084): a state reads by its colour, on every surface: green runs, amber moves or was stopped on
+   purpose, red is missing or failed. The glass theme, loaded after, turns every accent into ink: `html` in front of each
+   rule makes these win without being last. */
+:root {
+  --st-ok: #1f9d68;
+  --st-ok-tint: #e3f6ed;
+  --st-ok-text: #14623f;
+}
+[data-theme='dark'] {
+  --st-ok: #54c99a;
+  --st-ok-tint: rgba(84, 201, 154, 0.14);
+  --st-ok-text: #7fe0b8;
+}
+html .st-pill--ok,
+html .st-badge--ok,
+html .bchip--good,
+html .request-status[data-state='done'] {
+  background: var(--st-ok-tint);
+  border-color: transparent;
+  color: var(--st-ok-text);
+}
+html .st-pill--ok .st-pill__dot { background: var(--st-ok); }
+html .st-pill--info .st-pill__dot { background: var(--st-info); }
+html .st-pill--warn .st-pill__dot { background: var(--st-warn); }
+html .st-pill--danger .st-pill__dot { background: var(--st-danger); }
+html .st-progress[data-tone='ok'] .st-progress__bar { background: var(--st-ok); }
+html .connbar[data-state='ok'] {
+  background: var(--st-ok-tint);
+  color: var(--st-ok-text);
+}
+/* The dots Strata draws in ink or blue: ready or done in green, at work or closed in amber, failed in red. */
+html .focusbar[data-state='ready'] .focusbar__dot,
+html .subagent-row[data-status='completed'] .subagent-row__dot,
+html .api-status[data-active='true'] .api-status__dot,
+html .gpuroles__fit[data-state='ok'] .gpuroles__dot { background: var(--st-ok); }
+html .enginechip[data-state='ready'] .enginechip__dot {
+  background: var(--st-ok);
+  box-shadow: 0 0 0 4px var(--st-ok-tint);
+}
+html .focusbar[data-state='busy'] .focusbar__dot,
+html .subagent-row[data-status='working'] .subagent-row__dot,
+html .agent-summary__dot[data-working='true'],
+html .agent-live-dot,
+html .api-status__dot { background: var(--st-warn); }
+html .enginechip[data-state='busy'] .enginechip__dot,
+html .enginechip[data-state='off'] .enginechip__dot {
+  background: var(--st-warn);
+  box-shadow: 0 0 0 4px var(--st-warn-tint);
+}
+html .subagent-row[data-status='failed'] .subagent-row__dot { background: var(--st-danger); }

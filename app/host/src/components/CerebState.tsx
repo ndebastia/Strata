@@ -7,6 +7,7 @@ import { gatewayUrl } from '../lib/cereb-remote';
  *
  * Three colours (operator, 2026-12-26): green when free, orange when other people are there, with
  * their count, red when a bench or a heavy cycle holds the engine, with which one. Never who.
+ * A page that lost Cereb is orange: it is coming back.
  */
 export type CerebAvailability = 'libre' | 'utilisateurs' | 'occupe' | 'maintenance' | 'absent';
 export type CerebReading = { state: CerebAvailability; why: string; users: number };
@@ -20,7 +21,7 @@ export const STATE_COLOR: Record<CerebAvailability, string> = {
     utilisateurs: ORANGE,
     occupe: RED,
     maintenance: RED,
-    absent: '#7d8698',
+    absent: ORANGE,
 };
 
 const WHY_TEXT: Record<string, string> = { banc: 'banc', traitement: 'traitement lourd' };

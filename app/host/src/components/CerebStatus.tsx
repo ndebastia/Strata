@@ -46,7 +46,7 @@ const TURN_TEXT: Record<Turn, string> = {
     ecrit: 'Écrit',
 };
 const TURN_COLOR: Record<Turn, string> = {
-    pret: '#7d8698',
+    pret: '#54c99a',
     reflexion: '#8b9dff',
     outil: '#e0b050',
     ecrit: '#54c99a',

@@ -92,7 +92,7 @@ export function PanelHead({ title, sub, right, icon, }: {
 /* -------------------------------------------------------------------- pill */
 export function Pill({ children, tone = 'plain', dot, badge, className, }: {
     children: ReactNode;
-    tone?: 'plain' | 'accent' | 'info' | 'warn' | 'danger';
+    tone?: 'plain' | 'accent' | 'ok' | 'info' | 'warn' | 'danger';
     dot?: boolean;
     /** `badge` renders the 24px badge treatment instead of the 30px status pill. */
     badge?: boolean;
@@ -101,6 +101,7 @@ export function Pill({ children, tone = 'plain', dot, badge, className, }: {
     const toneClass = {
         plain: undefined,
         accent: badge ? 'st-badge--generating' : 'st-pill--accent',
+        ok: badge ? 'st-badge--ok' : 'st-pill--ok',
         info: badge ? 'st-badge--reading' : 'st-pill--info',
         warn: badge ? 'st-badge--queued' : 'st-pill--warn',
         danger: badge ? 'st-badge--error' : 'st-pill--danger',
@@ -113,7 +114,7 @@ export function Pill({ children, tone = 'plain', dot, badge, className, }: {
 /* --------------------------------------------------------------------- bar */
 export function Bar({ value, tone = 'accent', size, indeterminate, label = 'Progress', }: {
     value: number;
-    tone?: 'accent' | 'info' | 'warn' | 'danger';
+    tone?: 'accent' | 'ok' | 'info' | 'warn' | 'danger';
     size?: 'sm' | 'lg';
     indeterminate?: boolean;
     label?: string;

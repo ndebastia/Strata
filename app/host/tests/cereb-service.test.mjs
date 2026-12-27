@@ -1,6 +1,6 @@
 /* Cereb patch 0081: the stack as a manual service, for the operator's own host alone. */
 import { test } from 'node:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
@@ -71,4 +71,15 @@ test('the line says what is late while Cereb starts, and nothing while all is we
   assert.equal(serviceLine(null, 100), '');
   assert.deepEqual([offered('veille')[0], offered('marche')[0], offered('partiel')[0]], ['demarrer', 'veille', 'demarrer']);
   assert.deepEqual([pollMs(null), pollMs({ phase: 'demarrage' })], [10000, 2000]);
+});
+
+test('green, amber and red each have their colour in both themes, dots included', () => {
+  const css = readFileSync(new URL('../src/styles/cereb-status.css', import.meta.url), 'utf8');
+  const pill = readFileSync(new URL('../src/components/ui.tsx', import.meta.url), 'utf8');
+  assert.equal(css.match(/--st-ok:/g).length, 2);
+  for (const tone of ['ok', 'warn', 'danger']) {
+    assert.match(css, new RegExp(`html \\.st-pill--${tone} \\.st-pill__dot`));
+    assert.match(pill, new RegExp(`'st-pill--${tone}'`));
+  }
+  assert.ok(!/^\.(st-|connbar|focusbar|subagent|api-|gpuroles|enginechip|agent-)/m.test(css), 'without html in front, the glass theme loaded after turns green into ink');
 });

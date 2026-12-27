@@ -215,7 +215,7 @@ function Sessions({ view, limit, open, onMore, onOpen }: {
                             <span>{txt(session.source)}</span>
                             <span style={{ opacity: 0.7 }}>{txt(session.exchanges)} échange(s)</span>
                             <span style={{ flex: 1 }} />
-                            {session.summary ? <Pill tone="accent" badge>résumée</Pill> : <Pill badge>sans résumé</Pill>}
+                            {session.summary ? <Pill tone="ok" badge>résumée</Pill> : <Pill badge>sans résumé</Pill>}
                             <Btn size="sm" variant="ghost" onClick={() => onOpen(id)}>{opened ? 'refermer' : 'ouvrir'}</Btn>
                         </div>
                         {session.summary ? (
@@ -296,7 +296,7 @@ function MemoryComponents({ view }: { view: Json | null }) {
                                     <td style={mono}>{truncate(txt(row.key), 20)}</td>
                                     <td title={txt(row.value)}>{truncate(txt(row.value), 80)}</td>
                                     <td style={{ ...dim, fontSize: 10 }}>{truncate(sources.join(', '), 40)}</td>
-                                    <td>{row.conflicted === true ? <Pill tone="warn" badge>conflit</Pill> : <Pill tone="plain" badge>ok</Pill>}</td>
+                                    <td>{row.conflicted === true ? <Pill tone="warn" badge>conflit</Pill> : <Pill tone="ok" badge>ok</Pill>}</td>
                                 </tr>
                             );
                         })}

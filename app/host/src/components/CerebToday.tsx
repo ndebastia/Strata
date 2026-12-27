@@ -58,7 +58,7 @@ function GoalsAgenda({ goals, agenda }: { goals: Json | null; agenda: Json | nul
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 <Chip label="ouverts" value={txt(goals?.open ?? open.length)} tone="#6aa6ff" tip={`${txt(goals?.reached ?? 0)} atteints · ${txt(goals?.abandoned ?? 0)} abandonnés`} />
-                <Chip label="pour vous" value={txt(goals?.for_operator ?? 0)} tone={num(goals?.for_operator) ? '#e8a94c' : '#7d8698'} tip="buts en attente d'une décision ou d'une action de l'opérateur" />
+                <Chip label="pour vous" value={txt(goals?.for_operator ?? 0)} tone={num(goals?.for_operator) ? '#e8a94c' : '#54c99a'} tip="buts en attente d'une décision ou d'une action de l'opérateur" />
                 <Chip label="en attente" value={txt(goals?.waiting ?? waiting.length)} tone="#a18cff" tip="buts différés par Cereb (raison et proposition dans Tâches · Planning)" />
                 <span style={{ flex: 1 }} />
                 <a href="#/tasks?view=schedule" style={{ ...dim, textDecoration: 'underline' }}>Tout voir dans Tâches · Planning</a>

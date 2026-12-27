@@ -29,7 +29,7 @@ export function paceTile(pace: unknown): PaceTile {
     const reading = asObj(view.reading);
     const held = level === 'retenu';
     const value = view.suspended === true ? 'suspendu' : held ? CAUSE[String(view.cause ?? '')] ?? 'retenu' : level === 'plein' ? 'plein' : 'inconnu';
-    const tone = view.suspended === true || value === 'inconnu' ? '#7d8698' : held ? '#e8a94c' : '#54c99a';
+    const tone = level === 'plein' && view.suspended !== true ? '#54c99a' : '#e8a94c';
     const share = figure(today.share);
     const holds = figure(today.holds) ?? 0;
     const day = share === null ? "aucune lecture aujourd'hui"

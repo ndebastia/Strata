@@ -2,7 +2,7 @@
  * Cereb (patch 0081): the stack as a manual service, commanded from the desktop window and the administration page (:8791) only.
  * The host answers 404 where it commands nothing; the page then draws nothing.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from './client';
 import { isDaily } from './cereb-remote';
 
@@ -42,26 +42,43 @@ export function offered(phase: Phase): Verb[] {
 /** Read often while something changes, seldom otherwise. */
 export const pollMs = (state: ServiceState | null): number => (state && ['demarrage', 'arret'].includes(state.phase) ? 2000 : 10000);
 
+/**
+ * One reading for the whole page. The line across the top and the card each read on their own clock: for some
+ * seconds one said "arrêté" and offered to start what the other showed starting (2026-12-27).
+ */
+const drawn = new Set<() => void>();
+let shared: ServiceState | null = null;
+let readAt = 0;
+let turn = 0;
+let timer: number | undefined;
+let nobody = false;
+
+async function read(): Promise<void> {
+  const mine = ++turn;
+  window.clearTimeout(timer);
+  if (document.visibilityState !== 'hidden') {
+    try { const said = await api.get<ServiceState>('/api/service'); if (mine === turn) shared = said; }
+    catch (failure) { if ((failure as { status?: number }).status === 404) { nobody = true; shared = null; } }
+    // An older answer, overtaken by the reading a command asked for, draws nothing and plans nothing.
+    if (mine !== turn) return;
+    readAt = Date.now() / 1000;
+    drawn.forEach(draw => draw());
+  }
+  if (drawn.size && !nobody) timer = window.setTimeout(() => { void read(); }, pollMs(shared));
+}
+
+const reload = (): void => { void read(); };
+
 export function useService(): { state: ServiceState | null; now: number; reload: () => void } {
-  const [state, setState] = useState<ServiceState | null>(null);
-  const [now, setNow] = useState(() => Date.now() / 1000);
-  const [absent, setAbsent] = useState(() => isDaily());
-  const [turn, setTurn] = useState(0);
-  const every = pollMs(state);
+  const [, redraw] = useState(0);
   useEffect(() => {
-    if (absent) return undefined;
-    let alive = true;
-    const read = async () => {
-      if (document.visibilityState === 'hidden') return;
-      try { const said = await api.get<ServiceState>('/api/service'); if (alive) { setState(said); setNow(Date.now() / 1000); } }
-      catch (failure) { if (alive && (failure as { status?: number }).status === 404) setAbsent(true); }
-    };
-    void read();
-    const timer = window.setInterval(() => { void read(); }, every);
-    return () => { alive = false; window.clearInterval(timer); };
-  }, [absent, every, turn]);
-  const reload = useCallback(() => setTurn(n => n + 1), []);
-  return { state: absent ? null : state, now, reload };
+    if (nobody || isDaily()) return undefined;
+    const draw = () => redraw(n => n + 1);
+    drawn.add(draw);
+    if (drawn.size === 1) void read();
+    return () => { drawn.delete(draw); if (!drawn.size) window.clearTimeout(timer); };
+  }, []);
+  return { state: shared, now: readAt, reload };
 }
 
 export const command = (verb: Verb, force = false): Promise<Answer> => api.post<Answer>('/api/service', { verb, force });

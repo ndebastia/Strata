@@ -7,6 +7,7 @@ import { stackStatus, type Tone, type WatchItem, watchItems } from '../lib/cereb
 import { asObj, card, getJsonRetry, type Json, Notice, useAction, useRoute } from '../components/CerebKit';
 import { openCerebSettings } from '../components/SettingsCereb';
 import { CerebServiceCard } from '../components/CerebService';
+import { PHASE_TEXT, useService } from '../lib/cereb-service';
 import { CerebToday } from '../components/CerebToday';
 import { CerebMemory } from '../components/CerebMemory';
 import { CerebProgress } from '../components/CerebProgress';
@@ -38,7 +39,7 @@ function tabOf(query: URLSearchParams, fallback: TabKey): TabKey {
     return wanted && TAB_KEYS.includes(wanted) ? (wanted as TabKey) : fallback;
 }
 
-const TONE_PILL: Record<Tone, 'accent' | 'warn' | 'danger'> = { ok: 'accent', warn: 'warn', danger: 'danger' };
+const TONE_PILL: Record<Tone, Tone> = { ok: 'ok', warn: 'warn', danger: 'danger' };
 
 /** A failed read is `{ unreachable: true }` (useRoute): the status line then says so instead of reading an empty payload. */
 const reached = (view: Json | null): Json | null => (view && view.unreachable ? null : view);
@@ -64,7 +65,9 @@ export function CerebScreen() {
 
     const state = reached(stateView);
     const goals = reached(goalsView);
-    const status = stackStatus(state, safety, goals);
+    const { state: service } = useService();
+    const moving = service !== null && ['veille', 'demarrage', 'arret'].includes(service.phase);
+    const status = stackStatus(state, safety, goals, moving ? PHASE_TEXT[service.phase] : '');
     const items = watchItems(state, safety, goals);
     const working = asObj(state?.mode).worker === true;
 
@@ -97,9 +100,9 @@ export function CerebScreen() {
             )}>
             <Notice text={notice} />
             {isDaily() ? null : <CerebServiceCard />}
-            {stateView !== null && state === null ? (
+            {stateView !== null && state === null && !moving ? (
                 <div style={{ marginBottom: 10 }}>
-                    <ErrorNotice message="Passerelle indisponible (8012)." next="Démarrer la pile (tâche Cereb: start), puis réessayer." onRetry={reloadState} />
+                    <ErrorNotice message="Passerelle indisponible (8012)." next="Démarrer Cereb depuis l’application, le terminal ou l’administration (:8791), puis réessayer." onRetry={reloadState} />
                 </div>
             ) : null}
             {items.length ? (

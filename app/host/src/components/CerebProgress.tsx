@@ -224,7 +224,7 @@ function Strategies({ view }: { view: Json | null }) {
                             <td title={txt(entry.text)}>{truncate(txt(entry.text), 160)}</td>
                             <td style={mono}>{txt(entry.source)} · {txt(entry.scope)}</td>
                             <td className="num" style={mono}>{txt(entry.uses)}</td>
-                            <td>{entry.retired === true ? <Pill tone="warn" badge>retirée</Pill> : entry.validated === true ? <Pill tone="accent" badge>validée</Pill> : <Pill tone="plain" badge>active</Pill>}</td>
+                            <td>{entry.retired === true ? <Pill tone="warn" badge>retirée</Pill> : entry.validated === true ? <Pill tone="ok" badge>validée</Pill> : <Pill tone="plain" badge>active</Pill>}</td>
                         </tr>
                     ))}
                 </tbody>

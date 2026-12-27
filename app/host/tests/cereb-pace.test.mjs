@@ -23,7 +23,7 @@ test('a hold names its cause in the operator\'s words', () => {
 test('a suspended mechanism and a missing reading are said, never shown as full pace', () => {
   assert.equal(paceTile({ level: 'plein', suspended: true, reading, days: { today } }).value, 'suspendu');
   const none = paceTile(undefined);
-  assert.deepEqual([none.value, none.tone], ['inconnu', '#7d8698']);
+  assert.deepEqual([none.value, none.tone], ['inconnu', '#e8a94c']);
   assert.equal(none.sub, "aucune lecture aujourd'hui · mémoire libre ? Gio, plancher du cache ? Gio");
 });
 

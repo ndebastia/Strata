@@ -65,22 +65,24 @@ export const dim: CSSProperties = { fontSize: 12, opacity: 0.72 };
 export const mono: CSSProperties = { fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', fontSize: 11, whiteSpace: 'pre-wrap', wordBreak: 'break-word' };
 
 /** The kit's pill tones, from the screen's one status palette. */
-export type PillTone = 'plain' | 'accent' | 'info' | 'warn' | 'danger';
+export type PillTone = 'plain' | 'accent' | 'ok' | 'info' | 'warn' | 'danger';
 export function pillTone(color: string): PillTone {
-    if (color.startsWith('#54c99a') || color.startsWith('#a18cff')) return 'accent';
+    if (color.startsWith('#54c99a')) return 'ok';
+    if (color.startsWith('#a18cff')) return 'accent';
     if (color.startsWith('#e8a94c')) return 'warn';
     if (color.startsWith('#ff8a8a')) return 'danger';
     if (color.startsWith('#6aa6ff') || color.startsWith('#8b9cf7')) return 'info';
     return 'plain';
 }
 /** `Bar` takes a tone name, not a colour. */
-export function barTone(color: string): 'accent' | 'info' | 'warn' | 'danger' {
+export function barTone(color: string): 'accent' | 'ok' | 'info' | 'warn' | 'danger' {
     const tone = pillTone(color);
     return tone === 'plain' ? 'accent' : tone;
 }
 /** A status colour from the screen's palette, as the kit's readable text token. */
 export function textTone(color: string): string {
     const tone = pillTone(color);
+    if (tone === 'ok') return 'var(--st-ok-text)';
     if (tone === 'accent') return 'var(--st-accent-text)';
     if (tone === 'warn') return 'var(--st-warn-text)';
     if (tone === 'danger') return 'var(--st-danger-text)';
@@ -148,7 +150,7 @@ export function verdictText(verdict: string): string {
 
 /** The same verdict as a kit pill tone (`Pill` owns the tint and the contrast). */
 export function verdictPill(verdict: string): PillTone {
-    if (verdict === 'mieux') return 'accent';
+    if (verdict === 'mieux') return 'ok';
     if (verdict === 'moins bien') return 'danger';
     if (verdict === 'mixte') return 'warn';
     if (verdict === 'premiere mesure') return 'info';
@@ -188,7 +190,7 @@ export function spanText(seconds: number | null): string {
     return `${(seconds / 3600).toFixed(1).replace('.', ',')} h`;
 }
 
-export const PROGRESSION_VERDICT: Record<string, PillTone> = { adopter: 'accent', "garder a l'essai": 'info', rejeter: 'danger' };
+export const PROGRESSION_VERDICT: Record<string, PillTone> = { adopter: 'ok', "garder a l'essai": 'info', rejeter: 'danger' };
 
 export const VERDICT_TEXT: Record<string, string> = {
     mieux: 'mieux',

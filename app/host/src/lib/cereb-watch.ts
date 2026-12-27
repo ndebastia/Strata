@@ -56,14 +56,18 @@ function outages(state: Json | null): { text: string; details: string[] } | null
     return { text: `${rows.length} pannes : ${rows.map(row => row.name).join(', ')}`, details: rows.map(row => row.read).filter(Boolean) };
 }
 
-/** The headline of the screen: the first problem met (gateway, engine, refusals, embeddings, a recorded outage), else "tout va bien". */
-export function stackStatus(state: Json | null, safety: Json | null, goals: Json | null): StackStatus {
+/**
+ * The headline of the screen: the first problem met (gateway, engine, refusals, embeddings, a recorded outage), else "tout va bien".
+ * `service` is what the operator's own command is doing (stopped, starting, stopping): what does not answer then is not an outage.
+ */
+export function stackStatus(state: Json | null, safety: Json | null, goals: Json | null, service = ''): StackStatus {
     const memory = asObj(state?.memory);
     const details: string[] = [];
     if (goals) details.push(plural(count(goals.open), 'but actif', 'buts actifs'));
     if (state) details.push(plural(count(memory.experience), 'expérience', 'expériences'));
     if (asObj(asObj(asObj(state?.senses).vision).publisher).on === true) details.push('caméra ouverte');
     const waiting = pending(safety);
+    if (service) return { tone: 'warn', text: service, details };
     if (!state) return { tone: 'danger', text: 'passerelle injoignable', details };
     if (asObj(state.mode).gateway === false) return { tone: 'danger', text: 'passerelle hors service', details };
     if (asObj(state.engine).ready !== true) return { tone: 'warn', text: 'moteur muet', details };

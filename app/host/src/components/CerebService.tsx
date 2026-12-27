@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/client';
 import { command, offered, PART_LABEL, PART_TEXT, PHASE_TEXT, serviceLine, useService, type PartState, type Phase, type Verb } from '../lib/cereb-service';
 import { Btn, Dialog, Pill, Select } from './ui';
@@ -20,8 +20,10 @@ const CONFIRM: Partial<Record<Verb, string>> = {
   redemarrer: 'Une réponse en cours sera coupée. Cereb revient en une minute environ.',
   arreter: 'Tout s’arrête, cette page comprise. Pour redémarrer : l’icône Cereb du bureau, ou la commande cereb.',
 };
-const PHASE_TONE: Record<Phase, 'accent' | 'warn' | 'plain'> = { marche: 'accent', demarrage: 'warn', arret: 'warn', partiel: 'warn', veille: 'plain' };
-const PART_TONE: Record<PartState, 'accent' | 'warn' | 'plain'> = { marche: 'accent', charge: 'warn', absent: 'warn', arrete: 'plain' };
+/** Green runs, amber moves or was stopped on purpose, red is missing while nothing brings it. */
+type Light = 'ok' | 'warn' | 'danger';
+const PHASE_TONE: Record<Phase, Light> = { marche: 'ok', demarrage: 'warn', arret: 'warn', partiel: 'danger', veille: 'warn' };
+const partTone = (part: PartState, phase: Phase): Light => (part === 'marche' ? 'ok' : part === 'absent' && phase === 'partiel' ? 'danger' : 'warn');
 
 /** Ask before anything that stops, name the bench that would be cut, then run the verb. */
 function useCommand(reload: () => void) {
@@ -44,14 +46,31 @@ function useCommand(reload: () => void) {
   return { busy, problem, dialog, ask: (verb: Verb) => { if (CONFIRM[verb]) setAsked({ verb }); else void send(verb); } };
 }
 
+/** Whether Cereb has just come back whole: said in green for six seconds, so that a start ends with an answer. */
+function useBack(phase: Phase | undefined): boolean {
+  const before = useRef(phase);
+  const [back, setBack] = useState(false);
+  useEffect(() => {
+    const returned = phase === 'marche' && before.current !== undefined && before.current !== 'marche';
+    before.current = phase;
+    setBack(returned);
+    if (!returned) return undefined;
+    const timer = window.setTimeout(() => setBack(false), 6000);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+  return back;
+}
+
 /** The line across the top while Cereb is not whole. */
 export function CerebServiceBar() {
   const { state, now, reload } = useService();
   const { busy, problem, dialog, ask } = useCommand(reload);
+  const back = useBack(state?.phase);
   const line = serviceLine(state, now);
+  if (!line && back) return <div className="connbar" data-state="ok" role="status"><span className="connbar__dot" /><span className="connbar__text">{PHASE_TEXT.marche}.</span></div>;
   if (!line || !state) return null;
   const starts = state.phase === 'veille' || state.phase === 'partiel';
-  return <div className="connbar" data-state="connecting" role="status">
+  return <div className="connbar" data-state={problem || state.phase === 'partiel' ? 'offline' : 'connecting'} role="status">
     <span className="connbar__dot" /><span className="connbar__text">{problem || line}</span>
     {starts ? <Btn size="sm" disabled={busy} title={VERB_TIP.demarrer} onClick={() => ask('demarrer')}>Démarrer</Btn> : null}{dialog}
   </div>;
@@ -95,7 +114,7 @@ export function CerebServiceCard() {
       {offered(state.phase).map((verb, index) => <Btn key={verb} size="sm" variant={index ? 'secondary' : 'primary'} disabled={busy} title={VERB_TIP[verb]} onClick={() => ask(verb)}>{VERB_TEXT[verb]}</Btn>)}
     </div>
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0 0' }}>
-      {state.parts.map(part => <Pill key={part.name} tone={PART_TONE[part.state]} dot>{PART_LABEL[part.name] ?? part.label} : {PART_TEXT[part.state]}</Pill>)}
+      {state.parts.map(part => <Pill key={part.name} tone={partTone(part.state, state.phase)} dot>{PART_LABEL[part.name] ?? part.label} : {PART_TEXT[part.state]}</Pill>)}
       {state.bench ? <Pill tone="warn" dot>Un banc mesure : {state.bench}</Pill> : null}
     </div>
     {line && state.phase === 'demarrage' ? <p className="small muted" style={{ margin: '8px 0 0' }}>{line}</p> : null}

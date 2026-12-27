@@ -72,7 +72,7 @@ export function ImageParams() {
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                {model ? <Pill tone="accent" dot>{model}</Pill> : model === null ? <Pill tone="warn" dot>aucun modèle d'image servi</Pill> : <Pill>lecture du moteur…</Pill>}
+                {model ? <Pill tone="ok" dot>{model}</Pill> : model === null ? <Pill tone="warn" dot>aucun modèle d'image servi</Pill> : <Pill>lecture du moteur…</Pill>}
                 <Chip label="taille" value="1024x1024" tip="par défaut ; la demande peut en donner une autre (multiples de 32, 256 à 2048)" />
                 <Chip label="étapes" value="8" tip="le calendrier propre du modèle ; 50 au plus" />
                 <Chip label="copie" value="data/images/" tip="chaque image est aussi gardée sur le disque, pour qu'un tour suivant l'ouvre" />
@@ -257,7 +257,7 @@ export function TurnTable({ turns: raw }: { turns: Json[] }) {
                         <td className="num" style={mono}>{txt(turn.tokens)}</td>
                         <td style={mono}>{turn.failed
                             ? <Pill tone="danger" badge>échec</Pill>
-                            : turn.bench ? <Pill tone="plain" badge>{turnKind(turn).badge}</Pill> : <Pill tone="accent" badge>servi</Pill>}</td>
+                            : turn.bench ? <Pill tone="plain" badge>{turnKind(turn).badge}</Pill> : <Pill tone="ok" badge>servi</Pill>}</td>
                         <td>{turn.bench ? <span style={dim}>—</span> : <Thumbs decisions={asArr<string>(turn.decisions)} />}</td>
                     </tr>
                 ))}
@@ -658,7 +658,7 @@ export function SafetyView({ view, busy, onGrant, onRevoke, onDismiss }: { view:
                                         <td style={mono}>
                                             {refused
                                                 ? <Pill tone="danger" badge>refus loi {txt(row.law)} ({txt(row.rule)})</Pill>
-                                                : <Pill tone="accent" badge>{row.rule === 'mandat' ? 'autorisé (mandat)' : row.rule === 'permanent' ? 'autorisé (permanent)' : 'autorisé'}</Pill>}
+                                                : <Pill tone="ok" badge>{row.rule === 'mandat' ? 'autorisé (mandat)' : row.rule === 'permanent' ? 'autorisé (permanent)' : 'autorisé'}</Pill>}
                                             {refused && row.applied ? ' · audit : laissé passer' : ''}
                                         </td>
                                         <td style={mono} title={JSON.stringify(row.args ?? {})}>
@@ -956,7 +956,7 @@ export const ORIGIN_TIP: Record<string, string> = {
     banc: 'bancs et évaluations, jamais écrits en mémoire',
 };
 export const MECHANISM_STATUS: Record<string, { text: string; tone: PillTone }> = {
-    adopte: { text: 'adopté', tone: 'accent' },
+    adopte: { text: 'adopté', tone: 'ok' },
     essai: { text: 'à l’essai', tone: 'info' },
     retire: { text: 'retiré', tone: 'warn' },
 };
@@ -1030,7 +1030,7 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
                 <Tile
                     label="Opérateur"
                     value={away === null ? 'inconnu' : away < 60 ? 'présent' : `absent ${clock(away)}`}
-                    tone={away === null ? '#7d8698' : open ? '#e8a94c' : '#54c99a'}
+                    tone={away === null || open ? '#e8a94c' : '#54c99a'}
                     sub={`cycles lourds ${open === null || open === undefined ? 'non déterminés' : open ? 'ouverts' : 'fermés'} · seuil ${clock(num(absence.threshold_s))} · nuit ${txt(absence.night_hours)} h`}
                     title={away === null
                         ? "aucun tour de l'opérateur depuis le démarrage de la passerelle : l'absence n'est pas encore mesurable"
@@ -1049,7 +1049,7 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
                 <Tile
                     label="Juge de progression"
                     value={verdictText(verdict) || 'jamais statué'}
-                    tone={verdict === 'adopter' ? '#54c99a' : verdict === 'rejeter' ? '#ff8a8a' : '#7d8698'}
+                    tone={verdict === 'adopter' ? '#54c99a' : verdict === 'rejeter' ? '#ff8a8a' : '#e8a94c'}
                     sub={verdict
                         ? `banque de stratégies ${ruling.on === true ? 'allumée' : 'éteinte'} · e = ${fixed(num(ruling.e_value), 2)} (seuil ${fixed(num(ruling.alpha) ? 1 / (num(ruling.alpha) as number) : null, 0)}) · ${txt(ruling.nights)} passage(s) · Δ ${fixed(num(ruling.delta), 3)}${ci.length === 2 ? ` [${fixed(ci[0], 3)} ; ${fixed(ci[1], 3)}]` : ''}`
                         : 'premier passage la nuit, ou après 30 min d’absence'}
@@ -1058,7 +1058,7 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
                 <Tile
                     label="Réglage moteur"
                     value={TUNE_TEXT[tuneState] ?? (tuneState || '—')}
-                    tone={tuneState === 'fresh' ? '#54c99a' : tuneState === 'soft' || tuneState === 'hard' || tuneState === 'aucun' ? '#e8a94c' : '#7d8698'}
+                    tone={tuneState === 'fresh' ? '#54c99a' : '#e8a94c'}
                     sub={reasons.length ? reasons.map(tuneReason).join(' · ')
                         : tune.preset ? `${txt(tune.preset)} · ${fixed(num(tune.decode_tok_s), 0)} tok/s · gain ${fixed(num(tune.gain_pct), 1)} % · ${stamp(tune.created_ts)}`
                             : view.tuning === undefined ? 'passerelle antérieure à cette mesure' : txt(tune.profile) || 'aucune run config'}
@@ -1322,7 +1322,7 @@ export function BenchView({ view, reload = 0 }: { view: Json | null; reload?: nu
         if (txt(report.schema) !== 'report-v1') return null;
         const valid = report.valid === true;
         const count = asArr<string>(report.problems).length;
-        return <Pill tone={valid ? 'accent' : 'danger'} badge>{valid ? 'report-v1 valide' : `report-v1 invalide (${count})`}</Pill>;
+        return <Pill tone={valid ? 'ok' : 'danger'} badge>{valid ? 'report-v1 valide' : `report-v1 invalide (${count})`}</Pill>;
     };
     const probe = (report: Json): string => [txt(report.path), problems(report)].filter(Boolean).join('\n');
     return (
@@ -1364,8 +1364,8 @@ export function BenchView({ view, reload = 0 }: { view: Json | null; reload?: nu
                                             <td>{txt(entry.n ?? '—')}</td>
                                             <td>{delta === null ? '—' : `${delta >= 0 ? '+' : ''}${fixed(delta, 2)} s`}</td>
                                             <td style={mono}>{ciText}</td>
-                                            <td><Pill tone={entry.passed_ok === true ? 'accent' : 'danger'} badge>{entry.passed_ok === true ? 'ok' : 'KO'}</Pill></td>
-                                            <td><Pill tone={entry.duration_ok === true ? 'accent' : 'danger'} badge>{entry.duration_ok === true ? 'ok' : 'KO'}</Pill></td>
+                                            <td><Pill tone={entry.passed_ok === true ? 'ok' : 'danger'} badge>{entry.passed_ok === true ? 'ok' : 'KO'}</Pill></td>
+                                            <td><Pill tone={entry.duration_ok === true ? 'ok' : 'danger'} badge>{entry.duration_ok === true ? 'ok' : 'KO'}</Pill></td>
                                         </tr>
                                     );
                                 })}
@@ -1427,7 +1427,7 @@ export function IdleState({ view }: { view: Json | null }) {
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 11 }}>
-                <Pill tone={live.busy ? 'warn' : 'info'} badge>{live.busy ? 'appel en cours' : 'au repos'}</Pill>
+                <Pill tone={live.busy ? 'warn' : 'ok'} badge>{live.busy ? 'appel en cours' : 'au repos'}</Pill>
                 <span style={dim}>dernier cycle {age === null ? '—' : spanText(age)}{nextIn !== null ? ` · prochain dans ${spanText(nextIn)}` : ''}{cycle !== null ? ` · cadence ${spanText(cycle)}` : ''}</span>
                 {Object.keys(plan).length ? <span style={{ ...mono, fontSize: 10 }}>plan {txt(plan.next ?? 0)}/{txt(plan.total ?? 0)}</span> : null}
                 {status.last_event ? <span style={{ ...mono, fontSize: 10, opacity: 0.7 }}>{txt(status.last_event)}</span> : null}
@@ -1666,7 +1666,7 @@ function BenchRow() {
  * computer only; inviting or forgetting someone stays at the command line, where they see what is written (docs/ACCES-INVITES.md).
  */
 const INSTANCE_TEXT: Record<string, [string, PillTone]> = {
-    ok: ['ouverte', 'accent'], panne: ['en panne, relance en cours', 'warn'], arrete: ['arrêtée', 'warn'], fermee: ['fermée', 'plain'],
+    ok: ['ouverte', 'ok'], panne: ['en panne, relance en cours', 'danger'], arrete: ['arrêtée', 'warn'], fermee: ['fermée', 'warn'],
 };
 const STEP_TEXT: Record<string, string> = { ouverture: 'ouverture en cours…', fermeture: 'fermeture en cours…', echec: 'échec, voir ses journaux' };
 
@@ -1682,11 +1682,11 @@ function PeopleRow() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                 {door.open
-                    ? <Pill tone="accent" dot>entrée ouverte · 127.0.0.1:{txt(door.port)}</Pill>
+                    ? <Pill tone="ok" dot>entrée ouverte · 127.0.0.1:{txt(door.port)}</Pill>
                     : <Pill tone="warn" dot>entrée fermée</Pill>}
                 {door.open ? null : <span style={dim}>{txt(door.reason) || 'raison inconnue'}</span>}
                 {remote.open
-                    ? <Pill tone="accent" dot>accès distant de l'opérateur</Pill>
+                    ? <Pill tone="ok" dot>accès distant de l'opérateur</Pill>
                     : <Pill tone="warn" dot>accès distant fermé</Pill>}
                 {remote.open ? null : <span style={dim}>{txt(remote.reason) || 'raison inconnue'}</span>}
                 <span style={dim}>{people.length} proche(s) inscrit(s), {people.filter((person) => person.instance !== 'fermee').length} admis</span>

@@ -13,6 +13,8 @@ test('a healthy stack reads as one plain sentence with its counts', () => {
 test('the first problem is named, in the order gateway, engine, refusals, embeddings', () => {
   assert.equal(stackStatus(null, null, null).text, 'passerelle injoignable');
   assert.equal(stackStatus(null, null, null).tone, 'danger');
+  // Stopped on purpose: the operator's own command is not an outage.
+  assert.deepEqual(stackStatus(null, null, null, 'Cereb est arrêté'), { tone: 'warn', text: 'Cereb est arrêté', details: [] });
   assert.equal(stackStatus({ ...live, mode: { gateway: false } }, null, null).text, 'passerelle hors service');
   assert.equal(stackStatus({ ...live, engine: { ready: false } }, { ok: true, pending: [{}] }, null).text, 'moteur muet');
   assert.equal(stackStatus(live, { ok: true, pending: [{}, {}] }, null).text, '2 refus de sûreté en attente');
