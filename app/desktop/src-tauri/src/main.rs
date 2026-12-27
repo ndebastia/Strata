@@ -519,7 +519,7 @@ fn http_request(method: &str, url: &str, headers: &[(&str, &str)]) -> Result<(St
 }
 
 /// Like `http_request`, with an optional body (sent as given; the caller sets content-type in `headers`).
-fn http_request_body(method: &str, url: &str, headers: &[(&str, &str)], body: Option<&str>) -> Result<(String, String), String> {
+pub(crate) fn http_request_body(method: &str, url: &str, headers: &[(&str, &str)], body: Option<&str>) -> Result<(String, String), String> {
     use std::io::{Read, Write};
     let rest = url.strip_prefix("http://").ok_or("only http:// is supported")?;
     let (authority, path) = match rest.find('/') {
@@ -706,8 +706,7 @@ fn spawn_apart(cmd: &mut Command) -> std::io::Result<Child> {
 /// already up is shown at once, the command then only wakes what is missing behind it.
 #[cfg(not(target_os = "linux"))]
 fn start_stack(wanted: u16) -> Option<Result<u16, String>> {
-    let text = std::fs::read_to_string(desktoplog::data_dir().join("window-start.json")).ok()?;
-    let mut cmd = stack_command(&text)?;
+    let mut cmd = stack_start()?;
     if let Err(e) = spawn_apart(&mut cmd) {
         return Some(Err(format!("Cereb could not be started: {e}")));
     }
@@ -719,6 +718,25 @@ fn start_stack(wanted: u16) -> Option<Result<u16, String>> {
         std::thread::sleep(Duration::from_millis(300));
     }
     Some(Err(format!("Cereb was started but its page did not answer on port {wanted} within 2 minutes")))
+}
+
+/// Cereb (patch 0082): whether this window has a stack to start and its page does not answer yet. The window then opens at once on a page of
+/// its own that says so, instead of nothing on the screen for ten seconds.
+#[cfg(not(target_os = "linux"))]
+fn stack_sleeps(wanted: u16) -> bool {
+    stack_start().is_some() && !host_already_serves(wanted)
+}
+
+/// The command of `window-start.json`, if there is one.
+#[cfg(not(target_os = "linux"))]
+fn stack_start() -> Option<Command> {
+    stack_command(&std::fs::read_to_string(desktoplog::data_dir().join("window-start.json")).ok()?)
+}
+
+/// Cereb (patch 0082): start what is missing, from the tray, when the page's host is not there to be asked.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn wake_stack() -> bool {
+    stack_start().is_some_and(|mut cmd| spawn_apart(&mut cmd).is_ok())
 }
 
 /// Windows and macOS: start the App Host from inside the app process and return the port it serves on.
@@ -1185,6 +1203,25 @@ fn run_embedded() {
                 panic!("STRATA_DESKTOP_TEST_PANIC is set: the app panics on purpose");
             }
             let handle = app.handle().clone();
+            let wanted = shell::wanted_port(&shell::read_prefs(), PREFERRED_PORT);
+            if stack_start().is_some() {
+                shell::service_tray(&handle, wanted);
+            }
+            if stack_sleeps(wanted) {
+                if let Err(e) = open_window(app, wanted, "", true) {
+                    desktoplog::startup_failed(&format!("the Strata window could not be opened: {e}"))
+                }
+                std::thread::spawn(move || match start_host(&handle) {
+                    // The window itself goes to the page: asked by the page on screen, the host would see another site's and give no token.
+                    Ok(port) => {
+                        if let (Some(window), Ok(url)) = (handle.get_webview_window("main"), format!("http://127.0.0.1:{port}").parse()) {
+                            let _ = window.navigate(url);
+                        }
+                    }
+                    Err(e) => desktoplog::startup_failed(&e),
+                });
+                return Ok(());
+            }
             // A setup error would become a panic inside Tauri ("Failed to setup app"), and with panic = "abort" a crash with no message.
             // A failed start is reported (log, crash file, message box) and ends the app here instead.
             let port = match start_host(&handle) {
@@ -1195,7 +1232,7 @@ fn run_embedded() {
                 }
             };
             let shell_token = handle.state::<ShutdownToken>().0.lock().map(|t| t.clone().unwrap_or_default()).unwrap_or_default();
-            if let Err(e) = open_window(app, port, &shell_token) {
+            if let Err(e) = open_window(app, port, &shell_token, false) {
                 kill_host(&handle);
                 desktoplog::startup_failed(&format!("the Strata window could not be opened: {e}"))
             }
@@ -1240,10 +1277,10 @@ fn devtools_wanted(value: Option<&str>) -> bool {
 
 /// The one window, on the host's own origin so the page and its API share an origin exactly as the browser build does.
 #[cfg_attr(windows, allow(unused_variables))]
-fn open_window(app: &tauri::App, port: u16, shell_token: &str) -> Result<(), Box<dyn std::error::Error>> {
+fn open_window(app: &tauri::App, port: u16, shell_token: &str, starting: bool) -> Result<(), Box<dyn std::error::Error>> {
     let origin = format!("http://127.0.0.1:{port}");
-    let url = origin.parse().expect("a valid loopback URL");
-    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url)).title("Cereb").inner_size(1440.0, 920.0).min_inner_size(900.0, 600.0)
+    let url = if starting { WebviewUrl::App("starting.html".into()) } else { WebviewUrl::External(origin.parse().expect("a valid loopback URL")) };
+    let builder = WebviewWindowBuilder::new(app, "main", url).title("Cereb").inner_size(1440.0, 920.0).min_inner_size(900.0, 600.0)
         .devtools(devtools_wanted(std::env::var("STRATA_DEVTOOLS").ok().as_deref()))
         // Cereb (patch 0077): a host shared with browser tabs cannot say which of them is the app window, so the window says it itself.
         .initialization_script("window.__strataWindow = true;");
@@ -1561,7 +1598,7 @@ fn run_window_process() -> ! {
                     eprintln!("[strata] the app updater could not be registered with the host: {e}");
                 }
             }
-            open_window(app, port, &token)
+            open_window(app, port, &token, false)
         })
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {

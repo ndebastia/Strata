@@ -165,6 +165,26 @@ pub fn clean_text(text: &str, max: usize) -> String {
     text.chars().filter(|c| !c.is_control()).take(max).collect::<String>().trim().to_string()
 }
 
+/// Cereb (patch 0082): the service's commands in the tray: (identifier, the verb `launchers/service.py` knows, words).
+pub const SERVICE_ITEMS: [(&str, &str, &str); 4] = [
+    ("service-start", "demarrer", "Démarrer Cereb"),
+    ("service-pause", "veille", "Mettre en veille"),
+    ("service-restart", "redemarrer", "Redémarrer"),
+    ("service-stop", "arreter", "Tout arrêter"),
+];
+
+/// Cereb (patch 0082): the tray's tooltip, from the host's answer to `/api/service`; no answer is a stack that is stopped.
+pub fn service_tip(answer: Option<&str>) -> &'static str {
+    let phase = answer.and_then(|text| serde_json::from_str::<Value>(text).ok()).and_then(|v| v.get("phase").and_then(Value::as_str).map(str::to_owned));
+    match phase.as_deref() {
+        Some("marche") => "Cereb : en marche",
+        Some("demarrage") => "Cereb : démarre",
+        Some("arret") => "Cereb : s'arrête",
+        Some("partiel") => "Cereb : incomplet",
+        _ => "Cereb : arrêté",
+    }
+}
+
 /// The tray menu: (open, quit, tooltip), in the app's language.
 pub fn tray_labels(language: &str) -> (&'static str, &'static str, &'static str) {
     match language {
@@ -183,7 +203,7 @@ pub fn tray_labels(language: &str) -> (&'static str, &'static str, &'static str)
 
 #[cfg(not(target_os = "linux"))]
 mod native {
-    use tauri::menu::{Menu, MenuItem};
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
     use tauri::{AppHandle, Manager};
     use tauri_plugin_notification::NotificationExt;
@@ -261,6 +281,85 @@ mod native {
         }
     }
 
+    /// Cereb (patch 0082): a word from the tray itself, when a command was refused or could not be sent.
+    fn say(app: &AppHandle, text: &str) {
+        notify(app, "Cereb", text);
+    }
+
+    /// Cereb (patch 0082): run a service verb through the page's host, the one door to `launchers/service.py`. Without a host the only verb
+    /// that means something is to start.
+    fn service(app: &AppHandle, port: u16, verb: &'static str) {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let body = serde_json::json!({ "verb": verb }).to_string();
+            let sent = crate::http_request_body("POST", &format!("http://127.0.0.1:{port}/api/service"), &[("x-strata-client", "window"), ("content-type", "application/json")], Some(&body));
+            match sent {
+                Ok((_, text)) => {
+                    let said: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+                    if said.get("ok") != Some(&serde_json::Value::Bool(true)) {
+                        say(&app, said.get("error").and_then(|e| e.as_str()).unwrap_or("La commande a échoué."));
+                    }
+                }
+                Err(_) if verb == "demarrer" => {
+                    if !crate::wake_stack() {
+                        say(&app, "Cereb n'a pas pu être démarré.");
+                    }
+                }
+                Err(_) => say(&app, "Cereb est déjà arrêté."),
+            }
+            tell(&app, port);
+        });
+    }
+
+    /// Cereb (patch 0082): the state in the tooltip.
+    fn tell(app: &AppHandle, port: u16) {
+        let answer = crate::http_request_body("GET", &format!("http://127.0.0.1:{port}/api/service"), &[("x-strata-client", "window")], None).ok();
+        if let Some(tray) = app.tray_by_id(TRAY_ID) {
+            let _ = tray.set_tooltip(Some(super::service_tip(answer.as_ref().map(|(_, text)| text.as_str()))));
+        }
+    }
+
+    /// Cereb (patch 0082): the tray of a window that commands the whole stack, there as long as the application runs.
+    pub fn service_tray(app: &AppHandle, port: u16) {
+        let built = (|| -> tauri::Result<()> {
+            let menu = Menu::new(app)?;
+            menu.append(&MenuItem::with_id(app, "open", "Ouvrir la fenêtre", true, None::<&str>)?)?;
+            menu.append(&PredefinedMenuItem::separator(app)?)?;
+            for (id, _, words) in super::SERVICE_ITEMS {
+                menu.append(&MenuItem::with_id(app, id, words, true, None::<&str>)?)?;
+            }
+            menu.append(&PredefinedMenuItem::separator(app)?)?;
+            menu.append(&MenuItem::with_id(app, "quit", "Fermer l'application (Cereb continue)", true, None::<&str>)?)?;
+            let mut builder = TrayIconBuilder::with_id(TRAY_ID).tooltip("Cereb").menu(&menu).show_menu_on_left_click(false)
+                .on_menu_event(move |app, event| match event.id().as_ref() {
+                    "open" => show_main(app),
+                    "quit" => app.exit(0),
+                    id => {
+                        if let Some((_, verb, _)) = super::SERVICE_ITEMS.iter().find(|item| item.0 == id) {
+                            service(app, port, verb);
+                        }
+                    }
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                        show_main(tray.app_handle());
+                    }
+                });
+            if let Some(icon) = app.default_window_icon() {
+                builder = builder.icon(icon.clone());
+            }
+            builder.build(app)?;
+            Ok(())
+        })();
+        if built.is_ok() {
+            let app = app.clone();
+            std::thread::spawn(move || loop {
+                tell(&app, port);
+                std::thread::sleep(std::time::Duration::from_secs(30));
+            });
+        }
+    }
+
     pub fn tray_exists(app: &AppHandle) -> bool {
         app.tray_by_id(TRAY_ID).is_some()
     }
@@ -281,7 +380,7 @@ mod native {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub use native::{hide_to_tray, notify, show_main, tray_exists};
+pub use native::{hide_to_tray, notify, service_tray, show_main, tray_exists};
 
 /// Pure formatting helpers for OS login autostart entries (tested without touching the host machine).
 pub fn windows_autostart_args(exe: &str, enabled: bool) -> Vec<String> {
@@ -435,6 +534,13 @@ mod tests {
         assert_eq!(percent_decode("%C3%A4"), "ä");
         assert_eq!(clean_text("a\nb\u{7}c", 10), "abc");
         assert_eq!(clean_text("abcdef", 3), "abc");
+    }
+
+    #[test]
+    fn the_tray_says_the_state_of_the_service_and_offers_its_four_verbs() {
+        assert_eq!(service_tip(Some(r#"{"phase":"marche"}"#)), "Cereb : en marche");
+        assert_eq!([service_tip(None), service_tip(Some("<html>"))], ["Cereb : arrêté"; 2]);
+        assert_eq!(SERVICE_ITEMS.map(|item| item.1), ["demarrer", "veille", "redemarrer", "arreter"]);
     }
 
     #[test]
