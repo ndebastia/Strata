@@ -14,8 +14,9 @@ test('the product is renamed, a path, a repository, a command and a comparison a
   assert.equal(cerebName("Strata's port. Quit Strata."), "Cereb's port. Quit Cereb.");
   assert.equal(cerebName('打开 Strata'), '打开 Cereb');
   for (const kept of ['C:\\Strata\\Models', 'github.com/Niko1221/Strata', 'Documents / Strata / Models', 'strata.py', 'Strata-Monitor.png',
-    'never worse than Strata alone, says Cereb'])
+    'never worse than Strata alone, says Cereb', 'NVFP4 (Strata’s version)', 'Highest quality Strata pack'])
     assert.equal(cerebName(kept), kept);
+  assert.equal(cerebName('NVFP4 (version de Strata)', 'NVFP4 (Strata’s version)'), 'NVFP4 (version de Strata)', 'the maker of a model');
 });
 
 const COPY = 'Auto-run Strata at startup';
