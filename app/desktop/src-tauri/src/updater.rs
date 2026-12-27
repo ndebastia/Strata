@@ -646,7 +646,14 @@ fn handle(
             let title = crate::shell::clean_text(&crate::shell::query_value(p, "title").unwrap_or_default(), 120);
             let body = crate::shell::clean_text(&crate::shell::query_value(p, "body").unwrap_or_default(), 300);
             #[cfg(not(target_os = "linux"))]
-            let shown = crate::shell::notify(app, &title, &body);
+            let shown = {
+                // Cereb (patch 0083): the call that waits, when the host names it.
+                let named = |key: &str| crate::shell::query_value(p, key).filter(|id| crate::shell::plain_id(id));
+                match (named("chat"), named("call")) {
+                    (Some(chat), Some(call)) => crate::shell::ask(app, host_port, &title, &body, chat, call, crate::shell::query_value(p, "whole").as_deref() == Some("1")),
+                    _ => crate::shell::notify(app, &title, &body),
+                }
+            };
             #[cfg(target_os = "linux")]
             let shown = false;
             respond(&mut stream, "200 OK", &serde_json::json!({ "shown": shown }))

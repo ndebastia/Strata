@@ -165,6 +165,20 @@ pub fn clean_text(text: &str, max: usize) -> String {
     text.chars().filter(|c| !c.is_control()).take(max).collect::<String>().trim().to_string()
 }
 
+/// Cereb (patch 0083): an id the host can have made (a chat, a tool call): nothing that could change the request it is put in.
+pub fn plain_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 120 && id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'))
+}
+
+/// Cereb (patch 0083): what a press on the notification sends the host; None opens the window instead.
+pub fn decision_of(action: Option<&str>) -> Option<&'static str> {
+    match action {
+        Some("approve") => Some("approve"),
+        Some("deny") => Some("deny"),
+        _ => None,
+    }
+}
+
 /// Cereb (patch 0082): the service's commands in the tray: (identifier, the verb `launchers/service.py` knows, words).
 pub const SERVICE_ITEMS: [(&str, &str, &str); 4] = [
     ("service-start", "demarrer", "Démarrer Cereb"),
@@ -360,6 +374,47 @@ mod native {
         }
     }
 
+    /// Cereb (patch 0083): Windows drops, without a word, the notification of a program it has no name for. The installer's shortcut gave one;
+    /// Cereb's own shortcuts do not, so the application gives it itself.
+    #[cfg_attr(not(windows), allow(unused_variables))]
+    pub fn register_app_id(app: &AppHandle) {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            let key = format!(r"HKCU\Software\Classes\AppUserModelId\{}", app.config().identifier);
+            let _ = std::process::Command::new("reg").args(["add", &key, "/v", "DisplayName", "/t", "REG_SZ", "/d", "Cereb", "/f"]).creation_flags(0x0800_0000).status();
+        }
+    }
+
+    /// Cereb (patch 0083): the notification of a call that waits, answered from it. "Autoriser une fois" is there only when all that would run
+    /// is written on it; there is no "always" here.
+    #[cfg(windows)]
+    pub fn ask(app: &AppHandle, port: u16, title: &str, body: &str, chat: String, call: String, whole: bool) -> bool {
+        let mut toast = tauri_winrt_notification::Toast::new(&app.config().identifier).title(title).text1(body);
+        if whole {
+            toast = toast.add_button("Autoriser une fois", "approve");
+        }
+        let handle = app.clone();
+        toast.add_button("Refuser", "deny").add_button("Ouvrir", "open")
+            .on_activated(move |action| {
+                let sent = super::decision_of(action.as_deref()).filter(|decision| *decision == "deny" || whole).and_then(|decision| {
+                    let body = serde_json::json!({ "sessionId": chat, "toolId": call, "decision": decision }).to_string();
+                    crate::http_request_body("POST", &format!("http://127.0.0.1:{port}/api/chat/approval"), &[("x-strata-client", "window"), ("content-type", "application/json")], Some(&body)).ok()
+                });
+                // Not answered from here (Open, or a call that no longer waits): the conversation says where it stands.
+                if !sent.is_some_and(|(status, _)| status.contains(" 200")) {
+                    show_main(&handle);
+                }
+                Ok(())
+            })
+            .show().is_ok()
+    }
+
+    #[cfg(not(windows))]
+    pub fn ask(app: &AppHandle, _port: u16, title: &str, body: &str, _chat: String, _call: String, _whole: bool) -> bool {
+        notify(app, title, body)
+    }
+
     pub fn tray_exists(app: &AppHandle) -> bool {
         app.tray_by_id(TRAY_ID).is_some()
     }
@@ -380,7 +435,7 @@ mod native {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub use native::{hide_to_tray, notify, service_tray, show_main, tray_exists};
+pub use native::{ask, hide_to_tray, notify, register_app_id, service_tray, show_main, tray_exists};
 
 /// Pure formatting helpers for OS login autostart entries (tested without touching the host machine).
 pub fn windows_autostart_args(exe: &str, enabled: bool) -> Vec<String> {
@@ -534,6 +589,13 @@ mod tests {
         assert_eq!(percent_decode("%C3%A4"), "ä");
         assert_eq!(clean_text("a\nb\u{7}c", 10), "abc");
         assert_eq!(clean_text("abcdef", 3), "abc");
+    }
+
+    #[test]
+    fn a_notification_answers_only_with_the_two_words_the_host_knows() {
+        assert_eq!([decision_of(Some("approve")), decision_of(Some("deny")), decision_of(Some("open")), decision_of(None)], [Some("approve"), Some("deny"), None, None]);
+        assert!(plain_id("s_0a1b") && plain_id("call_1-2.3:4"));
+        assert!(!plain_id("") && !plain_id("a&whole=1") && !plain_id("a\r\nb") && !plain_id(&"a".repeat(121)));
     }
 
     #[test]

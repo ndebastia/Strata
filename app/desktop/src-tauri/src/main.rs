@@ -1205,6 +1205,7 @@ fn run_embedded() {
             let handle = app.handle().clone();
             let wanted = shell::wanted_port(&shell::read_prefs(), PREFERRED_PORT);
             if stack_start().is_some() {
+                shell::register_app_id(&handle);
                 shell::service_tray(&handle, wanted);
             }
             if stack_sleeps(wanted) {

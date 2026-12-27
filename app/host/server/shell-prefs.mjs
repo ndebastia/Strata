@@ -92,8 +92,11 @@ export function createShellNotifier({ env = process.env, fetcher = fetch } = {})
   const { base, token } = env.STRATA_SHELL_BRIDGE ? { base: env.STRATA_SHELL_BRIDGE, token: env.STRATA_SHELL_TOKEN } : attachedWindow(env);
   if (!base || !token || !/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) return null;
   return {
-    async notify({ title, body }) {
-      const query = `title=${encodeURIComponent(String(title ?? '').slice(0, 120))}&body=${encodeURIComponent(String(body ?? '').slice(0, 300))}`;
+    // Cereb patch 0083: `approval` names the call that waits, so that the notification can answer it (`whole`: everything asked is on it).
+    async notify({ title, body, approval = null }) {
+      const asks = approval && [approval.sessionId, approval.toolId].every(id => /^[\w.:-]{1,120}$/.test(String(id ?? '')))
+        ? `&chat=${encodeURIComponent(approval.sessionId)}&call=${encodeURIComponent(approval.toolId)}${approval.whole === true ? '&whole=1' : ''}` : '';
+      const query = `title=${encodeURIComponent(String(title ?? '').slice(0, 120))}&body=${encodeURIComponent(String(body ?? '').slice(0, 300))}${asks}`;
       const response = await fetcher(`${base}/shell/notify?${query}`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5000) });
       let reply = null;
       try { reply = await response.json(); } catch { /* no body */ }

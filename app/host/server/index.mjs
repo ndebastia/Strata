@@ -2727,7 +2727,7 @@ async function api(req, res, path, method, url) {
     const b = await readBody(req);
     const shell = shellNotifier();
     if (!shell || typeof b.title !== 'string') return json(res, 200, { shown: false });
-    try { return json(res, 200, await shell.notify({ title: b.title, body: String(b.body ?? '') })); } catch { return json(res, 200, { shown: false }); }
+    try { return json(res, 200, await shell.notify({ title: b.title, body: String(b.body ?? ''), approval: b.approval })); } catch { return json(res, 200, { shown: false }); }
   }
   if (path === '/api/shell/title' && method === 'POST') {
     const b = await readBody(req);

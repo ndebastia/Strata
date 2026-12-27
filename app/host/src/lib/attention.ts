@@ -44,7 +44,24 @@ export function workFinished(enabled: boolean, durationMs: number): void {
   if (shouldPlayDone({ enabled, durationMs, focused: windowInFront() })) playDoneSound();
 }
 
-export interface Notice { title: string; body: string }
+/** Cereb patch 0083: the call a notification can answer; `whole` when everything that would run is written on it. */
+export interface Approval { sessionId: string; toolId: string; whole: boolean }
+export interface Notice { title: string; body: string; approval?: Approval }
+interface WaitingCall { id: string; name?: string; state?: string; scope?: string; preview?: string; args?: unknown }
+
+/** What Windows shows of a notification without cutting it. */
+const WHOLE_CHARS = 160;
+
+/** Cereb patch 0083: the notification of the call that waits. Only a command shown in full can be allowed from it: a file's new content is not on it. */
+export function callNotice(sessionId: string, tool: string, calls: WaitingCall[]): Notice {
+  const call = calls.filter(one => one.state === 'proposed').at(-1);
+  const notice = approvalNotice(tool || call?.name || '');
+  if (!call) return notice;
+  const said = String(call.preview ?? '');
+  const asked = (call.args as { command?: unknown } | undefined)?.command;
+  const whole = call.scope === 'shell' && said !== '' && said === asked && said.length <= WHOLE_CHARS && !/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/.test(said);
+  return { title: notice.title, body: whole ? said : notice.body, approval: { sessionId, toolId: call.id, whole } };
+}
 
 /** The sentence of the approval notification, in the person's language. */
 export function approvalNotice(tool: string): Notice {
@@ -83,9 +100,9 @@ function pageNotification(notice: Notice): boolean {
 }
 
 /** Manual mode waits for an approval. Only a window that is not in front needs the notification. */
-export function approvalNeeded(enabled: boolean, tool: string, focused = windowInFront()): Promise<boolean> {
+export function approvalNeeded(enabled: boolean, tool: string | Notice, focused = windowInFront()): Promise<boolean> {
   if (!enabled || focused) return Promise.resolve(false);
-  return showNotice(approvalNotice(tool));
+  return showNotice(typeof tool === 'string' ? approvalNotice(tool) : tool);
 }
 
 /** Turning approval notifications on in a browser asks the page's permission once; the desktop shell needs none. */

@@ -17,6 +17,7 @@ import { LoopScheduler } from './loop-runner';
 import { applyStatusFrame, clearStatus } from './live-status';
 import { isProgressiveActivityUpdate } from './work-log';
 import { approvalNeeded, questionAsked, workFinished } from './attention';
+import { callNotice } from './attention';
 import { applyGoalFrame } from './goal';
 import { tidyAnswer } from './answer-text';
 import { appendText, mergeDeliverable, readDeliverable, readGroup, readSkills, upsertGroup } from './deliverables';
@@ -2617,7 +2618,8 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
           if (frame.code === 'waiting-approval' && lastApprovalNotice !== `${sessionId}:${String(frame.seq)}`) {
             lastApprovalNotice = `${sessionId}:${String(frame.seq)}`;
             const tool = (frame.args as { tool?: unknown } | undefined)?.tool;
-            void approvalNeeded(state.approvalNotify, typeof tool === 'string' ? tool : '');
+            const calls = state.sessions.find(s => s.id === sessionId)?.messages.at(-1)?.tools ?? [];
+            void approvalNeeded(state.approvalNotify, callNotice(sessionId, typeof tool === 'string' ? tool : '', calls));
           }
         } else if (type === 'goal') {
           applyGoalFrame(sessionId, frame.goal);
