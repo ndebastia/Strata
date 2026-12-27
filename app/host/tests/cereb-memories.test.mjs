@@ -39,7 +39,7 @@ test('the gateway is asked for the turn, and only identity, facts and recalls co
 });
 
 test('no gateway, a command, an error or no answer: no chip, and the turn is not held', async () => {
-  const nothing = { memories: [], decisions: [], folded: 0 };
+  const nothing = { memories: [], decisions: [], folded: 0, context: null };
   assert.deepEqual(await turnReading('', 'bonjour', 0), nothing);
   assert.deepEqual(await turnReading('http://127.0.0.1:1', '/compact', 0), nothing);
   const failing = await gateway(res => { res.writeHead(404); res.end(); });
@@ -90,9 +90,37 @@ test('the counter shows the whole conversation: what the engine read, and what C
 
 test('the host writes the frame after a finished agent turn, and the page keeps it on the answer', async () => {
   const index = await readFile(resolve(root, 'server/index.mjs'), 'utf8');
-  assert.match(index, /const read = await turnReading\(cerebRoot\(\), message, started\);\n\s+if \(read\.memories\.length \|\| read\.decisions\.length \|\| read\.folded\) write\(\{ type: 'memories-used', \.\.\.read \}\);/);
+  assert.match(index, /const read = await turnReading\(cerebRoot\(\), message, started\);\n\s+if \(read\.memories\.length \|\| read\.decisions\.length \|\| read\.folded \|\| read\.context\) write\(\{ type: 'memories-used', \.\.\.read \}\);/);
   const store = await readFile(resolve(root, 'src/lib/store.ts'), 'utf8');
   assert.match(store, /type === 'memories-used' && Array\.isArray\(frame\.memories\)/);
   const chat = await readFile(resolve(root, 'src/screens/Chat.tsx'), 'utf8');
   assert.match(chat, /<MemoriesUsed memories=\{m\.memoriesUsed\}\/>/);
+});
+
+const MEASURED = { consignes: 4000, outils: 12000, memoire: 900, echanges: 6000.4, resultats: 30000, lu: 52900, fenetre: 131072, replie: 80000, retires: 7, autre: 'x' };
+
+test('what filled the window comes back as whole numbers, and nothing when it was not measured (patch 0074)', async () => {
+  const answer = context => res => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ memories: [], context })); };
+  const g = await gateway(answer(MEASURED));
+  const none = await gateway(answer({}));
+  try {
+    const { context } = await turnReading(g.root, 'la suite ?', 0);
+    assert.equal(context.echanges, 6000);
+    assert.equal(context.lu, 52900);
+    assert.equal('autre' in context, false);
+    assert.equal((await turnReading(none.root, 'la suite ?', 0)).context, null);
+  } finally { await g.close(); await none.close(); }
+});
+
+test('the context sheet names each part of the window, leaves out an empty one, and says what was set aside (patch 0074)', async () => {
+  const bundle = await build({
+    stdin: { contents: `import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server'; import { ContextParts } from './src/components/CerebContext.tsx'; export const render = parts => renderToStaticMarkup(React.createElement(ContextParts, { parts }));`, resolveDir: root },
+    bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', loader: { '.json': 'json' },
+  });
+  const module = { exports: {} };
+  new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(module, module.exports, createRequire(import.meta.url));
+  const shown = module.exports.render({ ...MEASURED, memoire: 0 });
+  for (const words of ['Instructions', 'Tool definitions', 'Words exchanged', 'Tool results', 'Still free', '30K', '7 old tool results']) assert.ok(shown.includes(words), words);
+  assert.ok(!shown.includes('Memories recalled'));
+  assert.ok(!module.exports.render({ ...MEASURED, retires: 0 }).includes('set aside'));
 });

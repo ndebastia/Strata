@@ -97,5 +97,12 @@
  "cereb96": "Los chats nuevos se abren en {0}.",
  "cereb97": "No se pudo cambiar esa carpeta",
  "cereb98": "Solo se puede mover el primer espacio de trabajo.",
- "cereb99": "Elige una carpeta fuera de la aplicación."
+ "cereb99": "Elige una carpeta fuera de la aplicación.",
+ "cereb100": "Lo que lee el modelo",
+ "cereb101": "Definiciones de herramientas",
+ "cereb102": "Recuerdos recuperados",
+ "cereb103": "Palabras intercambiadas",
+ "cereb104": "Resultados de herramientas",
+ "cereb105": "Aún libre",
+ "cereb106": "Se apartaron {0} resultados antiguos de herramientas. Cada palabra intercambiada sigue ahí."
 }

@@ -97,5 +97,12 @@
  "cereb96": "New chats open in {0}.",
  "cereb97": "Couldn't change that folder",
  "cereb98": "Only the first workspace can be moved.",
- "cereb99": "Choose a folder outside the app."
+ "cereb99": "Choose a folder outside the app.",
+ "cereb100": "What the model reads",
+ "cereb101": "Tool definitions",
+ "cereb102": "Memories recalled",
+ "cereb103": "Words exchanged",
+ "cereb104": "Tool results",
+ "cereb105": "Still free",
+ "cereb106": "{0} old tool results were set aside. Every word exchanged is still there."
 }

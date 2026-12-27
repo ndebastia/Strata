@@ -392,6 +392,8 @@ export interface ChatMessage {
   decisions?: string[];
   /** Cereb patch 0041: tokens of the conversation the gateway folded away, beside `contextUsed`, what the engine read. */
   contextFolded?: number;
+  /** Cereb patch 0074: what filled the engine's window on this turn, in tokens, as the gateway measured it. */
+  contextParts?: Record<'consignes' | 'outils' | 'memoire' | 'echanges' | 'resultats' | 'lu' | 'fenetre' | 'replie' | 'retires', number>;
 }
 
 export type ToolState = 'proposed' | 'approved' | 'running' | 'done' | 'denied' | 'error';

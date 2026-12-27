@@ -12,6 +12,7 @@ import { refreshNative, useNative } from '../lib/native';
 import type { Session } from '../lib/types';
 import { api } from '../lib/client';
 import { roomBeforeSummary, type CompactionModel } from '../lib/compaction-room';
+import { ContextParts } from './CerebContext';
 function Chip({ icon, visual, label, live, title, children }: {
     icon?: IconName;
     /** The same words with the number as a moving element (the plain `label` stays for assistive technology). */
@@ -225,6 +226,7 @@ export function HeaderContextMeter({ session }: { session: Session | null }) {
             </div>
             {m.engineUsed !== null && m.used !== null && m.engineUsed < m.used ? <p className="xs muted">{tr("The model reads {0} of it. Cereb keeps the rest whole and brings back the passages a question needs.", [compactTokens(m.engineUsed)])}</p> : null}
           </div>
+          {m.parts ? <ContextParts parts={m.parts}/> : null}
           {tr(m.hasReplies ? (
             <div className="ctx-pop-tiles">
               <div className="ctx-pop-tile">

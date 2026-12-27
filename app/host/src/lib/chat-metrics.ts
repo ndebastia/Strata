@@ -20,6 +20,8 @@ export function chatMetrics(session:Session|null, monitor:MonitorState|null, con
   // Cereb patch 0041: the engine reads a compacted conversation; the last reading of what was folded away completes it.
   const folded=[...replies].reverse().find(m=>m.contextFolded!==undefined)?.contextFolded??0;
   const used=engineUsed===null?null:engineUsed+folded;
+  // Cereb patch 0074: what filled the window the last time the gateway measured it.
+  const parts=[...replies].reverse().find(m=>m.contextParts)?.contextParts??null;
   const max=remote?(replies.at(-1)?.contextMax||null):configuredContext??(active?monitor!.context.maxTokens:latest?.contextMax??null);
   const streaming=replies.find(m=>m.streaming);
   // Answer speed: everything the model generated over its decode time. While a reply streams it is that reply's; after it, the LAST reply's own
@@ -37,7 +39,7 @@ export function chatMetrics(session:Session|null, monitor:MonitorState|null, con
     thinkMs:replies.reduce((n,m)=>n+(m.reasoningMs??(m.streaming&&m.reasoningStartedAt?Math.max(0,now-m.reasoningStartedAt):0)),0),
     toolMs:replies.reduce((n,m)=>n+(m.tools??[]).reduce((v,t)=>v+(t.durationMs??0),0),0),
     ttft:ttfts.length?ttfts.reduce((n,v)=>n+v,0)/ttfts.length:null,
-    used,engineUsed,max,pct:used!==null&&max?Math.min(100,100*used/max):null,
+    used,engineUsed,parts,max,pct:used!==null&&max?Math.min(100,100*used/max):null,
     turns:messages.filter(m=>m.role==='user').length,
     steps:messages.reduce((n,m)=>n+(m.tools?.length??0),0)};
 }

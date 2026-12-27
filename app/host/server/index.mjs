@@ -856,7 +856,7 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
     // Cereb patch 0041: what the gateway put in front of the model, shown under the answer.
     if (!result?.detached && !result?.error && !controller.signal.aborted) {
       const read = await turnReading(cerebRoot(), message, started);
-      if (read.memories.length || read.decisions.length || read.folded) write({ type: 'memories-used', ...read });
+      if (read.memories.length || read.decisions.length || read.folded || read.context) write({ type: 'memories-used', ...read });
     }
   } catch (err) {
     const plain = plainTurnFailure(err);

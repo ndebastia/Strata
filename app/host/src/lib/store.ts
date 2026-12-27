@@ -2688,7 +2688,7 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
           if (group) patchAssistant(m => ({ ...m, blocks: upsertGroup(m.blocks ?? (m.content ? appendText(undefined, m.content) : undefined), group) }));
         } else if (type === 'memories-used' && Array.isArray(frame.memories)) {
           // Cereb patch 0041: the chip under the answer.
-          patchAssistant(m => ({ ...m, memoriesUsed: frame.memories as ChatMessage['memoriesUsed'], decisions: Array.isArray(frame.decisions) ? frame.decisions as string[] : undefined, contextFolded: Number(frame.folded) || 0 }));
+          patchAssistant(m => ({ ...m, memoriesUsed: frame.memories as ChatMessage['memoriesUsed'], decisions: Array.isArray(frame.decisions) ? frame.decisions as string[] : undefined, contextFolded: Number(frame.folded) || 0, contextParts: (frame.context as ChatMessage['contextParts']) ?? undefined }));
         } else if (type === 'artifacts' && Array.isArray(frame.artifacts)) {
           patchAssistant(m => ({ ...m, artifacts: frame.artifacts as PreviewArtifact[] }));
         } else if(type==='native-tool'){
