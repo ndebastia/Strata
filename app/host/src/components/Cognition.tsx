@@ -243,10 +243,10 @@ function phaseOf(live?: Live, action?: string): { label: string; color: string }
     if (live?.job) return { label: `travail de fond : ${live.job}`, color: 'var(--st-info-text)' };
     if (live?.plan) return { label: `suit un plan (${Math.min(live.plan.next || 0, live.plan.total || 0)}/${live.plan.total || 0})`, color: 'var(--st-info-text)' };
     if (fresh !== null && fresh < 25) return { label: 'vient de percevoir', color: 'var(--st-info-text)' };
-    if (action === 'wait') return { label: 'perception stable', color: 'var(--st-ink-muted)' };
-    if (fresh !== null && fresh < 300) return { label: 'au repos, cadence tenue', color: 'var(--st-ink-muted)' };
+    if (action === 'wait') return { label: 'perception stable', color: 'var(--st-ok-text)' };
+    if (fresh !== null && fresh < 300) return { label: 'au repos, cadence tenue', color: 'var(--st-ok-text)' };
     if (fresh !== null) return { label: 'silence anormal', color: 'var(--st-warn-text)' };
-    return { label: 'aucun cycle encore', color: 'var(--st-ink-muted)' };
+    return { label: 'aucun cycle encore', color: 'var(--st-warn-text)' };
 }
 
 const HIDE_KEY = 'cereb.stream.hidden';
