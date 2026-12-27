@@ -15,10 +15,10 @@ test('formatWindowTitle shows app and engine versions cleanly', () => {
   assert.equal(formatWindowTitle('0.2.23', '0.1.70'), 'Cereb v0.2.23 · Engine 0.1.70');
 });
 
-test('the static HTML shell starts with Strata and only App.tsx syncs document.title', () => {
+test('the static HTML shell starts with Cereb and only App.tsx syncs document.title', () => {
   assert.match(read('index.html'), /<title>Cereb<\/title>/);
-  assert.match(read('server/index.mjs'), /<title>Strata<\/title>/);
-  assert.match(read('../desktop/src-tauri/src/main.rs'), /WebviewWindowBuilder::new\(app, "main"[^\n]*\.title\("Strata"\)/);
+  assert.match(read('server/index.mjs'), /<title>Cereb<\/title>/);
+  assert.match(read('../desktop/src-tauri/src/main.rs'), /WebviewWindowBuilder::new\(app, "main"[^\n]*\.title\("Cereb"\)/);
   const hits = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {

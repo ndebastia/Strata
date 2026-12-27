@@ -56,7 +56,7 @@ export async function openInBrowser(url, { openers = OPENERS, start = startOpene
 /** One desktop notification (notify-send), best effort: no notification daemon or no notify-send is not an error. */
 export function sendNotification(message, { run = execFile, env = externalEnvironment() } = {}) {
   return new Promise(resolve => {
-    try { run('notify-send', ['--app-name=Strata', '--icon=dialog-information', 'Strata', message], { env, timeout: 5000 }, error => resolve(!error)); }
+    try { run('notify-send', ['--app-name=Cereb', '--icon=dialog-information', 'Cereb', message], { env, timeout: 5000 }, error => resolve(!error)); }
     catch { resolve(false); }
   });
 }

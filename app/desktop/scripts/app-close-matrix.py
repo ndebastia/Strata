@@ -52,7 +52,7 @@ def main_window(pid: int) -> int | None:
         if owner.value == pid and user32.IsWindowVisible(hwnd):
             buf = ctypes.create_unicode_buffer(256)
             user32.GetWindowTextW(hwnd, buf, 256)
-            if buf.value.strip() == "Strata":
+            if buf.value.strip() == "Cereb":
                 found.append(hwnd)
         return True
     user32.EnumWindows(visit, 0)

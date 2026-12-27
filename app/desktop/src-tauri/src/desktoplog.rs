@@ -436,7 +436,7 @@ pub fn plain_reason(detail: &str) -> String {
          Allow the Strata folder in it (or reinstall Strata) and start Strata again."
             .into()
     } else {
-        "Strata stopped while it was starting. Starting it again may work; if it does not, please send us the log file named below.".into()
+        "Cereb stopped while it was starting. Starting it again may work; if it does not, please send us the log file named below.".into()
     }
 }
 
@@ -476,7 +476,7 @@ fn show_error(text: &str) {
     const MB_SETFOREGROUND: u32 = 0x1_0000;
     const MB_TOPMOST: u32 = 0x4_0000;
     let wide = |s: &str| std::ffi::OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect::<Vec<u16>>();
-    let (text, caption) = (wide(text), wide("Strata"));
+    let (text, caption) = (wide(text), wide("Cereb"));
     unsafe {
         MessageBoxW(std::ptr::null_mut(), text.as_ptr(), caption.as_ptr(), MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
     }
@@ -502,7 +502,7 @@ fn report_failure(detail: &str) {
     if run.dialog && !REPORTED.swap(true, Ordering::SeqCst) {
         let short: String = detail.chars().take(400).collect();
         let place = saved.or_else(|| run.log.path.clone()).map(|p| p.display().to_string()).unwrap_or_else(|| dir.display().to_string());
-        show_error(&format!("Strata could not start.\n\n{}\n\nWhat happened: {short}\n\nA log was saved here, please send it to us:\n{place}", plain_reason(detail)));
+        show_error(&format!("Cereb could not start.\n\n{}\n\nWhat happened: {short}\n\nA log was saved here, please send it to us:\n{place}", plain_reason(detail)));
     }
 }
 

@@ -1,3 +1,4 @@
+import {cerebName} from './cereb-name';
 export const LANGUAGES=[{value:'en',label:'English'},{value:'zh',label:'中文（简体）'},{value:'ja',label:'日本語'},{value:'de',label:'Deutsch'},{value:'fr',label:'Français'},{value:'es',label:'Español'},{value:'ru',label:'Русский'},{value:'pt',label:'Português'},{value:'ko',label:'한국어'},{value:'he',label:'עברית'}] as const;
 export type Language=typeof LANGUAGES[number]['value'];
 type Catalog=Record<string,string>;
@@ -69,20 +70,28 @@ export function setTranslationLanguage(value:Language):Promise<void>{language=va
 export const translationsReady=()=>loadCatalog(language);
 const localizedTemplateSlots:Record<string,number[]>={s1242:[0],s2473:[1,2],s0825:[0,1],s2455:[0],s2456:[0],s7400:[1]};
 
+/** English copy, renamed only when the English index knows it: any other text may be a person's own words. */
+function ownCopy(value:string){
+ const text=decode(value);
+ if(!text.includes('Strata'))return text;
+ if(!ids){void ensureEnglish();return text;}
+ const key=text.trim();
+ return ids.has(key)||patterns?.some(entry=>entry.pattern.test(key))?cerebName(text):text;
+}
 /** Translate interface copy only. Non-string React children pass through unchanged. */
 export function tr<T>(value:T,values?:readonly unknown[]):T{
  if(typeof value!=='string')return value;
  if(language==='en'||!english||!ids||!catalogs[language]){
-  if(!values)return decode(value) as T;
+  if(!values)return ownCopy(value) as T;
   const leading=value.match(/^\s*/)?.[0]??'',trailing=value.match(/\s*$/)?.[0]??'';
-  const text=decode(value.trim()).replace(/\{(\d+)\}/g,(_,index)=>String(values[Number(index)]??''));
+  const text=cerebName(decode(value.trim())).replace(/\{(\d+)\}/g,(_,index)=>String(values[Number(index)]??''));
   return (leading+text+trailing) as T;
  }
  const leading=value.match(/^\s*/)?.[0]??'',trailing=value.match(/\s*$/)?.[0]??'',key=decode(value.trim());
  const dictionary=catalogs[language]??english;
  let id=ids.get(key),slots=values;
  if(!id&&patterns)for(const candidate of patterns){const match=candidate.pattern.exec(key);if(match){id=candidate.id;const found:unknown[]=[];candidate.slots.forEach((slot,index)=>{const captured=match[index+1];found[slot]=localizedTemplateSlots[candidate.id]?.includes(slot)?tr(captured):captured;});slots=found;break;}}
- let text=decode(id?(dictionary[id]??english[id]):key);
+ let text=cerebName(decode(id?(dictionary[id]??english[id]):key));
  if(slots)text=text.replace(/\{(\d+)\}/g,(_,index)=>String(slots![Number(index)]??''));
  if(!id&&!values)return decode(value) as T;
  return (leading+text+trailing) as T;

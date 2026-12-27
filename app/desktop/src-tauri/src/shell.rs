@@ -168,16 +168,16 @@ pub fn clean_text(text: &str, max: usize) -> String {
 /// The tray menu: (open, quit, tooltip), in the app's language.
 pub fn tray_labels(language: &str) -> (&'static str, &'static str, &'static str) {
     match language {
-        "zh" => ("打开 Strata", "退出 Strata", "Strata"),
-        "ja" => ("Strata を開く", "Strata を終了", "Strata"),
-        "de" => ("Strata öffnen", "Strata beenden", "Strata"),
-        "fr" => ("Ouvrir Strata", "Quitter Strata", "Strata"),
-        "es" => ("Abrir Strata", "Salir de Strata", "Strata"),
-        "ru" => ("Открыть Strata", "Выйти из Strata", "Strata"),
-        "pt" => ("Abrir o Strata", "Sair do Strata", "Strata"),
-        "ko" => ("Strata 열기", "Strata 종료", "Strata"),
-        "he" => ("פתיחת Strata", "יציאה מ-Strata", "Strata"),
-        _ => ("Open Strata", "Quit Strata", "Strata"),
+        "zh" => ("打开 Cereb", "退出 Cereb", "Cereb"),
+        "ja" => ("Cereb を開く", "Cereb を終了", "Cereb"),
+        "de" => ("Cereb öffnen", "Cereb beenden", "Cereb"),
+        "fr" => ("Ouvrir Cereb", "Quitter Cereb", "Cereb"),
+        "es" => ("Abrir Cereb", "Salir de Cereb", "Cereb"),
+        "ru" => ("Открыть Cereb", "Выйти из Cereb", "Cereb"),
+        "pt" => ("Abrir o Cereb", "Sair do Cereb", "Cereb"),
+        "ko" => ("Cereb 열기", "Cereb 종료", "Cereb"),
+        "he" => ("פתיחת Cereb", "יציאה מ-Cereb", "Cereb"),
+        _ => ("Open Cereb", "Quit Cereb", "Cereb"),
     }
 }
 
@@ -441,7 +441,7 @@ mod tests {
     fn every_language_has_tray_labels() {
         for language in LANGUAGES {
             let (open, quit, tip) = tray_labels(language);
-            assert!(!open.is_empty() && !quit.is_empty() && !tip.is_empty(), "{language}");
+            assert!(open.contains("Cereb") && quit.contains("Cereb") && tip == "Cereb", "{language}"); // Cereb patch 0078
             if language != "en" {
                 assert_ne!(open, tray_labels("en").0, "{language}");
             }

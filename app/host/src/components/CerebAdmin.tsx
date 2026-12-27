@@ -79,7 +79,7 @@ export function ImageParams() {
             </div>
             <div style={dim}>
                 {model === null
-                    ? "Le moteur ne sert pas de modèle d'image : la section « images » du profil de Strata le déclare."
+                    ? "Le moteur ne sert pas de modèle d'image : la section « images » du profil du moteur le déclare."
                     : "Cereb dessine dans la conversation quand on le lui demande ou qu'une tâche l'exige (outil image_generate) ; l'image s'affiche sous la réponse. Une image occupe le GPU (environ 18 s à chaud) et le tour suivant recharge le modèle de texte (environ 21 s)."}
             </div>
         </div>
@@ -98,7 +98,7 @@ export function CerebImagesSection() {
 /** Live engine readings as the Strata Monitor publishes them (`GET /api/monitor`). */
 export function MonitorLive({ view, agent }: { view: Json | null; agent: Json | null }) {
     if (!view) {
-        return <div style={dim}>Moniteur de Strata indisponible : la route /api/monitor de l'hôte ne répond pas.</div>;
+        return <div style={dim}>Moniteur indisponible : la route /api/monitor de l'hôte ne répond pas.</div>;
     }
     const hardware = asObj(view.hardware);
     const gpu = asArr<Json>(hardware.gpus)[0] ?? {};
@@ -118,7 +118,7 @@ export function MonitorLive({ view, agent }: { view: Json | null; agent: Json | 
                 <Tile label="GPU" value={fixed(num(gpu.utilizationPct), 0)} unit="%" sub={`${fixed(num(gpu.memoryUsedGb), 1)} / ${fixed(num(gpu.vramTotalGb ?? hardware.vramTotalGb), 1)} Go · ${fixed(num(gpu.temperatureC), 0)} °C · ${fixed(num(gpu.powerW), 0)} W`} tone="#e8a94c" chart={<MiniBar value={num(gpu.utilizationPct) ?? 0} maximum={100} tone="#e8a94c" />} />
             </div>
             <div style={dim}>
-                harnais Strata : {txt(asObj(agent).state) || '—'} · modèle {txt(route.modelId) || '—'} · <span title="La passerelle annonce une fenêtre virtuelle (CEREB_GATEWAY_VIRTUAL_CONTEXT, docs/MODES.md) : elle compacte elle-même avant d'atteindre la fenêtre que sert le moteur.">fenêtre annoncée {route.contextWindow ? `${Number(route.contextWindow).toLocaleString('fr-FR')} tokens` : '—'}{num(context.maxTokens) ? `, le moteur en sert ${Number(context.maxTokens).toLocaleString('fr-FR')}` : ''}</span>
+                harnais : {txt(asObj(agent).state) || '—'} · modèle {txt(route.modelId) || '—'} · <span title="La passerelle annonce une fenêtre virtuelle (CEREB_GATEWAY_VIRTUAL_CONTEXT, docs/MODES.md) : elle compacte elle-même avant d'atteindre la fenêtre que sert le moteur.">fenêtre annoncée {route.contextWindow ? `${Number(route.contextWindow).toLocaleString('fr-FR')} tokens` : '—'}{num(context.maxTokens) ? `, le moteur en sert ${Number(context.maxTokens).toLocaleString('fr-FR')}` : ''}</span>
             </div>
         </div>
     );
@@ -229,7 +229,7 @@ export function TurnTable({ turns: raw }: { turns: Json[] }) {
     if (!turns.length) {
         return (
             <div style={dim}>
-                Aucun tour servi depuis le démarrage de la passerelle. Si une discussion Strata répond sans
+                Aucun tour servi depuis le démarrage de la passerelle. Si une discussion répond sans
                 qu'un tour paraisse ici, sa connexion pointe :8095 en direct au lieu de http://127.0.0.1:8012/v1.
             </div>
         );
@@ -383,7 +383,7 @@ export function Catalogue({ view, busy, onDecide }: { view: Json | null; busy: b
 
 /** Real calls over the window, per tool and per surface: what the catalogue is judged on. */
 /** The journal still names the worker's surface `loop` (renamed 2026-12-14). */
-export const SURFACE_TEXT: Record<string, string> = { loop: 'travailleur', worker: 'travailleur', editor: 'éditeur', strata: 'Strata' };
+export const SURFACE_TEXT: Record<string, string> = { loop: 'travailleur', worker: 'travailleur', editor: 'éditeur', strata: 'conversation' };
 export const surfaceText = (name: string) => SURFACE_TEXT[name] ?? name;
 
 export function CallUsage({ view }: { view: Json }) {
@@ -950,7 +950,7 @@ export function InstrumentTable({ view, cellRun, servedModel }: { view: Json; ce
 
 export const ORIGIN_TEXT: Record<string, string> = { operateur: 'opérateur', travailleur: 'travailleur', hote: 'hôte', banc: 'bancs' };
 export const ORIGIN_TIP: Record<string, string> = {
-    operateur: "tours sans étiquette : ce que vous avez demandé (Strata, VS Code)",
+    operateur: "tours sans étiquette : ce que vous avez demandé (conversation, VS Code)",
     travailleur: 'épisodes IDLE du travailleur (banc=episode-idle)',
     hote: "requêtes de service de l'éditeur : titres, résumés de progression",
     banc: 'bancs et évaluations, jamais écrits en mémoire',
@@ -1062,7 +1062,7 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
                     sub={reasons.length ? reasons.map(tuneReason).join(' · ')
                         : tune.preset ? `${txt(tune.preset)} · ${fixed(num(tune.decode_tok_s), 0)} tok/s · gain ${fixed(num(tune.gain_pct), 1)} % · ${stamp(tune.created_ts)}`
                             : view.tuning === undefined ? 'passerelle antérieure à cette mesure' : txt(tune.profile) || 'aucune run config'}
-                    title="Strata mesure ses propres réglages (tune auto : rondes A/A entrelacées, un gain ne compte qu'au-dessus du bruit) et les dit périmés quand le moteur, le modèle, la carte ou le pilote change. Cereb ne coupe jamais son moteur pour régler : le re-contrôle (2 min) ou le nouveau réglage passe au prochain arrêt de la pile (engine_tune --if-due)."
+                    title="Le moteur mesure ses propres réglages (tune auto : rondes A/A entrelacées, un gain ne compte qu'au-dessus du bruit) et les dit périmés quand le moteur, le modèle, la carte ou le pilote change. Cereb ne coupe jamais son moteur pour régler : le re-contrôle (2 min) ou le nouveau réglage passe au prochain arrêt de la pile (engine_tune --if-due)."
                 />
             </div>
             {verdict ? <div style={{ fontSize: 10 }}><Pill tone={PROGRESSION_VERDICT[verdict] ?? 'plain'} badge>{verdictText(verdict)}</Pill> <span style={dim}>{stamp(ruling.when)} · {baseName(ruling.report)}</span></div> : null}
@@ -1464,7 +1464,7 @@ export function GateApprovals({ view, busy, onRevoke }: { view: Json | null; bus
         .map(([server, raw]) => [server, asArr<string>(raw)] as const)
         .filter(([, names]) => names.length > 0);
     if (!servers.length) {
-        return <div style={dim}>aucune approbation permanente : la porte Strata demande avant chaque outil sensible (mode Manuel).</div>;
+        return <div style={dim}>aucune approbation permanente : la porte demande avant chaque outil sensible (mode Manuel).</div>;
     }
     const total = servers.reduce((sum, [, names]) => sum + names.length, 0);
     return (
@@ -1591,7 +1591,7 @@ function CerebCopyState() {
 /** Monitor (patch 0067): the engine and the worker nodes moved from Settings > Cereb. */
 export function CerebEngineSection() {
     return (
-        <Section id="engine" title="Moteur et nœuds" sub="le moteur servi par Strata, l’entrée de chat et les machines de travail (Skylab)" defaultOpen={false} right={<CerebCopyState />}>
+        <Section id="engine" title="Moteur et nœuds" sub="le moteur servi, l’entrée de chat et les machines de travail (Skylab)" defaultOpen={false} right={<CerebCopyState />}>
             <EngineRow />
         </Section>
     );
