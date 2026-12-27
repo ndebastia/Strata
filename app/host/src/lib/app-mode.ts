@@ -9,6 +9,15 @@ export interface AppMode {
   appUpdate: 'available' | 'unavailable';
 }
 
+declare global {
+  interface Window { __strataWindow?: boolean }
+}
+
+/** The app window says so itself (patch 0077): a host it did not start serves browser tabs too and answers null for all of them. */
+export function inThisWindow(mode: AppMode, isWindow = typeof window !== 'undefined' && window.__strataWindow === true): AppMode {
+  return isWindow && mode.mode === null ? { ...mode, mode: 'window' } : mode;
+}
+
 const NONE: AppMode = { mode: null, reason: null, canQuit: false, appUpdate: 'unavailable' };
 let loading: Promise<AppMode> | null = null;
 let known: AppMode | null = null;
@@ -17,7 +26,7 @@ export const appModeKnown = (): AppMode | null => known;
 
 /** Asked once per page load; an older host without the route (404) or a failed call means "not the app": nothing extra is shown. */
 export function loadAppMode(): Promise<AppMode> {
-  loading ??= api.get<AppMode>('/api/app/mode').catch(() => NONE).then(m => (known = m));
+  loading ??= api.get<AppMode>('/api/app/mode').catch(() => NONE).then(m => (known = inThisWindow(m)));
   return loading;
 }
 

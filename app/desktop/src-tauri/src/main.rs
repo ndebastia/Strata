@@ -637,9 +637,36 @@ fn host_command(res: &Path, port: u16, shutdown_token: &str) -> Result<Command, 
     Ok(cmd)
 }
 
+/// Whether an App Host already serves the page on `port`. Asked a few times while something holds the port: a host that is
+/// starting can be slow to answer, and taking it for a stranger would open the window on a second, empty host.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+fn host_already_serves(port: u16) -> bool {
+    for _ in 0..3 {
+        if !port_is_bound(port) {
+            return false;
+        }
+        match health_answer(port) {
+            identity::Answer::AppHost => return true,
+            identity::Answer::ModelServer => return false,
+            _ => std::thread::sleep(Duration::from_millis(300)),
+        }
+    }
+    false
+}
+
 /// Windows and macOS: start the App Host from inside the app process and return the port it serves on.
 #[cfg(not(target_os = "linux"))]
 fn start_host(app: &tauri::AppHandle) -> Result<u16, String> {
+    // Cereb (patch 0077): a host that already serves the page is shown, never owned. No process and no token are kept, so
+    // closing this window stops nothing (stop_host has no child to end).
+    let wanted = shell::wanted_port(&shell::read_prefs(), PREFERRED_PORT);
+    if host_already_serves(wanted) {
+        *app.state::<HostPort>().0.lock().unwrap() = Some(wanted);
+        if let Some(log) = desktoplog::run_log() {
+            log.line("shell", &format!("a Strata host already serves port {wanted}: this window shows it and leaves it running"));
+        }
+        return Ok(wanted);
+    }
     let res = resource_dir(app)?;
     let port = pick_stable_port()?;
     let token = random_token();
@@ -1140,7 +1167,9 @@ fn open_window(app: &tauri::App, port: u16, shell_token: &str) -> Result<(), Box
     let origin = format!("http://127.0.0.1:{port}");
     let url = origin.parse().expect("a valid loopback URL");
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url)).title("Strata").inner_size(1440.0, 920.0).min_inner_size(900.0, 600.0)
-        .devtools(devtools_wanted(std::env::var("STRATA_DEVTOOLS").ok().as_deref()));
+        .devtools(devtools_wanted(std::env::var("STRATA_DEVTOOLS").ok().as_deref()))
+        // Cereb (patch 0077): a host shared with browser tabs cannot say which of them is the app window, so the window says it itself.
+        .initialization_script("window.__strataWindow = true;");
     // Dropping pictures on the chat (QA report 1, item 4). Windows: the shell's own file-drop handler is off, because with it on the system hands
     // the dropped file to the shell and the page never sees it; with it off the page gets ordinary drag and drop events (app/host DropZone), as
     // in a browser. Linux and macOS: the page gets the drag events but WebKit gives it no files, so the handler stays on and the shell passes the
@@ -1523,6 +1552,16 @@ mod tests {
         let host = answer_with(r#"{"ok":true,"uptimeSec":2,"backend":"none","engine":null,"clients":0}"#);
         assert_eq!(health_answer(host), identity::Answer::AppHost);
         assert!(wait_for_health(host, Duration::from_secs(5), || None).is_ok());
+    }
+
+    #[test]
+    fn only_a_running_app_host_is_shown_without_being_owned() {
+        let host = answer_with(r#"{"ok":true,"uptimeSec":2,"backend":"none","engine":null,"clients":0}"#);
+        assert!(host_already_serves(host));
+        let server = answer_with(r#"{"status": "ok", "model": "swift-1.5-iq3_xxs", "api_key": true, "service": "strata"}"#);
+        assert!(!host_already_serves(server));
+        let free = pick_port().unwrap();
+        assert!(!host_already_serves(free));
     }
 
     #[test]

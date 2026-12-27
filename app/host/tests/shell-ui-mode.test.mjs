@@ -33,3 +33,20 @@ test('in window mode the page sends links to the host; with no mode it has nothi
   const opener = read('../src/lib/open-external.ts');
   assert.match(opener, /if \(mode\.mode === 'window'\) \{\s*try \{ await d\.post\('\/api\/artifacts\/open', \{ action: 'open', url \}\); return; \}/);
 });
+
+test('a window that shows a host it did not start says itself that it is the window (patch 0077)', async () => {
+  const { transform } = await import('esbuild');
+  const source = read('../src/lib/app-mode.ts').replace(/^import .*\n/gm, '');
+  const { code } = await transform(source, { loader: 'ts', format: 'esm' });
+  const { inThisWindow } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
+  const none = { mode: null, reason: null, canQuit: false, appUpdate: 'unavailable' };
+  assert.equal(inThisWindow(none, true).mode, 'window');
+  assert.equal(inThisWindow(none, false).mode, null);
+  assert.equal(inThisWindow({ ...none, mode: 'browser' }, true).mode, 'browser');
+  assert.match(read('../../desktop/src-tauri/src/main.rs'), /initialization_script\("window\.__strataWindow = true;"\)/);
+});
+
+test('a window that finds a host running keeps no process to stop when it closes (patch 0077)', () => {
+  const start = fn(read('../../desktop/src-tauri/src/main.rs'), 'start_host');
+  assert.ok(start.indexOf('if host_already_serves(wanted)') < start.indexOf('pick_stable_port()'));
+});
