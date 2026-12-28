@@ -1,6 +1,6 @@
 import {localeTag} from '../lib/i18n';
 import { tr } from '../lib/i18n';
-import { sessionTitle } from '../lib/session-title';
+import { copyTitle, sessionTitle } from '../lib/session-title';
 import { titleWords } from '../lib/title-text';
 import { pauseForUpdate, resumeAfterUpdate } from '../lib/agent-pause';
 import { CerebWelcome } from '../components/CerebWelcome';
@@ -296,7 +296,7 @@ export function ChatScreen() {
     }
     const [branchRequest, setBranchRequest] = useState<{ messageId: string; initialTitle: string } | null>(null);
     function requestBranch(messageId: string) {
-        setBranchRequest({ messageId, initialTitle: session ? `${sessionTitle(session)} (branch)` : tr('New chat') });
+        setBranchRequest({ messageId, initialTitle: session ? copyTitle(sessionTitle(session)) : tr('New chat') });
     }
     function openTimeSkip(id: string) { selectPreview(timeSkipTabId(id)); }
     function openLink(url: string) {

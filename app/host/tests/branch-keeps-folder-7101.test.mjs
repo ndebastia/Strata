@@ -172,3 +172,14 @@ test('Cereb 0116: a copy names the turn it stops before, once, so the host forks
   store.selectSession(chat.id);
   assert.equal(originOf(store.branchFrom('m-user')), undefined, 'a copy that ends on a question is told its past as before');
 });
+
+test('Cereb 0117: a copy of a copy says it once', async () => {
+  const { store, host } = await load();
+  const chat = chatWithTurn(store, host, null);
+  chat.title = 'My book (branch)';
+  const first = store.branchFrom('m-bot');
+  const titleOf = id => store.getState().sessions.find(s => s.id === id).title;
+  assert.match(titleOf(first), /^My book \([^()]+\)$/, 'the old word leaves');
+  const again = store.branchFrom(store.getState().sessions.find(s => s.id === first).messages.at(-1).id);
+  assert.equal(titleOf(again), titleOf(first));
+});

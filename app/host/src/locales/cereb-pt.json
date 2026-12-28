@@ -148,5 +148,6 @@
  "cereb150": "“{0}” passa de {1} MB: não foi adicionado.",
  "cereb151": "As mensagens antigas foram resumidas para abrir espaço. A conversa tinha {0} tokens e agora tem {1}.",
  "cereb152": "PDF anexado: {0}",
- "cereb153": "Documento anexado: {0}"
+ "cereb153": "Documento anexado: {0}",
+ "cereb154": "{0} (cópia)"
 }

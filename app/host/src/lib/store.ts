@@ -48,6 +48,7 @@ import { createSessionWriter, exportSessions, purgeMigratedBrowserSessions, read
 import { createHttpTransport, hydrateChats, keepLastMomentCopy, WINDOW_ID } from './chat-sync';
 import { copyText } from './clipboard';
 import { catalogLoaded, loadCatalog, setTranslationLanguage, tr, validLanguage, type Language } from './i18n';
+import { copyTitle } from './session-title';
 /**
  * Strata app store.
  *
@@ -2279,7 +2280,7 @@ export function branchFrom(messageId: string, customTitle?: string): string | nu
   const branch: Session = {
     ...source,
     id: uid('s'),
-    title: named ? named : `${source.title} (branch)`,
+    title: named ? named : copyTitle(source.title),
     defaultTitle: false,
     createdAt: now,
     updatedAt: now,

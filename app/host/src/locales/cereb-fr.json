@@ -148,5 +148,6 @@
  "cereb150": "« {0} » dépasse {1} Mo : il n'a pas été joint.",
  "cereb151": "Les anciens messages ont été résumés pour faire de la place. La conversation comptait {0} jetons et en compte maintenant {1}.",
  "cereb152": "PDF joint : {0}",
- "cereb153": "Document joint : {0}"
+ "cereb153": "Document joint : {0}",
+ "cereb154": "{0} (copie)"
 }

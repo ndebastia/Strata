@@ -148,5 +148,6 @@
  "cereb150": "“{0}” is over {1} MB: it was not added.",
  "cereb151": "Older messages were summarized to make room. The chat held {0} tokens and now holds {1}.",
  "cereb152": "Attached PDF: {0}",
- "cereb153": "Attached document: {0}"
+ "cereb153": "Attached document: {0}",
+ "cereb154": "{0} (copy)"
 }
