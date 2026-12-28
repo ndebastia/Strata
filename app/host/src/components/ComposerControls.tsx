@@ -164,7 +164,12 @@ export function ComposerControls({ session, onPreview, onAttach, onAttachFile, o
                     continue;
                 }
                 // Cereb patch 0056: any document, or a text too big to inline, joins the chat as a PDF does; a new chat is made for it.
-                if (!directory && (DOCUMENT.test(file.name) || (textTypes.test(file.name) && file.size > 256 * 1024)) && file.size <= MAX_ATTACH_BYTES) {
+                if (!directory && (DOCUMENT.test(file.name) || (textTypes.test(file.name) && file.size > 256 * 1024))) {
+                    // Cereb (patch 0108): too big, it was only previewed and nothing said that the assistant did not have it.
+                    if (file.size > MAX_ATTACH_BYTES) {
+                        notices.add(tr('“{0}” is over {1} MB: it was not added.', [file.name, MAX_ATTACH_BYTES / 1024 / 1024]));
+                        continue;
+                    }
                     // A PDF goes to the chat's folder and is named in the next message; "Open a file" still previews it.
                     if (!chatId) { chatId = newSession().id; moveNewDraft(chatId); }
                     const saved = await uploadChatFile(file, chatId);

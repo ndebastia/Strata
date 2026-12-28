@@ -1,5 +1,5 @@
 /** The largest file a message takes, as the host's upload does (server/chat-uploads.mjs: MAX_UPLOAD_BYTES). */
-export const MAX_ATTACH_BYTES = 12 * 1024 * 1024;
+export const MAX_ATTACH_BYTES = 60 * 1024 * 1024;
 
 /** A file that is not a picture or plain text (a PDF) is saved by the host in the chat's folder and named in the next message, so the assistant can open it (#3838). */
 export async function uploadChatFile(file: File, sessionId: string, fetchFn: typeof fetch = fetch): Promise<{ name: string }> {

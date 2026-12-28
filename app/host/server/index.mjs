@@ -69,7 +69,7 @@ import { CONTEXT_TOKENS, VARIANTS, localModels, variant } from './catalog.mjs';
 import { browseLocalModels, inspectLocalModel } from './local-models.mjs';
 import { keepStreamAlive } from './stream-beat.mjs';
 import { BodyTooLargeError, EventHub, InvalidJsonError, badRequest, error, inferenceBodyLimit, json, readBody, readRaw, requestUrl, sameSecret, uid } from './util.mjs';
-import { createUploads } from './chat-uploads.mjs';
+import { createUploads, MAX_UPLOAD_BYTES } from './chat-uploads.mjs';
 import { createNativeDrops } from './native-drop.mjs';
 import { createVisionProbe, effectiveContext, effectiveVision, readsPicturesByDefault } from './vision-probe.mjs';
 import { RequestQueue } from './request-queue.mjs';
@@ -2344,7 +2344,7 @@ async function api(req, res, path, method, url) {
   if (path === '/api/chat/upload' && method === 'POST') {
     const sid = url.searchParams.get('sessionId') ?? '';
     if (!sid) return error(res, 400, 'sessionId is required');
-    try { const body = await readRaw(req); return json(res, 200, { files: uploads.accept(sid, { body, contentType: req.headers['content-type'], name: url.searchParams.get('name') }) }); }
+    try { const body = await readRaw(req, MAX_UPLOAD_BYTES + 2 * 1024 * 1024); return json(res, 200, { files: uploads.accept(sid, { body, contentType: req.headers['content-type'], name: url.searchParams.get('name') }) }); }
     catch (e) { return error(res, e.code === 'too-big' ? 413 : 400, e.message); }
   }
   const uploadGet = /^\/api\/chat\/upload\/([0-9a-f-]{36})$/.exec(path);

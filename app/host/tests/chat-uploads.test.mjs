@@ -38,7 +38,7 @@ test('pictures and files arrive as multipart, a data address or raw bytes; pictu
     assert.throws(() => up.accept('c1', { body: Buffer.from('GIF89a....'), contentType: 'image/gif', name: 'a.gif' }), /PNG, JPEG or WebP/);
     const bigPng = Buffer.concat([PNG, Buffer.alloc(7 * 1024 * 1024)]);
     assert.throws(() => up.accept('c1', { body: bigPng, contentType: 'image/png', name: 'big.png' }), /bigger than 6 MB/);
-    assert.throws(() => up.accept('c1', { body: Buffer.alloc(13 * 1024 * 1024), contentType: 'application/pdf', name: 'huge.pdf' }), /bigger than 12 MB/);
+    assert.throws(() => up.accept('c1', { body: Buffer.alloc(61 * 1024 * 1024), contentType: 'application/pdf', name: 'huge.pdf' }), /bigger than 60 MB/);
     const evil = up.accept('c1', { body: Buffer.from('x'), contentType: 'text/plain', name: '..' + String.fromCharCode(92) + '..' + String.fromCharCode(92) + 'evil.txt' });
     assert.ok(evil[0].path.startsWith(join(proj, '.strata', 'attachments')), 'a file name cannot climb out of the attachments folder');
   } finally { rmSync(dir, { recursive: true, force: true }); }

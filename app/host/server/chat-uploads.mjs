@@ -12,7 +12,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync,
 import { basename, extname, join } from 'node:path';
 
 export const IMAGE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
-export const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+// Cereb (patch 0108): a manual of 30 MB is an ordinary document; the entry from afar relays 64 MB at most.
+export const MAX_UPLOAD_BYTES = 60 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 export const MAX_IMAGES = 4;
 

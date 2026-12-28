@@ -144,5 +144,6 @@
  "cereb146": "Réponse en cours",
  "cereb147": "Chargement du modèle en mémoire",
  "cereb148": "Relecture du code…",
- "cereb149": "Réflexion auto"
+ "cereb149": "Réflexion auto",
+ "cereb150": "« {0} » dépasse {1} Mo : il n'a pas été joint."
 }

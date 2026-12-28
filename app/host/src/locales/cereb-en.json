@@ -144,5 +144,6 @@
  "cereb146": "Generating a reply",
  "cereb147": "Loading model into memory",
  "cereb148": "Reading the code again…",
- "cereb149": "Auto reasoning"
+ "cereb149": "Auto reasoning",
+ "cereb150": "“{0}” is over {1} MB: it was not added."
 }

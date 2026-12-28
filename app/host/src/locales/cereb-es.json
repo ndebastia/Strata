@@ -144,5 +144,6 @@
  "cereb146": "Generando una respuesta",
  "cereb147": "Cargando el modelo en la memoria",
  "cereb148": "Releyendo el código…",
- "cereb149": "Razonamiento auto"
+ "cereb149": "Razonamiento auto",
+ "cereb150": "«{0}» supera los {1} MB: no se ha añadido."
 }
