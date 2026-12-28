@@ -76,6 +76,7 @@ export function statusWords(frame: StatusFrame, rotation = 0): string {
   const target = typeof a.target === 'string' && a.target ? a.target : '';
   const tool = typeof a.tool === 'string' ? a.tool : '';
   // 0.2.16 (owner): what the model does now, in place of the playful words
+  if (frame.code === 'reading-again') return tr('Reading the code again…');
   if (frame.phase === 'thinking') return tr('Thinking…');
   if (frame.phase === 'waiting' && frame.code === 'model-working') return tr('Waiting for the model…');
   // the model is writing a tool call: the tool's name, or the file it is writing

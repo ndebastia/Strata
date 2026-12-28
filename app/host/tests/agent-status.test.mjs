@@ -64,6 +64,21 @@ test('status: clear says idle once and then nothing more is sent', () => {
   assert.equal(frames.length, 2);
 });
 
+// Cereb (patch 0093): once the answer was written, a minute of second look said only "Thinking…".
+test('projector: the second look at the code is named until the model writes again', () => {
+  const p = new TurnProjector();
+  const seen = [];
+  p.onStatus = u => seen.push(u);
+  const chunk = c => p.consume({ type: 'assistant-stream', frame: { type: 'chunk', attemptId: 'a1', chunk: c } });
+  chunk({ type: 'text-delta', text: 'C’est fait.' });
+  chunk({ type: 'reasoning-delta', text: 'Relecture du code écrit, face à la demande et aux documents lus...' });
+  chunk({ type: 'reasoning-delta', text: '.' });
+  assert.deepEqual([seen.at(-1).phase, seen.at(-1).code], ['thinking', 'reading-again']);
+  chunk({ type: 'text-delta', text: 'Relecture du code : 1 cas' });
+  chunk({ type: 'reasoning-delta', text: 'hmm' });
+  assert.equal(seen.at(-1).code, 'thinking');
+});
+
 test('projector: thinking counts tokens; composing a file call is "Writing pagoda.html…" while no text arrives; running, result and next step follow', () => {
   const p = new TurnProjector();
   const seen = [];

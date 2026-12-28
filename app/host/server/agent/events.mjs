@@ -15,6 +15,8 @@ import { ToolDraft, cutCalls } from './reply-cut.mjs';
 import { REFUSED as ADMIN_REFUSED } from './admin-tool-mcp.mjs';
 import { BLOCKED_REASON } from './plugins/strata-gate.mjs';
 
+/** Cereb (patch 0093): the gateway opens its second look at the code with these words, among the thoughts (launchers/gateway/second_look.py). */
+const READING_AGAIN = 'Relecture du code écrit, face à la demande';
 const SHELL = new Set(['pwsh', 'bash', 'job_kill', 'job_output', 'job_list']);
 const WRITE = new Set(['write', 'edit']);
 const READ = new Set(['read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'get_goal', 'list_agents', 'skill', 'present']);
@@ -265,6 +267,7 @@ export class TurnProjector {
     this.asked = new Map();          // approval id -> callId
     this.onStatus = null;            // (update) => void: what the assistant is doing now (status.mjs); set by the bridge
     this.reasoning = new TokenCount();
+    this.readingAgain = false;
     this.composing = new Map();      // callId -> ToolDraft: a tool call the model is still writing (still here at a cut reply = it was lost)
     this.lastOutput = 0;             // tokens the LAST model request produced
     this.running = [];               // callIds of tools that are running, oldest first
@@ -339,6 +342,7 @@ export class TurnProjector {
           this.firstTokenAt ??= Date.now();
           this.#produced(f.attemptId, c.text, out);
           this.emittedAny = true;
+          this.readingAgain = false;
           this.#status({ phase: 'answering', code: 'answering', text: 'Writing the answer…' });
           this.emittedText.set(f.attemptId, (this.emittedText.get(f.attemptId) ?? 0) + c.text.length);
           out.push({ type: 'delta', text: c.text });
@@ -349,8 +353,10 @@ export class TurnProjector {
           const newAttempt = this.reasoningAttempt !== undefined && this.reasoningAttempt !== null && this.reasoningAttempt !== f.attemptId;
           if (this.reasoningAttempt !== f.attemptId) { this.reasoning = new TokenCount(); this.reasoningAttempt = f.attemptId; }
           this.reasoning.add(c.text);
+          if (c.text.includes(READING_AGAIN)) this.readingAgain = true;
           const piece = newAttempt && !/^\s*\n/.test(c.text) ? `\n\n${c.text}` : c.text;
-          this.#status({ phase: 'thinking', code: 'thinking', text: `Thinking… ${fmtTokens(this.reasoning.tokens)} tokens`, key: 'Thinking… {0} tokens', values: [fmtTokens(this.reasoning.tokens)], tokens: this.reasoning.tokens, args: { tokens: this.reasoning.tokens } });
+          if (this.readingAgain) this.#status({ phase: 'thinking', code: 'reading-again', text: 'Reading the code again…' });
+          else this.#status({ phase: 'thinking', code: 'thinking', text: `Thinking… ${fmtTokens(this.reasoning.tokens)} tokens`, key: 'Thinking… {0} tokens', values: [fmtTokens(this.reasoning.tokens)], tokens: this.reasoning.tokens, args: { tokens: this.reasoning.tokens } });
           out.push({ type: 'reasoning', text: piece });
         } else if (c.type === 'tool-call-delta' && c.id) {
           // The model is writing a tool call. For a big file this is the long silent part: nothing else arrives until it is finished.

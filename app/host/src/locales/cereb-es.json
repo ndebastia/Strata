@@ -145,5 +145,6 @@
  "cereb144": "hace {0} s",
  "cereb145": "Generando la respuesta",
  "cereb146": "Generando una respuesta",
- "cereb147": "Cargando el modelo en la memoria"
+ "cereb147": "Cargando el modelo en la memoria",
+ "cereb148": "Releyendo el código…"
 }

@@ -11,6 +11,7 @@ const frame = (phase, code, args, text = '') => ({ seq: 1, phase, code, text, ar
 
 test('thinking and waiting say so plainly, and nothing rotates', () => {
   for (const r of [0, 1, 5]) assert.equal(L.statusWords(frame('thinking', 'thinking', undefined, 'Thinking… 120 tokens'), r), 'Thinking…');
+  assert.equal(L.statusWords(frame('thinking', 'reading-again')), 'Reading the code again…');
   assert.equal(L.statusWords(frame('waiting', 'model-working')), 'Waiting for the model…');
   assert.equal(L.isPlayful(frame('thinking', 'thinking')), false);
   assert.equal(L.statusWords(frame('answering', 'answering')), 'Writing the answer…');
