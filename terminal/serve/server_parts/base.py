@@ -128,6 +128,9 @@ REASONING_CLOSE = "\n</think>\n\n"
 
 
 REASONING_WRAP_UP = "\n\nI have thought about this long enough; time to give my answer.\n</think>\n\n"
+# Cereb local patch 0122: the same words for a thought its opener put in French (reasoning_prefix).
+WRAP_UP_WORDS = "I have thought about this long enough; time to give my answer."
+WRAP_UP_WORDS_FR = "J'y ai r\u00e9fl\u00e9chi assez longtemps ; je donne ma r\u00e9ponse."
 
 
 # The budget's pass to an engine that says "hold" in READY carries GEN hold=N:ID (N: the reasoning tokens left, ID: the one

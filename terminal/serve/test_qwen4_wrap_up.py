@@ -54,6 +54,15 @@ class Qwen4WrapUp(unittest.TestCase):
                            {"role": "user", "content": "Thanks. Now say OK."}]
         return stream, svc.render_prompt(history, None, LOW)
 
+    def test_a_thought_opened_in_french_is_closed_in_french(self):
+        svc = self.service("qwen4")
+        self.assertIn("I have thought", svc.wrap_up_text(None))
+        self.assertIn("I have thought", svc.wrap_up_text(None, "Let me read the result."))
+        french = svc.wrap_up_text(None, "Je r\u00e9fl\u00e9chis en fran\u00e7ais \u00e0 la suite.")
+        self.assertIn("je donne ma r\u00e9ponse", french)
+        self.assertNotIn("I have thought", french)
+        self.assertTrue(french.endswith("</think>"))
+
     def test_the_next_turn_continues_a_qwen4_wrap_up(self):
         stream, nxt = self.stream_and_next_turn(self.service("qwen4").wrap_up_text(None))
         self.assertTrue(nxt.startswith(stream), "the next turn's prompt does not start with the held stream")

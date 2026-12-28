@@ -119,6 +119,8 @@ from serve.server_parts.base import (  # noqa: F401  (moved unchanged, file spli
     RATE_WINDOW_S,
     REASONING_CLOSE,
     REASONING_WRAP_UP,
+    WRAP_UP_WORDS,
+    WRAP_UP_WORDS_FR,
     REPEAT_STOP_TOKENS,
     SESSION_WAIT_MAX_S,
     STALL_CPU_EPS_S,
@@ -5795,10 +5797,12 @@ class Service:
     _force_text = None
     wrap_up = None          # the family's own wrap-up of a thinking budget (set_family); None: the Qwen form's
 
-    def wrap_up_text(self, parser) -> str:
+    def wrap_up_text(self, parser, opener: str = "") -> str:
         """What closes the thinking when its budget is spent: the parser's own (Inkling), the family's (Qwen4), else the Qwen form's.  It has to
-        end the thinking the way the chat template renders it: the next turn's history then continues the stream the engine holds."""
-        return getattr(parser, "wrap_up", None) or self.wrap_up or REASONING_WRAP_UP.replace(THINK_END, self.think_end)
+        end the thinking the way the chat template renders it: the next turn's history then continues the stream the engine holds.
+        `opener` (Cereb local patch 0122): the words the reasoning was opened with; French ones are closed in French."""
+        text = getattr(parser, "wrap_up", None) or self.wrap_up or REASONING_WRAP_UP.replace(THINK_END, self.think_end)
+        return text.replace(WRAP_UP_WORDS, WRAP_UP_WORDS_FR) if "fran\u00e7ais" in opener else text
 
     def force_text(self, force):
         """forced_call's opening of the call the reply must make, in this model's spelling."""
@@ -8591,7 +8595,7 @@ class Service:
                             else:
                                 budget = st["thinking_budget"] = None
                             text = ((getattr(parser, "wrap_up_for_force", None) if force else None)
-                                    or self.wrap_up_text(parser)) + opener + (force or "")
+                                    or self.wrap_up_text(parser, prefilled)) + opener + (force or "")
                         else:
                             # a forced call while Muse is inside an open channel (to=self, to=user, to=commentary) closes that channel first
                             closing = (getattr(parser, "wrap_up_for_force", "")
