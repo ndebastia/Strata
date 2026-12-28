@@ -109,7 +109,7 @@ import { proxyCompletion } from './inference.mjs';
 import { apiPath } from './api-paths.mjs';
 import { appHostAnswers, findFreePort, listenProblem } from './ports.mjs';
 import { copyTree } from './copy-tree.mjs';
-import { nameApart, namesApart, rootMoved } from './cereb-workspaces.mjs'; // Cereb patches 0061, 0073
+import { nameApart, namesApart, placeMoved } from './cereb-workspaces.mjs'; // Cereb patches 0061, 0073
 import { validateChatImages } from './chat-images.mjs';
 import { createTimeSkip, measureFolder, timeskipRevisionMessage, imageTypeOf, forgetTrial } from './timeskip.mjs';
 
@@ -2415,8 +2415,7 @@ async function api(req, res, path, method, url) {
     const id = path.split('/')[3];
     const body = await readBody(req);
     if (body.path !== undefined) {
-      // Cereb patch 0073: the first folder, where a chat opens, is moved from the page. Nothing is moved on disk.
-      if (id !== workspaces[0]?.id) return error(res, 400, 'Only the first workspace can be moved.');
+      // Cereb patches 0073 and 0100: the place a folder works in is changed from the page. Nothing is moved on disk.
       const asked = String(body.path ?? '').trim();
       if (!asked) return error(res, 400, 'Choose a folder first.');
       const target = resolve(asked.replace(/^~/, store.HOME));
@@ -2424,9 +2423,9 @@ async function api(req, res, path, method, url) {
       try { st = statSync(target); } catch { return error(res, 400, "That folder doesn't exist."); }
       if (!st.isDirectory()) return error(res, 400, "That's a file, not a folder.");
       if (insideApp(target)) return error(res, 400, 'Choose a folder outside the app.');
-      try { workspaces = rootMoved(workspaces, target); } catch (e) { return error(res, 400, e.message); }
+      try { workspaces = placeMoved(workspaces, id, target); } catch (e) { return error(res, 400, e.message); }
       saveWorkspaces();
-      return json(res, 200, workspaces[0]);
+      return json(res, 200, workspaces.find(w => w.id === id));
     }
     const name = String(body.name ?? '').trim().slice(0, 80);
     if (!name) return error(res, 400, 'Type a name for this workspace.');

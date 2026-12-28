@@ -5,7 +5,7 @@ import { folderOfChat, foldersOf, placing, question, type Folder } from '../lib/
 import { isRemote } from '../lib/cereb-remote';
 import { pageIsOnThisComputer } from '../lib/folder-pick';
 import { sessionTitle } from '../lib/session-title';
-import { addWorkspace, go, moveSession, newSession, pickWorkspace, pushToast, removeWorkspace, renameWorkspace, setActiveWorkspace, setNavOpen } from '../lib/store';
+import { addWorkspace, go, moveSession, moveWorkspace, newSession, pickWorkspace, pushToast, removeWorkspace, renameWorkspace, setActiveWorkspace, setNavOpen } from '../lib/store';
 import type { Session, Workspace } from '../lib/types';
 import { Btn, Dialog, Icon, IconBtn } from './ui';
 
@@ -90,7 +90,11 @@ export function FolderDialog({ edit, workspaces, kept, sorts, onChange, onClose 
     const name = edit.name.trim(), twin = foldersOf(workspaces, kept).some((f) => f.id !== edit.id && f.name.toLowerCase() === name.toLowerCase());
     const save = async () => {
         onClose();
-        if (edit.id) await (edit.path ? renameWorkspace(edit.id, name) : done({ action: 'rename', collection: edit.id, name }));
+        const before = workspaces.find((w) => w.id === edit.id);
+        if (before && edit.path) {
+            if (name !== before.name) await renameWorkspace(before.id, name);
+            if (edit.path !== before.path) await moveWorkspace(before.id, edit.path);
+        } else if (edit.id) await done({ action: 'rename', collection: edit.id, name });
         else if (edit.path) {
             const made = await addWorkspace(edit.path, name);
             if (made && edit.chat && moveSession(edit.chat, made)) void gesture({ action: 'move', chat: edit.chat, collection: '' });
@@ -109,12 +113,12 @@ export function FolderDialog({ edit, workspaces, kept, sorts, onChange, onClose 
         <div className="cereb-folders__form">
         <label className="input-field" htmlFor="folder-name"><span>Nom</span><input className="st-input" id="folder-name" maxLength={40} value={edit.name} onChange={(e) => onChange({ ...edit, name: e.target.value })}/></label>
         {twin ? <p className="small" role="alert">Un dossier porte déjà ce nom.</p> : null}
-        {edit.path || here && !edit.id ? <div className="input-field"><span>Emplacement sur le disque{edit.id ? '' : ' (facultatif)'}</span>
+        {edit.path || here && !edit.id ? <div className="input-field"><span>Où Cereb travaille{edit.id ? '' : ' (facultatif)'}</span>
             {edit.path ? <code className="small" style={{ overflowWrap: 'anywhere' }}>{edit.path}</code> : null}
-            {edit.id ? null : <Btn onClick={() => void choose()}>{edit.path ? 'Choisir un autre emplacement' : 'Choisir un emplacement'}</Btn>}
+            {!here ? null : <Btn onClick={() => void choose()}>{edit.path ? 'Choisir un autre emplacement' : 'Choisir un emplacement'}</Btn>}
         </div> : null}
-        <p className="small muted">{edit.id ? 'Supprimer le dossier remet ses conversations dans la liste. Aucune conversation et aucun fichier n’est effacé.'
-            : edit.path ? 'Les conversations de ce dossier lisent et écrivent leurs fichiers à cet emplacement.' : 'Sans emplacement, le dossier sert seulement à ranger.'}</p>
+        <p className="small muted">{edit.path ? 'Cereb lit et écrit ici les fichiers dont tu parles dans ce dossier. Les conversations elles-mêmes n’y sont pas gardées.' : 'Sans emplacement, le dossier sert seulement à ranger.'}</p>
+        {edit.id ? <p className="small muted">Supprimer le dossier remet ses conversations dans la liste. Aucune conversation et aucun fichier n’est effacé.</p> : null}
         </div>
     </Dialog>;
 }

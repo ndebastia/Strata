@@ -19,15 +19,15 @@ export function namesApart(list) {
 }
 
 /**
- * Cereb (patch 0073): the list after its first folder moved to `target`. The entry keeps its id and its name, and the folder
- * it leaves becomes an earlier one (`aliases`), the rule the host already follows when it leaves the app's own folder:
- * the chats saved under it stay listed.
+ * Cereb (patches 0073 and 0100): the list after one folder's place moved to `target`. The entry keeps its id and its name, and
+ * the place it leaves becomes an earlier one (`aliases`), the rule the host already follows when it leaves the app's own folder:
+ * the chats saved under it stay listed, and work in the new place.
  */
-export function rootMoved(list, target) {
-  const [root, ...others] = list;
-  if (!root) throw new Error('No workspace to move.');
-  if (root.path === target) return list;
-  if (others.some((w) => w.path === target)) throw new Error('That folder is already in your workspaces.');
-  const aliases = [...new Set([...(root.aliases ?? []), root.path])].filter((p) => p !== target);
-  return [{ ...root, path: target, aliases }, ...others];
+export function placeMoved(list, id, target) {
+  const moved = list.find((w) => w.id === id);
+  if (!moved) throw new Error('That workspace is not in your list.');
+  if (moved.path === target) return list;
+  if (list.some((w) => w.path === target)) throw new Error('That folder is already in your workspaces.');
+  const aliases = [...new Set([...(moved.aliases ?? []), moved.path])].filter((p) => p !== target);
+  return list.map((w) => (w === moved ? { ...w, path: target, aliases } : w));
 }

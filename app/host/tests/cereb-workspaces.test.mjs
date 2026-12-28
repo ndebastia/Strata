@@ -24,27 +24,29 @@ test('a saved list is read with its duplicates told apart, and a chosen name is 
 // A conversation without a known folder stays in the list: see `folderOfChat` in cereb-collections.test.mjs (patch 0098).
 
 // Cereb (patch 0073): the folder a chat opens in is shown and moved from the page.
-import { rootMoved } from '../server/cereb-workspaces.mjs';
+import { placeMoved } from '../server/cereb-workspaces.mjs';
 
 const listed = [{ id: 'root', name: 'Vocal', path: documents }, { id: 'ws_cereb', name: 'Essais', path: code }];
 
 test('the first folder moves and keeps its id, its name and the chats of the folder it leaves', () => {
-  const moved = rootMoved(listed, archive);
+  const moved = placeMoved(listed, 'root', archive);
   assert.deepEqual(moved, [{ id: 'root', name: 'Vocal', path: archive, aliases: [documents] }, listed[1]]);
-  assert.equal(rootMoved(moved, archive), moved);
+  assert.equal(placeMoved(moved, 'root', archive), moved);
   // Moved back, the folder it returns to is its path again, no longer an earlier one.
-  assert.deepEqual(rootMoved(moved, documents)[0], { id: 'root', name: 'Vocal', path: documents, aliases: [archive] });
+  assert.deepEqual(placeMoved(moved, 'root', documents)[0], { id: 'root', name: 'Vocal', path: documents, aliases: [archive] });
 });
 
 test('the first folder does not move onto a folder already listed, and an empty list has nothing to move', () => {
-  assert.throws(() => rootMoved(listed, code), /already in your workspaces/);
-  assert.throws(() => rootMoved([], archive), /No workspace/);
+  assert.throws(() => placeMoved(listed, 'root', code), /already in your workspaces/);
+  assert.throws(() => placeMoved([], 'root', archive), /not in your list/);
+  // The capture of 2026-12-28: a folder of the sidebar still worked in Cereb's code, with no way to change it.
+  assert.deepEqual(placeMoved(listed, 'ws_cereb', archive), [listed[0], { id: 'ws_cereb', name: 'Essais', path: archive, aliases: [code] }]);
 });
 
-test('the host moves only the first folder, to a real folder outside the app, and the page shows where each folder is', () => {
+test('the host moves a folder only to a real folder outside the app, and the page shows where each folder is', () => {
   const host = readFileSync(resolve(import.meta.dirname, '..', 'server/index.mjs'), 'utf8');
   const route = host.slice(host.indexOf("path.startsWith('/api/workspaces/') && method === 'PATCH'"), host.indexOf("path.startsWith('/api/workspaces/') && method === 'DELETE'"));
-  for (const guard of ['id !== workspaces[0]?.id', 'isDirectory()', 'insideApp(target)', 'rootMoved(workspaces, target)', 'saveWorkspaces()']) assert.ok(route.includes(guard), guard);
+  for (const guard of ['isDirectory()', 'insideApp(target)', 'placeMoved(workspaces, id, target)', 'saveWorkspaces()']) assert.ok(route.includes(guard), guard);
   const settings = readFileSync(resolve(import.meta.dirname, '..', 'src/components/ChatDefaultsSetting.tsx'), 'utf8');
   assert.ok(settings.includes('root && pageIsOnThisComputer(window.location.hostname)') && settings.includes('moveWorkspace(root.id, path)'));
   const folders = readFileSync(resolve(import.meta.dirname, '..', 'src/components/CerebFolders.tsx'), 'utf8');
