@@ -149,5 +149,6 @@
  "cereb151": "Los mensajes antiguos se resumieron para hacer sitio. El chat tenía {0} tokens y ahora tiene {1}.",
  "cereb152": "PDF adjunto: {0}",
  "cereb153": "Documento adjunto: {0}",
- "cereb154": "{0} (copia)"
+ "cereb154": "{0} (copia)",
+ "cereb155": "tok/s leídos"
 }

@@ -46,6 +46,7 @@ export function Sidebar({ containerRef }: {
     const damaged = useStore(s => s.damagedChats), newer = useStore(s => s.newerChats);
     const library = useStore(s => s.library);
     const monitorPhase = useStore(s => s.monitor?.phase ?? null);
+    const answering = useStore(s => s.streaming);
     const workspaces = useStore(s => s.workspaces);
     const activeSession = useStore(s => s.activeSession);
     // The chats that have a turn running now (the board reads the same list). The count is what makes this redraw when one starts or ends.
@@ -161,7 +162,7 @@ export function Sidebar({ containerRef }: {
     <aside className="nav" ref={containerRef} aria-label={tr("Main navigation")} aria-modal={navOpen && compact ? true : undefined} role={navOpen && compact ? 'dialog' : undefined} tabIndex={-1}>
       <div className="nav__top">{tr(!collapsed ? <a className="nav__brand" href={href(homeScreen())} aria-label={isAdminDoor() ? 'Cereb' : tr("Cereb — open chat")}><Brand variant="lockup" height={28} decorative className="nav__brand-lockup"/></a> : null)}<button type="button" className="nav__collapse" aria-label={tr(collapsed ? 'Show sidebar' : 'Hide sidebar')} title={tr(collapsed ? 'Show sidebar' : 'Hide sidebar')} onClick={handleToggleSidebar}><Icon name="panel" size={20}/></button></div>
       <div className="nav__scroll">
-        <CerebState collapsed={collapsed}/>
+        <CerebState collapsed={collapsed} answering={answering}/>
         {isAdminDoor() ? <AdminNav current={location.route} waiting={boardNeed} pending={cerebPending}/> : <button className="st-btn st-btn--primary nav-new" aria-label={tr("New chat")} title={tr("New chat")} onClick={() => runCommand('new')}><Icon name="new-chat" size={18}/><span className="nav__rail-hide">{tr("New chat")}</span></button>}
         {tr(collapsed && !isAdminDoor() ? <button type="button" className="navitem nav__search-rail" title={tr("Search chats")} aria-label={tr("Search chats")} onClick={() => setRecentOpen(true)}><Icon name="search"/></button> : null)}
         {tr(collapsed && !isAdminDoor() ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'} unread={!working.has(session.id) && isUnread(session, activeSession)} onMenu={openMenu}/>))}</div> : null)}

@@ -63,7 +63,8 @@ export function stateHint(reading: CerebReading): string {
 
 const POLL_MS = 5000;
 
-export function CerebState({ collapsed }: { collapsed: boolean }) {
+/** Patch 0118: `answering` is this page's own answer; its start and its end are read at once, not at the next poll. */
+export function CerebState({ collapsed, answering }: { collapsed: boolean; answering: boolean }) {
     const [reading, setReading] = useState<CerebReading | null>(null);
     useEffect(() => {
         let alive = true;
@@ -76,7 +77,7 @@ export function CerebState({ collapsed }: { collapsed: boolean }) {
         void load();
         const timer = window.setInterval(() => { void load(); }, POLL_MS);
         return () => { alive = false; window.clearInterval(timer); };
-    }, []);
+    }, [answering]);
     const shown = reading ?? readingOf(null);
     return (
         <div

@@ -149,5 +149,6 @@
  "cereb151": "Ältere Nachrichten wurden zusammengefasst, um Platz zu schaffen. Der Chat hatte {0} Token und hat jetzt {1}.",
  "cereb152": "Angehängte PDF: {0}",
  "cereb153": "Angehängtes Dokument: {0}",
- "cereb154": "{0} (Kopie)"
+ "cereb154": "{0} (Kopie)",
+ "cereb155": "Tok/s gelesen"
 }

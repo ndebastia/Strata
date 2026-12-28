@@ -335,7 +335,7 @@ test('Preview sidebar subbar, HTML Preview/Code toggle, header context meter, un
   assert.match(telemetry, /export function HeaderContextMeter/);
   assert.match(telemetry, /className="header-context-meter"/);
   assert.match(telemetry, /className="header-speed-group"/);
-  assert.match(telemetry, /ppts/);
+  assert.match(telemetry, /tok\/s read/); // Cereb patch 0118: a unit a reader knows
   assert.match(resize, /className="preview-resize-handle__grip"/);
   assert.match(deliver, /className="fcard__preview"/);
   assert.match(chat, /splitWidth >= \(selectedRun \|\| planShown \|\| browserShown \? 760 : 840\)/);

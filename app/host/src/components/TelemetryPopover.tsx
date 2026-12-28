@@ -196,7 +196,7 @@ export function HeaderContextMeter({ session }: { session: Session | null }) {
             {liveDecodeTps !== null && livePromptTps !== null ? <span className="header-speed-sep" aria-hidden="true">·</span> : null}
             {livePromptTps !== null ? (
               <span className="header-speed-item" data-active={isReadingLive || undefined}>
-                <Num value={livePromptTps} format={int}/>{' ppts'}
+                <Num value={livePromptTps} format={int}/>{' '}{tr('tok/s read')}
               </span>
             ) : null}
             <span className="header-speed-divider" aria-hidden="true"/>
