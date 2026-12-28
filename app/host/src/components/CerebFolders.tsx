@@ -106,7 +106,7 @@ export function FolderDialog({ edit, workspaces, kept, sorts, onChange, onClose 
         if (path) onChange({ ...edit, path, name: name || path.split(/[\\/]/).filter(Boolean).at(-1) || '' });
     };
     return <Dialog open compact title={edit.id ? 'Modifier le dossier' : 'Nouveau dossier'} onClose={onClose} actions={<>
-        {edit.id ? <Btn variant="danger" onClick={remove}>Supprimer le dossier</Btn> : null}
+        {edit.id ? <Btn variant="danger" onClick={remove} title="Supprimer le dossier">Supprimer</Btn> : null}
         <Btn onClick={onClose}>Annuler</Btn>
         <Btn variant="primary" disabled={!name || twin || (!edit.path && !sorts)} onClick={() => void save()}>{edit.id ? 'Enregistrer' : 'Créer'}</Btn>
     </>}>
