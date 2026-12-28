@@ -383,6 +383,8 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .dialog-body > .artifact-panel { min-height: 0; }
 /* Cereb (patch 0110): the panel fills its sheet, so a sheet as tall as its content left the file a height of zero: an empty preview in a narrow window. */
 .dialog-surface--sheet:has(> .dialog-body > .artifact-panel) { height: min(760px, calc(100dvh - 48px)); }
+/* Cereb (patch 0113): the summary button under the length of the chat. */
+.ctx-pop-summarize { align-self: flex-start; margin-top: 2px; }
 .pdf-view { position: relative; }
 .pdf-controls { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 1; width: max-content; max-width: calc(100% - 24px); flex-wrap: nowrap; padding: 6px; border: 1px solid var(--st-line); border-radius: 14px; background: var(--st-surface); box-shadow: 0 4px 16px #0002; }
 .pdf-controls .preview-controls { width: auto; flex-wrap: nowrap; }

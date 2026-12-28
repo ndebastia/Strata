@@ -1,6 +1,7 @@
 import { compactTokens } from '../lib/chat-metrics';
 import { tr } from '../lib/i18n';
-import type { ChatMessage } from '../lib/types';
+import { sendMessage, useStore } from '../lib/store';
+import type { ChatMessage, Session } from '../lib/types';
 
 /** The parts of the window in the order the engine reads them, with the words the page gives each. */
 const ROWS = [
@@ -31,5 +32,20 @@ export function ContextParts({ parts }: { parts: NonNullable<ChatMessage['contex
       </div>
       {parts.retires > 0 ? <p className="xs muted">{tr('{0} old tool results were set aside. Every word exchanged is still there.', [parts.retires])}</p> : null}
     </div>
+  );
+}
+
+/**
+ * Cereb patch 0113: what "/compact" does, where the length of the chat is read. The command was only found by typing a slash. Nothing to
+ * press while the chat works, nor in the mode without an assistant session, which has nothing to summarise.
+ */
+export function SummarizeButton({ session, onSent }: { session: Session | null; onSent: () => void }) {
+  const mode = useStore(s => session?.preferences?.mode ?? s.chatDefaults.mode);
+  if (!session || mode === 'chat' || !session.messages.some(m => m.role === 'assistant')) return null;
+  return (
+    <button type="button" className="st-btn st-btn--sm ctx-pop-summarize" disabled={session.messages.some(m => m.streaming)}
+      title={tr('Summarize the older messages so the chat is faster and has room again')} onClick={() => { onSent(); void sendMessage('/compact'); }}>
+      {tr('Summarize older messages')}
+    </button>
   );
 }

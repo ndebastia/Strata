@@ -111,6 +111,14 @@ test('Cereb 0112: after /compact the meter falls at once, and the older breakdow
   assert.equal(after.used, 25_000); assert.equal(after.parts, null); assert.equal(after.max, 10_000_000);
 });
 
+test('Cereb 0113: the panel about the length of the chat has a button that does what /compact does', () => {
+  const button = read('../src/components/CerebContext.tsx').split('export function SummarizeButton')[1];
+  assert.match(button, /sendMessage\('\/compact'\)/);
+  assert.match(button, /mode === 'chat'/, 'no session to summarise in that mode');
+  assert.match(button, /disabled=\{session\.messages\.some\(m => m\.streaming\)\}/);
+  assert.match(read('../src/components/TelemetryPopover.tsx'), /<SummarizeButton session=\{session\}/);
+});
+
 test('every sentence about the context is in the catalog in all nine languages, with the same slots', () => {
   const langs = ['en', 'zh', 'ja', 'de', 'es', 'ru', 'pt', 'ko', 'fr', 'he'];
   const catalogs = Object.fromEntries(langs.map(l => [l, JSON.parse(read(`../src/locales/${l}.json`))]));
