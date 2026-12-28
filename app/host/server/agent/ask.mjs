@@ -34,11 +34,14 @@ function folderAsk(target) {
   return { id: 'open-folder', params: [baseName(clean) || clean], why: 'opens-window', detail: clip(clean, 160) };
 }
 
+// Merging two streams (2>&1) or dropping one ($null, /dev/null, NUL) writes no file.
+const NO_FILE = /[\d*]?>{1,2}\s*(?:&\d|(?:\$null|\/dev\/null|nul)(?![\w.\\/]))/gi;
+
 function shellAsk(command) {
   const text = String(command ?? '').trim();
   // Several steps in one command: say so rather than guessing at one of them.
   const steps = text.split(/\s*(?:;|&&|\|\|)\s*|\r?\n/).filter(Boolean);
-  const first = steps[0] ?? '';
+  const first = (steps[0] ?? '').replace(NO_FILE, ' ').trim();
   const w = words(first);
   const verb = (w[0] ?? '').toLowerCase().replace(/\.exe$/, '');
   const rest = w.slice(1);

@@ -31,6 +31,13 @@ test('running a program, deleting, creating and copying are named for what they 
   assert.equal(sh('python build.py').id, 'run-script');
 });
 
+test('a redirection that writes no file is not asked as writing one', () => {
+  assert.deepEqual(sh('& .\\.venv\\Scripts\\python.exe -m pytest -q 2>&1 | Select-Object -Last 5').params, ['python.exe']);
+  assert.equal(sh('& .\\.venv\\Scripts\\python.exe -m pytest -q 2>&1 | Select-Object -Last 5').id, 'run-program');
+  for (const quiet of ['*> $null', '2>$null', '> /dev/null 2>&1', '>NUL']) assert.equal(sh(`python build.py ${quiet}`).id, 'run-script', quiet);
+  assert.deepEqual(sh('python build.py > out.log 2>&1').params, ['out.log'], 'the file that is written is still named');
+});
+
 test('files the agent writes or edits, and the tools that are not commands', () => {
   assert.deepEqual(askFor('write', { file_path: 'C:/Users/Ana/Desktop/notes.txt' }), { id: 'create-file', params: ['notes.txt'], why: 'replaces-if-exists', detail: 'C:/Users/Ana/Desktop/notes.txt' });
   assert.equal(askFor('edit', { file_path: 'C:/a/b.md' }).id, 'change-file');
