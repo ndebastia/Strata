@@ -68,15 +68,19 @@ function wrapper(file, name) {
   return file.slice(start, file.indexOf('\n}\n', start));
 }
 
-test('Settings > Cereb is only the map: no read, no action, no closed row, one link per destination', () => {
+test('Settings > Cereb sets things: one switch per mechanism, the panels of the views, and links only for what is read', () => {
   const settings = source('src/components/SettingsCereb.tsx');
-  assert.doesNotMatch(settings, /useRoute|useEffect|useState|fetch\(|getJson|postJson|copyText|<CerebAdmin|defaultOpen/);
+  for (const panel of ['CerebServiceCard', 'CerebSwitches', 'ApprovalsRow', 'PeopleRow', 'ImageParams']) assert.ok(settings.includes(`<${panel} />`), panel);
+  assert.doesNotMatch(settings, /postJson|getJson/, 'each panel keeps its own reading');
+  const switches = source('src/components/CerebSwitches.tsx');
+  assert.match(switches, /role="switch" aria-checked=\{on\}/);
+  assert.match(switches, /'\/api\/mechanisms', \{ key, unit: '', action: on \? 'retire' : 'reinstate' \}/);
+  assert.match(switches, /works \? '\/api\/agent\/stop' : '\/api\/worker\/start'/);
   assert.match(settings, /export function openCerebSettings/);
   for (const target of ['#/monitor', '#/tasks?view=schedule', '#/cereb?tab=aujourdhui&focus=safety', '#/cereb?tab=aujourdhui', '#/cereb?tab=progres', '#/models', '#/serving']) {
     assert.ok(settings.includes(target), target);
   }
-  assert.match(settings, /section: 'Tools'/);
-  assert.match(settings, /setSettingsSection\(row\.section \?\? 'Tools'\)/);
+  assert.match(settings, /setSettingsSection\('Tools'\)/);
 });
 
 test('each administration panel is a closed section with one home, in the view that serves it', () => {
@@ -148,7 +152,7 @@ test('Proches reads the registry and the door, shows no memory and opens or clos
   assert.match(row, /launchers\.guest\.people/);
 });
 
-test('Settings > Cereb names no dashboard and keeps no pause control: the map sends to the views', () => {
+test('Settings > Cereb names no dashboard and is one click from the Cereb screen', () => {
   const settings = source('src/components/SettingsCereb.tsx');
   assert.doesNotMatch(settings, /tableau de bord|Ouvrir l’écran Cereb|bouton Pause de l’écran Cereb/);
   assert.match(source('src/screens/Cereb.tsx'), /onClick=\{\(\) => openCerebSettings\(\)\}/);
@@ -189,6 +193,22 @@ test('on a phone a goal or agenda row wraps whole words instead of squeezing its
   assert.match(section, /<span style=\{\{ display: 'flex', flexWrap: 'wrap', columnGap: 8, alignItems: 'baseline', flex: 1, minWidth: 0 \}\}>/, 'a long subtitle goes under the title, not beside it');
   const memory = source('src/components/CerebMemory.tsx');
   assert.match(memory, /<td style=\{\{ \.\.\.mono, overflowWrap: 'anywhere' \}\}>\{txt\(row\.key\)\}<\/td>/, 'a long identity key never covers the button beside it');
+});
+
+test('a mechanism this page does not know keeps the words of the gateway, and none is lost', async () => {
+  const bundle = await build({
+    stdin: { contents: `export { grouped, SWITCH_GROUPS } from './src/components/CerebSwitches.tsx';`, resolveDir: resolve(import.meta.dirname, '..') },
+    bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
+    plugins: [{ name: 'ui-kit-stub', setup(b) {
+      b.onResolve({ filter: /^\.\/ui$/ }, () => ({ path: 'ui', namespace: 'test-stub' }));
+      b.onLoad({ filter: /.*/, namespace: 'test-stub' }, () => ({ contents: 'export const Bar = () => null; export const Btn = () => null; export const Metric = () => null; export const Pill = () => null;' }));
+    } }],
+  });
+  const module = { exports: {} };
+  new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(module, module.exports, createRequire(import.meta.url));
+  const groups = module.exports.grouped([{ key: 'goals', label: 'buts propres' }, { key: 'neuf', label: 'memoire neuve', rhythm: 'chaque periode' }]);
+  assert.deepEqual(groups.map(group => [group.title, group.rows.map(row => row.label)]), [['Initiatives', ['Se fixer des buts']], ['Autres', ['mémoire neuve']]]);
+  assert.equal(groups[1].rows[0].detail, 'chaque période');
 });
 
 test('the points to watch send the operator where each one is settled', () => {

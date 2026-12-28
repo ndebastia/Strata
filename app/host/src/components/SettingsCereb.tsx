@@ -1,62 +1,66 @@
+import type { ReactNode } from 'react';
 import { go, setSettingsSection } from '../lib/store';
+import { ApprovalsRow, ImageParams, PeopleRow } from './CerebAdmin';
+import { CerebServiceCard } from './CerebService';
+import { CerebSwitches } from './CerebSwitches';
+import { card } from './CerebKit';
 
 /**
- * Settings -> Cereb (patch 0004; map only since patch 0067): every administration panel now
- * lives in the view that serves it. This page reads nothing, posts nothing and mounts no
- * closed row: it only says where each subject is settled, so the operator finds it in one
- * click and never sees the whole administration piled in one settings screen.
+ * Settings -> Cereb (patch 0119): what the operator can set, set here, each with the panel its own view already uses, so
+ * there is one component and one truth per subject. What is only read (turns, benches, engine) stays in its view, one link
+ * each at the end. This panel is offered at the administration door only (`offersPanel`).
  */
 
-/** Open Settings > Cereb (the map). */
+/** Open Settings > Cereb. */
 export function openCerebSettings(): void {
     setSettingsSection('Cereb');
     go('settings');
 }
 
-interface Destination {
-    label: string;
-    detail: string;
-    href?: string;
-    section?: 'Tools';
-}
-
-const DESTINATIONS: Destination[] = [
-    { label: 'Service', detail: 'démarrer, mettre en veille, redémarrer ou tout arrêter ; l’ouverture de session et les journaux', href: '#/cereb' },
-    { label: 'Moteur et nœuds', detail: 'le moteur servi, sa fenêtre, l’entrée de chat et les machines de travail', href: '#/monitor' },
-    { label: 'Tours servis', detail: 'mémoire injectée, durée, jetons et avis, tour par tour', href: '#/monitor' },
-    { label: 'Travailleur', detail: 'le cycle au repos, le plan en cours et les derniers épisodes', href: '#/tasks?view=schedule' },
-    { label: 'Sûreté', detail: 'les refus du moniteur, les mandats et le journal', href: '#/cereb?tab=aujourdhui&focus=safety' },
-    { label: 'Porte d’approbation', detail: 'les outils approuvés « Toujours » en mode Manuel', href: '#/cereb?tab=aujourdhui' },
-    { label: 'Mécanismes', detail: 'ce que Cereb fait seul, son coût et le verdict du juge', href: '#/cereb?tab=progres' },
-    { label: 'Apprentissage détaillé', detail: 'poids d’outils, réglages adaptatifs, espace de travail, monde-modèle', href: '#/cereb?tab=progres' },
-    { label: 'Bancs et évaluation', detail: 'la grille, les instruments et les derniers rapports de bancs', href: '#/cereb?tab=progres' },
-    { label: 'Catalogue d’outils MCP', detail: 'les serveurs déclarés, leurs outils et leurs appels réels', section: 'Tools' },
-    { label: 'Images', detail: 'le modèle d’image et les réglages de l’outil du chat', href: '#/models' },
-    { label: 'Accès', detail: 'l’entrée 8080, l’accès distant et les proches inscrits', href: '#/serving' },
+const ELSEWHERE: ReadonlyArray<readonly [label: string, href: string]> = [
+    ['Moteur, nœuds et tours servis', '#/monitor'],
+    ['Travaux prévus', '#/tasks?view=schedule'],
+    ['Refus à lever ou classer', '#/cereb?tab=aujourdhui&focus=safety'],
+    ['Activité du jour', '#/cereb?tab=aujourdhui'],
+    ['Mesures, bancs et verdicts', '#/cereb?tab=progres'],
+    ['Modèles', '#/models'],
+    ['Entrée 8080 et accès distant', '#/serving'],
 ];
+
+function Part({ title, detail, children }: { title: string; detail: string; children: ReactNode }) {
+    return (
+        <section className="settings-section">
+            <h2 className="h3" style={{ marginBottom: 4 }}>{title}</h2>
+            <p className="small muted" style={{ margin: '0 0 10px' }}>{detail}</p>
+            {children}
+        </section>
+    );
+}
 
 export function SettingsCereb() {
     return (
         <div className="stack stack--lg settings-cereb">
-            <section className="settings-section">
-                <h2 className="h3" style={{ marginBottom: 10 }}>Où se règle chaque sujet</h2>
-                <p className="small muted" style={{ margin: '0 0 12px' }}>
-                    L’administration de Cereb vit dans la vue qui s’en sert : le moteur et les nœuds dans Moniteur,
-                    le travailleur dans Tâches · Planning, la sûreté dans Aujourd’hui, l’apprentissage et les bancs
-                    dans Progrès, le catalogue MCP dans Réglages &gt; Outils, les images dans Modèles et l’accès dans Serving.
-                </p>
-                <div className="st-card st-card--flush">
-                    {DESTINATIONS.map((row, index) => (
-                        <div key={row.label} style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap', padding: '10px 14px', borderTop: index ? '1px solid var(--st-line-soft)' : undefined }}>
-                            <span style={{ minWidth: 190, fontWeight: 600, whiteSpace: 'nowrap' }}>{row.label}</span>
-                            <span className="small muted" style={{ flex: 1, minWidth: 0 }}>{row.detail}</span>
-                            {row.section
-                                ? <button type="button" className="text-action" aria-label={`Ouvrir ${row.label} dans Réglages > Outils`} onClick={() => setSettingsSection(row.section ?? 'Tools')}>Ouvrir</button>
-                                : <a className="text-action" href={row.href} aria-label={`Ouvrir ${row.label}`}>Ouvrir</a>}
-                        </div>
-                    ))}
+            <Part title="Marche et arrêt" detail="Démarrer, mettre en veille ou arrêter Cereb, et choisir s’il s’ouvre avec votre session.">
+                <CerebServiceCard />
+            </Part>
+            <Part title="Ce que Cereb fait seul" detail="Chaque travail se coupe et se remet ici ; l’effet est immédiat et rien n’est effacé.">
+                <CerebSwitches />
+            </Part>
+            <Part title="Outils approuvés pour toujours" detail="En mode Manuel, ces outils ne demandent plus. Retirer une approbation fait revenir la question.">
+                <div style={card}><ApprovalsRow /></div>
+            </Part>
+            <Part title="Proches" detail="Ouvrir ou couper l’accès d’un proche ; sa mémoire est toujours gardée.">
+                <div style={card}><PeopleRow /></div>
+            </Part>
+            <Part title="Images" detail="Les réglages de l’outil qui dessine dans la conversation.">
+                <div style={card}><ImageParams /></div>
+            </Part>
+            <Part title="À consulter ailleurs" detail="Ce qui se lit sans se régler reste dans sa vue.">
+                <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }}>
+                    {ELSEWHERE.map(([label, href]) => <a key={href} className="text-action" href={href}>{label}</a>)}
+                    <button type="button" className="text-action" onClick={() => setSettingsSection('Tools')}>Catalogue d’outils</button>
                 </div>
-            </section>
+            </Part>
         </div>
     );
 }

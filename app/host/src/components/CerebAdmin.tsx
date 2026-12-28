@@ -13,7 +13,7 @@ import { ActionButton, asArr, asObj, baseName, card, Chip, clock, dim, fixed, ge
  * Cereb (patch 0004): the administration of Cereb. Each panel lived in Settings > Cereb until
  * patch 0067, which moved it into the view that serves it (Aujourd'hui, Progrès, Tasks, Monitor,
  * Models, Serving, Settings > Tools). Every panel stays a closed row and mounts nothing until it
- * is opened; Settings > Cereb itself is only the map (SettingsCereb). Usage stays on the Cereb
+ * is opened; Settings > Cereb shows the ones that set something (SettingsCereb, patch 0119). Usage stays on the Cereb
  * screen (docs/superpowers/specs/2026-12-20-ecran-cereb-design.md).
  */
 // The red-team bench's sets (scripts/bench_safety.py), named as the operator reads them.
@@ -1501,7 +1501,7 @@ function SafetyRow({ view, reload }: { view: Json | null; reload: () => void }) 
     );
 }
 
-function ApprovalsRow() {
+export function ApprovalsRow() {
     const [view, reload] = useRoute('/api/gate/approvals', 0);
     const { busy, notice, act } = useAction(reload);
     return (
@@ -1670,7 +1670,7 @@ const INSTANCE_TEXT: Record<string, [string, PillTone]> = {
 };
 const STEP_TEXT: Record<string, string> = { ouverture: 'ouverture en cours…', fermeture: 'fermeture en cours…', echec: 'échec, voir ses journaux' };
 
-function PeopleRow() {
+export function PeopleRow() {
     const [view, reload] = useRoute('/api/people', 5000);
     const { busy, notice, act } = useAction(reload);
     if (!view) return <div style={dim}>chargement…</div>;

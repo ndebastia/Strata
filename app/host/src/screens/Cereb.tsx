@@ -95,7 +95,7 @@ export function CerebScreen() {
                         onClick={() => { void (working ? act('pause', '/api/agent/stop') : act('reprise', '/api/worker/start')); }}>
                         {working ? 'Pause' : 'Reprendre'}
                     </Btn>
-                    <Btn size="sm" title="Ouvrir Réglages > Cereb : où se règle chaque sujet" onClick={() => openCerebSettings()}>Réglages</Btn>
+                    <Btn size="sm" title="Ouvrir Réglages > Cereb : marche et arrêt, ce que Cereb fait seul, approbations, proches, images" onClick={() => openCerebSettings()}>Réglages</Btn>
                 </>
             )}>
             <Notice text={notice} />
