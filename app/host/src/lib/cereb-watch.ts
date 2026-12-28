@@ -74,7 +74,6 @@ export function stackStatus(state: Json | null, safety: Json | null, goals: Json
     const waiting = pending(safety);
     if (service) return { tone: 'warn', text: service, details };
     if (!state) return { tone: 'danger', text: 'passerelle injoignable', details };
-    if (asObj(state.mode).gateway === false) return { tone: 'danger', text: 'passerelle hors service', details };
     if (asObj(state.engine).ready !== true) return { tone: 'warn', text: 'moteur muet', details };
     if (waiting) return { tone: 'warn', text: refusals(waiting), details };
     if (memory.embed_online === false) return { tone: 'warn', text: 'embeddings hors service : recherche lexicale', details };

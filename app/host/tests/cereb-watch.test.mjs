@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stackStatus, watchItems } from '../src/lib/cereb-watch.ts';
 
-const live = { mode: { gateway: true }, engine: { ready: true }, memory: { embed_online: true, experience: 1240 } };
+const live = { engine: { ready: true }, memory: { embed_online: true, experience: 1240 } };
 
 test('a healthy stack reads as one plain sentence with its counts', () => {
   const status = stackStatus(live, { ok: true, pending: [] }, { open: 3, for_operator: 0 });
@@ -15,7 +15,6 @@ test('the first problem is named, in the order gateway, engine, refusals, embedd
   assert.equal(stackStatus(null, null, null).tone, 'danger');
   // Stopped on purpose: the operator's own command is not an outage.
   assert.deepEqual(stackStatus(null, null, null, 'Cereb est arrêté'), { tone: 'warn', text: 'Cereb est arrêté', details: [] });
-  assert.equal(stackStatus({ ...live, mode: { gateway: false } }, null, null).text, 'passerelle hors service');
   assert.equal(stackStatus({ ...live, engine: { ready: false } }, { ok: true, pending: [{}] }, null).text, 'moteur muet');
   assert.equal(stackStatus(live, { ok: true, pending: [{}, {}] }, null).text, '2 refus de sûreté en attente');
   assert.equal(stackStatus({ ...live, memory: { embed_online: false } }, { ok: true, pending: [] }, null).text, 'embeddings hors service : recherche lexicale');
