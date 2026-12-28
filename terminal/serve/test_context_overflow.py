@@ -107,6 +107,7 @@ class ContextOverflow(unittest.TestCase):
                 status, _, body = self.post(path, key, 150722, 16)
                 self.assertEqual(status, 400, body)
                 self.assertTrue(body["error"]["message"].startswith("request exceeds the context window"), body)   # the other dialects are unchanged
+                self.assertIn(f"maximum context length is {CTX} tokens", body["error"]["message"])   # Cereb local patch 0088
 
     def test_default_service_shortens_an_overshooting_budget_in_every_dialect(self):
         # the Service default (fit_max_tokens on): a prompt that fits is answered, streaming or not; the prompt that

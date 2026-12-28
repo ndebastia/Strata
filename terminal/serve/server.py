@@ -5516,6 +5516,22 @@ INKLING_ANSWER_OPENER = "<|message_model|><|content_text|>"     # what opens the
 REASONING_PREFIX_MAX = 400
 
 
+def oldest_left(sizes, limit: int) -> int:
+    """Cereb local patch 0088: how many of the oldest thoughts are left out for the rest to hold in `limit` characters.
+    They leave by blocks of half the limit, so that the conversation cache is left once per block, not at every step.
+    The newest one always stays."""
+    over = sum(sizes) - limit
+    if over <= 0:
+        return 0
+    block = max(1, limit // 2)
+    leave, start, left = -(-over // block) * block, 0, 0
+    for size in sizes[:-1]:
+        if start >= leave:
+            break
+        start, left = start + size, left + 1
+    return left
+
+
 class PrefilledIds(list):
     """Cereb local patch 0006: prompt ids that end with words prefilled into the reasoning.
 
@@ -7746,6 +7762,11 @@ class Service:
         while len(self.recent_reasoning) > 4096:
             self.recent_reasoning.popitem(last=False)
 
+    def given_back_chars(self) -> int:
+        """Cereb local patch 0088: what the thoughts given back may hold, a quarter of the context at three characters a token.
+        Without a bound a loop of twelve steps was refused at 131 727 tokens when its client had sent 30 000."""
+        return self.reported_ctx() * 3 // 4
+
     def _restore_reasoning(self, messages, log=True):
         """An assistant turn sent back without its thinking (OpenAI chat clients drop reasoning_content) gets the
         thinking this server wrote for that answer.  The template keeps a turn's thinking (preserve_thinking), so
@@ -7753,6 +7774,7 @@ class Service:
         tokens, 3-4 s on a streamed arena); with it the prompt is what the model wrote."""
         if not self.recent_reasoning:
             return
+        given = []
         for i, m in enumerate(messages):
             if m.get("role") != "assistant" or (m.get("reasoning_content") or "").strip():
                 continue
@@ -7760,6 +7782,7 @@ class Service:
             r = self._reasoning_for(self.recent_reasoning.get(key), messages[i - 1] if i else None)
             if r:
                 m["reasoning_content"] = r
+                given.append(m)
                 self.recent_reasoning.move_to_end(key)   # a conversation in use keeps its turns' thinking
             elif log and key and m is messages[-2 if len(messages) > 1 else -1]:
                 # only the turn before the new message is reported; a request with thinking off is quiet (its replies
@@ -7769,6 +7792,8 @@ class Service:
                 print(f"[strata] reasoning not restored: the previous answer ({len(key)} chars) matches none of the "
                       f"last {len(self.recent_reasoning)}; nearest ({len(best)} chars) differs at char {n}: "
                       f"sent {key[n:n + 40]!r}, written {best[n:n + 40]!r}", flush=True)
+        for m in given[:oldest_left([len(m["reasoning_content"]) for m in given], self.given_back_chars())]:
+            m["reasoning_content"] = ""
 
     @staticmethod
     def _reasoning_for(written, before):

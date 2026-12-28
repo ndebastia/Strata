@@ -13,10 +13,11 @@ import sys
 import unittest
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from serve.frontend import ChatTemplate  # noqa: E402
-from serve.server import ByteTokenizer, MockEngine, Service, serve  # noqa: E402
+from serve.server import ByteTokenizer, MockEngine, Service, oldest_left, serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -157,6 +158,54 @@ class RestoreReasoningToolCall(unittest.TestCase):
                                {"role": "assistant", "content": None, "tool_calls": calls},
                                {"role": "tool", "tool_call_id": calls[0]["id"], "content": "x is 1"}])
         self.assertIn("<think>\nplan the call\n</think>", prompt)
+
+
+class RestoreReasoningBound(unittest.TestCase):
+    """Cereb local patch 0088: what is given back is bounded.  A loop of twelve steps thought 240 000 characters; the
+    client had sent 106 000 and the prompt was refused at 131 727 tokens, for thoughts nobody had sent."""
+    WORDS = " ".join(str(j) for j in range(170))
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tok = ByteTokenizer()
+        cls.engine = MockEngine(cls.tok, [f"<think>\nplan {n:02} {cls.WORDS}\n</think>\n\nstep {n:02}" for n in range(30)],
+                                max_context=32768)
+        cls.svc = Service(cls.engine, cls.tok, ChatTemplate(ROOT / "serve/chat_template.jinja"))
+        cls.httpd = serve(cls.svc, port=0)
+        cls.base = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+
+    def test_the_newest_thoughts_stay_and_the_oldest_leave_by_blocks(self):
+        messages, given = [{"role": "user", "content": "ask 00"}], []
+        bound = patch.object(self.svc, "given_back_chars", return_value=6000)
+        bound.start()
+        self.addCleanup(bound.stop)
+        for n in range(24):
+            req = urllib.request.Request(self.base + "/v1/chat/completions", data=json.dumps({"messages": messages}).encode(),
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                r.read()
+            prompt = self.tok.decode(self.engine.last_prompt)
+            given.append([k for k in range(n) if f"plan {k:02}" in prompt])
+            messages += [{"role": "assistant", "content": f"step {n:02}"}, {"role": "user", "content": f"ask {n + 1:02}"}]
+        for n, kept in enumerate(given[1:], 1):
+            self.assertEqual(kept, list(range(kept[0], n)))        # a run of the newest, the last one always
+            self.assertLessEqual(len(kept) * (len(self.WORDS) + 8), 6000)            # within the bound
+        moves = sum(a[0] != b[0] for a, b in zip(given[1:], given[2:]))
+        self.assertTrue(1 <= moves <= 4, given)                    # the cached prefix moves by blocks, not at each step
+
+    def test_the_newest_thought_is_given_back_whatever_its_size(self):
+        self.assertEqual(oldest_left([], 10), 0)
+        self.assertEqual(oldest_left([50], 10), 0)
+        self.assertEqual(oldest_left([5, 50], 10), 1)
+        self.assertEqual(oldest_left([5, 5], 10), 0)
+
+    def test_the_bound_follows_the_context(self):
+        self.assertEqual(self.svc.given_back_chars(), 32768 * 3 // 4)
 
 
 if __name__ == "__main__":

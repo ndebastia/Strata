@@ -266,7 +266,8 @@ class ContextOverflow(ValueError):
     `max_tokens` exceed context limit") then does what it does for Anthropic's own error (#4838)."""
 
     def __init__(self, text, *, prompt, context, max_new=None, min_room=None):
-        super().__init__(text)
+        # Cereb local patch 0088: a client that decides from the wording also reads OpenAI's own
+        super().__init__(f"{text}. This model's maximum context length is {context} tokens")
         self.prompt, self.context, self.max_new, self.min_room = prompt, context, max_new, min_room
 
     def anthropic_text(self) -> str:
