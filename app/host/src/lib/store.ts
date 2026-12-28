@@ -356,7 +356,7 @@ function loadPrefs(): Prefs {
         hideFailedTools: typeof parsed.hideFailedTools === 'boolean' ? parsed.hideFailedTools : undefined,
         autoUpdateCheck: parsed.autoUpdateCheck === true,
         lastAutoUpdateCheckAt: Number.isFinite(Number(parsed.lastAutoUpdateCheckAt)) ? Number(parsed.lastAutoUpdateCheckAt) : 0,
-        autoChatTitle: parsed.autoChatTitle === true,
+        autoChatTitle: false,   // Cereb patch 0104: Cereb names the chats, and the switch is not offered
         whileBusy: validWhileBusy(parsed.whileBusy) ? parsed.whileBusy : 'wait',
         replyWidth: validReplyWidth(parsed.replyWidth),
         chatDefaults: validChatDefaults(parsed.chatDefaults),

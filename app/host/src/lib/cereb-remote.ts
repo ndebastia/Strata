@@ -40,7 +40,9 @@ const DAILY_SCREENS = new Set(['chat', 'tasks', 'cereb', 'settings']);
 /** Settings kept by each browser: those of any page, and those only a conversation reads. */
 const PAGE_FIELDS = new Set(['Language', 'Keyboard shortcuts', 'Appearance', 'Reading size', 'Interface size', 'Spacing', 'Motion', 'Transparency']);
 const CHAT_FIELDS = new Set(['While an answer is being written', 'Sound when work finishes', 'Notify me when Strata needs an answer', 'Number quotes',
-    'Hide failed steps', 'Reply width', 'Focus reading']);
+    'Hide failed steps', 'Reply width', 'Focus reading', 'New chats']);
+/** Cereb names the chats itself, on every surface: a second hand on the titles would undo the first. */
+const CEREB_DOES = new Set(['Auto-generate short chat titles']);
 /** Settings that go through the gateway's `/cereb-gw`: the daily page's alone, the desktop window has no such address. */
 const DAILY_FIELDS = new Set(['Me prévenir sur cet appareil', 'Application Android']);
 const CHAT_COMMANDS = new Set(['new', 'dictation', 'focus', 'export']);
@@ -69,6 +71,7 @@ export function offersPanel(name: string, host: string = pageHost(), port: strin
 
 /** One setting of the first panel: a browser keeps its own, so a page shows those that act on it, and the computer's stay with the administration. */
 export function offersField(label: string, host: string = pageHost(), port: string = pagePort(), desktop: boolean = inDesktopWindow()): boolean {
+    if (CEREB_DOES.has(label)) return false;
     if (DAILY_FIELDS.has(label)) return isDaily(host, port);
     if (isDaily(host, port)) return PAGE_FIELDS.has(label) || CHAT_FIELDS.has(label);
     return !(isAdminDoor(host, port, desktop) && CHAT_FIELDS.has(label));
