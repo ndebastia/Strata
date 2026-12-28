@@ -70,7 +70,11 @@ test('the chat routes: named page only, other sites refused, save / read / list 
     assert.deepEqual(dataFiles, ['index.json', 's_big.json', 's_small.json']);
     if (process.platform !== 'win32') assert.equal((await stat(join(home, 'data', 'chats', 's_big.json'))).mode & 0o777, 0o600);
 
+    const chosen = async () => (await (await fetch(`${h.base}/api/chat/folder?sessionId=s_small`, { headers: named('w2') })).json()).folder;
+    await fetch(`${h.base}/api/chat/folder`, { method: 'POST', headers: named('w2', { 'content-type': 'application/json' }), body: JSON.stringify({ sessionId: 's_small', path: home }) });
+    assert.equal((await chosen())?.exists, true);
     assert.deepEqual(await (await fetch(`${h.base}/api/chats/s_small`, { method: 'DELETE', headers: named('w2') })).json(), { id: 's_small', removed: true });
+    assert.equal(await chosen(), null, 'a deleted chat leaves no folder choice behind');   // Cereb patch 0101
     assert.equal((await (await fetch(`${h.base}/api/chats`, { headers: named('w1') })).json()).chats.length, 1);
 
     // import: the browser's chats, the host keeps what it has

@@ -1323,6 +1323,7 @@ async function api(req, res, path, method, url) {
       }
       if (id && method === 'DELETE') {
         const removed = await trackChatSave(() => chatStore.remove(id));
+        chatFolders.clear(id);   // Cereb patch 0101: a deleted chat leaves no folder choice behind
         try { helperRecords.forget(id); } catch (err) { console.warn('[strata] Could not remove helper history:', err.code); }
         try { void agent.forget(id); } catch { /* best-effort cleanup */ }
         hub.send('chats', { id, deleted: true, from });
