@@ -18,6 +18,7 @@ import { applyStatusFrame, clearStatus } from './live-status';
 import { isProgressiveActivityUpdate } from './work-log';
 import { approvalNeeded, questionAsked, workFinished } from './attention';
 import { callNotice } from './attention';
+import { waitingChanged } from './approvals';
 import { applyGoalFrame } from './goal';
 import { tidyAnswer } from './answer-text';
 import { appendText, mergeDeliverable, readDeliverable, readGroup, readSkills, upsertGroup } from './deliverables';
@@ -2669,11 +2670,14 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
           }
         } else if (type === 'agent-tool') {
           const tool = frame.tool as ToolCall;
+          let tellOthers = false;
           patchAssistant(m => {
             const existing = m.tools?.find(t => t.id === tool.id);
             const next: ToolCall = { ...existing, ...tool, live: true };
+            tellOthers = waitingChanged(existing, next);
             return { ...m, tools: existing ? m.tools!.map(t => t.id === tool.id ? next : t) : [...(m.tools ?? []), next] };
           });
+          if (tellOthers) void flushSessions();
         } else if (type === 'agent') {
           const id = typeof (frame.agent as { id?: unknown } | undefined)?.id === 'string' ? (frame.agent as { id: string }).id : '';
           patchSession(sessionId, s => id && s.dismissedAgentIds?.includes(id) ? s : ({ ...s, agents: updateAgent(s.agents ?? [], frame.agent) }));
@@ -2822,7 +2826,7 @@ const noticed = new Set<string>();
 function answerAgentTool(sessionId: string, messageId: string, tool: ToolCall, approved: boolean) {
   const setState = (state_: ToolCall['state'], result?: string) => patchSession(sessionId, s => ({
     ...s, messages: s.messages.map(m => m.id === messageId ? { ...m, tools: (m.tools ?? []).map(t => t.id === tool.id ? { ...t, state: state_, ...(result !== undefined ? { result } : {}) } : t) } : m),
-  }));
+  }), false);
   setState(approved ? 'running' : 'denied');
   api.post('/api/chat/approval', { sessionId, toolId: tool.id, decision: approved ? 'approve' : 'deny' }).catch(error => {
     // #5308: 409 is the host saying nothing is waiting for this answer any more (the turn ended, the assistant restarted): it can never be

@@ -111,6 +111,22 @@ test('an approval the host no longer waits for (409) ends the card; it does not 
   } finally { rig?.fake.restore(); rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('Cereb patch 0094: an answer is saved at once, so that another screen drops the card', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'strata-approval-told-'));
+  const chatStore = createChatStore({ dir });
+  let rig;
+  try {
+    await chatStore.save('s_c', JSON.stringify(chatWithApproval('s_c')));
+    rig = await pageOn(chatStore, {});
+    await rig.store.bootstrap();
+    rig.store.selectSession('s_c');
+    await new Promise((r) => setTimeout(r, 200));   // the save that opening the chat asks for must not carry the answer
+    rig.store.resolveTool('s_c-a', 't1', true);
+    const saved = async () => JSON.parse(await chatStore.read('s_c')).session.messages[1].tools[0].state;
+    await until(async () => await saved() === 'running', 'the answer on the host (it took 15 to 30 s)', rig.page);
+  } finally { rig?.fake.restore(); rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('a failure that may pass (the host did not answer) puts the question back to try again', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'strata-approval-retry-'));
   const chatStore = createChatStore({ dir });

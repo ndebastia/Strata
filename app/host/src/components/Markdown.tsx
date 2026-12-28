@@ -119,9 +119,9 @@ function inlineMarks(text: string, onOpenLink?: (url: string) => void, imageSess
         if (part.startsWith('`') && part.endsWith('`'))
             return renderInlineCode(part.slice(1, -1), i, handlers);
         if (part.startsWith('**') && part.endsWith('**'))
-            return <strong key={i}>{part.slice(2, -2)}</strong>;
+            return <strong key={i}>{inlineMarks(part.slice(2, -2), onOpenLink, imageSession, handlers)}</strong>;
         if (part.startsWith('*') && part.endsWith('*'))
-            return <em key={i}>{part.slice(1, -1)}</em>;
+            return <em key={i}>{inlineMarks(part.slice(1, -1), onOpenLink, imageSession, handlers)}</em>;
         const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
         if (link && /^file:\/\/\/?/i.test(link[2])) {
             let decoded = link[2].replace(/^file:\/\/\/?/i, '');

@@ -21,6 +21,11 @@ export function pendingApprovals(session: { messages: { id: string; tools?: Tool
     return out;
 }
 
+/** Cereb patch 0094: a card began or ceased to wait for an answer. The chat is saved at once then: another screen follows the saves alone. */
+export function waitingChanged(before: Pick<ToolCall, 'state'> | undefined, after: Pick<ToolCall, 'state'>): boolean {
+    return (before?.state === 'proposed') !== (after.state === 'proposed');
+}
+
 /**
  * What the approval card's Details shows: every byte the agent asks to run (#5856). The card's preview is a short summary (cut at 600
  * characters, whitespace as given); for a command the full command comes from the call's own arguments, so ten long steps can all be

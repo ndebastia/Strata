@@ -34,6 +34,12 @@ test('plain addresses become links; the sentence around them stays text', () => 
   assert.deepEqual(splitLinks('go to https://example.com.').map(p => p.text), ['go to ', 'https://example.com', '.']);
 });
 
+test('code and links inside bold or italic text are marked too', () => {
+  assert.match(html('**pas de `.venv`** ici'), /<strong>pas de <code class="md-code[^>]*>.*\.venv.*<\/code><\/strong>/);
+  assert.match(html('*voir [la page](https://example.com)*'), /<em>voir <a href="https:\/\/example\.com"/);
+  assert.doesNotMatch(html('**pas de `.venv`** ici'), /`/);
+});
+
 test('CJK punctuation ends an address', () => {
   assert.deepEqual(links('文档在https://example.com/文档，请看。'), ['https://example.com/文档']);
   assert.deepEqual(links('「https://example.jp/a」を開く'), ['https://example.jp/a']);
