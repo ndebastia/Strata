@@ -118,3 +118,10 @@ test('every way the Chat screen closes the panel goes through closePreviewPanel'
   assert.equal(closes.length, 5);
   for (const c of closes) assert.match(c, /closePreviewPanel\(\)/, c);
 });
+
+test('Cereb 0114: a finished turn shows its file beside the chat, never over it', () => {
+  const chat = readFileSync(here('../src/screens/Chat.tsx'), 'utf8');
+  assert.match(chat, /const showResult = \(item: PreviewArtifact\) => \{ if \(inlinePreview\) openPreview\(item\); else setPreviews\(old => openItem\(old, item\)\); \};/);
+  assert.match(chat, /if \(page\) \{ showResult\(page\); return; \}/);
+  assert.match(chat, /if \(session\.id === sessionId\) showResult\(item\);/);
+});

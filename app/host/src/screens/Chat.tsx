@@ -246,7 +246,9 @@ export function ChatScreen() {
         setSelectedPreview(item.id);
     }
     /* A run that finishes with a file the sidebar can show opens its main result there by itself (one file, never several). Only a run seen
-       finishing here does it: opening an old chat shows nothing new. A file that cannot be read just stays a card with Open. */
+       finishing here does it: opening an old chat shows nothing new. A file that cannot be read just stays a card with Open.
+       Cereb patch 0114: only beside the chat. In a narrow window the panel is a sheet over the answer being read: the file waits in its tab. */
+    const showResult = (item: PreviewArtifact) => { if (inlinePreview) openPreview(item); else setPreviews(old => openItem(old, item)); };
     const replyWasStreaming = useRef<Map<string, boolean>>(new Map());
     const lastReply = [...(session?.messages ?? [])].reverse().find(m => m.role === 'assistant');
     useEffect(() => {
@@ -258,13 +260,13 @@ export function ChatScreen() {
         // No file to open: one whole HTML page in the answer goes to the sidebar too (a snippet keeps its preview button and lights the header preview cue).
         if (!main) {
             const page = lastReply.blocks?.some(b => b.kind === 'group') ? null : mainCodePreview(lastReply.id, lastReply.content);
-            if (page) { openPreview(page); return; }
+            if (page) { showResult(page); return; }
             const snippets = allCodePreviews(lastReply.id, lastReply.content);
             if (snippets.length) setPreviews(old => syncArtifacts(old, snippets, session?.closedPreviews));
             return;
         }
         const sessionId = session.id;
-        void previewOf(sessionId, main).then(item => { if (session.id === sessionId) openPreview(item); }, () => { });
+        void previewOf(sessionId, main).then(item => { if (session.id === sessionId) showResult(item); }, () => { });
     }, [lastReply?.id, lastReply?.streaming]);
     useEffect(() => { setSelectedPreviewId(setupVisible ? null : resolvedPreview); return () => setSelectedPreviewId(null); }, [resolvedPreview, setupVisible]);
     function closeTab(id: string) {
