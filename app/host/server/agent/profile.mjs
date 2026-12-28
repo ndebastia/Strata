@@ -181,6 +181,15 @@ export function compactionHeadroom(context, outputBudget, env = process.env) {
 }
 
 /**
+ * Cereb (patch 0109): the longest summary. The Harness takes the headroom for it when none is given, and a person who keeps
+ * no headroom (512 tokens) had every summary cut and refused: /compact always answered that it could not summarise.
+ */
+export const SUMMARY_TOKENS = 8192;
+export function summaryLength(context, outputBudget, env = process.env) {
+  return Math.max(compactionHeadroom(context, outputBudget, env), Math.min(SUMMARY_TOKENS, Math.floor(outputBudget / 2)));
+}
+
+/**
  * The pressure fraction at which compaction starts, the Harness's own default (compaction-basic `thresholdRatio`, 0.8).
  * `STRATA_COMPACTION_THRESHOLD_RATIO` (0.1..0.99) moves it: on a large window the fraction, not the headroom, is what
  * decides, so 0.8 makes a 256K chat summarise its history at 204K tokens. A value outside the range is ignored.
@@ -377,7 +386,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
   /** Where pressure compaction starts for each route and model, in tokens (read by plugins/strata-compaction.mjs, which leaves a range alone when a summary could not bring the conversation under it). */
   const compactionLimits = {};
   const addCompaction = (provider, model, window, out) => {
-    compaction.push({ provider, model, headroomTokens: compactionHeadroom(window, out), thresholdRatio: thresholdRatio() });
+    compaction.push({ provider, model, headroomTokens: compactionHeadroom(window, out), maxTokens: summaryLength(window, out), thresholdRatio: thresholdRatio() });
     (compactionLimits[provider] ??= {})[model] = compactionThreshold(window, out);
   };
   /** Routes the person's Response settings can reach: a copy of the provider whose address is this host's forwarding endpoint (see llm-shape.mjs). */

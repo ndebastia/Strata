@@ -41,7 +41,7 @@ test('the generated profile carries the ratio to the Harness per model', () => {
   process.env.STRATA_COMPACTION_THRESHOLD_RATIO = '0.95';
   try {
     const profile = buildProfile({ local: [{ id: 'a', modelId: 'm', baseUrl: 'http://x', context: 262144 }], connections: [] });
-    assert.match(profile.patch, /"provider": "strata-local",\s*"model": "m",\s*"headroomTokens": \d+,\s*"thresholdRatio": 0\.95/);
+    assert.match(profile.patch, /"provider": "strata-local",\s*"model": "m",\s*"headroomTokens": \d+,\s*"maxTokens": \d+,\s*"thresholdRatio": 0\.95/);
   } finally {
     if (before === undefined) delete process.env.STRATA_COMPACTION_THRESHOLD_RATIO; else process.env.STRATA_COMPACTION_THRESHOLD_RATIO = before;
   }

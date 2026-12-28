@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { buildProfile, compactionThreshold, headroomFraction, localOutputBudget, setCompactionChoice, thresholdRatio, DEFAULT_HEADROOM_FRACTION, DEFAULT_THRESHOLD_RATIO } from '../server/agent/profile.mjs';
+import { buildProfile, compactionThreshold, headroomFraction, localOutputBudget, setCompactionChoice, summaryLength, thresholdRatio, DEFAULT_HEADROOM_FRACTION, DEFAULT_THRESHOLD_RATIO } from '../server/agent/profile.mjs';
 
 const HOST = resolve(import.meta.dirname, '..', 'server', 'index.mjs');
 const freePort = () => new Promise(r => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -69,7 +69,7 @@ test('the choice reaches the assistant’s profile, where the Harness reads it',
   try {
     setCompactionChoice({ thresholdRatio: 0.93, headroomFraction: 0.05 });
     const profile = buildProfile({ local: [{ id: 'a', modelId: 'm', baseUrl: 'http://x', context: 524288 }], connections: [] });
-    assert.match(profile.patch, /"provider": "strata-local",\s*"model": "m",\s*"headroomTokens": \d+,\s*"thresholdRatio": 0\.93/);
+    assert.match(profile.patch, /"provider": "strata-local",\s*"model": "m",\s*"headroomTokens": \d+,\s*"maxTokens": \d+,\s*"thresholdRatio": 0\.93/);
     setCompactionChoice({});
     const automatic = buildProfile({ local: [{ id: 'a', modelId: 'm', baseUrl: 'http://x', context: 524288 }], connections: [] });
     assert.match(automatic.patch, /"thresholdRatio": 0\.8/, 'and Automatic writes Strata’s own number back');
@@ -158,4 +158,17 @@ test('Context Optimizer is off by default, validates local configuration, and su
   const restarted = await startHost(t, home);
   assert.deepEqual((await restarted.get(route)).body, config);
   assert.equal((await restarted.post({ ...config, enabled: false }, route)).body.enabled, false);
+});
+
+test('no room kept free still leaves a summary its length: at 512 tokens every /compact was cut and refused', () => {
+  try {
+    setCompactionChoice({ thresholdRatio: 0.99, headroomFraction: 0 });
+    const profile = buildProfile({ local: [{ id: 'a', modelId: 'm', baseUrl: 'http://x', context: 1048576 }], connections: [] });
+    assert.match(profile.patch, /"headroomTokens": 512,\s*"maxTokens": 8192,/);
+    assert.ok(summaryLength(16384, 4096, {}) <= 2048, 'a small window keeps its room for the conversation');
+    setCompactionChoice({});
+    assert.equal(summaryLength(1048576, 32768, {}), 65536, 'a chosen or usual headroom is still what the summary may take');
+  } finally {
+    setCompactionChoice({});
+  }
 });
