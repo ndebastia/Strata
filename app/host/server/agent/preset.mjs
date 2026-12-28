@@ -53,9 +53,10 @@ export const AGENT_PROMPT = [
 /**
  * The one sentence that says which computer this is. The Harness's own runtime context is off (see `includeRuntimeContext` below), so without it
  * a model on Windows spent its first steps on `ls`, `uname` and `wc` before trying PowerShell commands (and some ran out of steps first).
+ * It names the tool: told that "the shell tool" is PowerShell, the model sent PowerShell to a sandbox tool that runs bash.
  */
 export const OS_LINES = {
-  win32: 'This computer runs Windows and the shell tool is PowerShell: uname, wc and grep do not exist here; use Get-ChildItem, Get-Content, Select-String and Measure-Object. There is no need to check which system this is.',
+  win32: 'This computer runs Windows and the pwsh tool is PowerShell: uname, wc and grep do not exist in it; use Get-ChildItem, Get-Content, Select-String and Measure-Object. A tool described as a Linux sandbox takes bash. There is no need to check which system this is.',
   darwin: 'This computer runs macOS and the shell tool is a Unix shell. There is no need to check which system this is.',
   linux: 'This computer runs Linux and the shell tool is a Unix shell. There is no need to check which system this is.',
 };
