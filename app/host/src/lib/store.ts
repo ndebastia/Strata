@@ -2165,6 +2165,20 @@ export function stopStreaming() {
   if (id) stopSession(id);
 }
 
+/** Whether the last answer of this chat is being written by another page (Cereb patch 0105): this one only reads what that one saves. */
+export function writtenElsewhere(session: Session | undefined | null): boolean {
+  const last = session?.messages.at(-1);
+  return !!session && last?.role === 'assistant' && last.streaming === true && !liveTurns.has(session.id);
+}
+
+/** Stops the answer another page is writing; when the host has no such turn left, the end it still holds is read. */
+export async function stopElsewhere(sessionId: string) {
+  try {
+    const result = await api.post<{ stopped: boolean }>('/api/chat/stop', { sessionId });
+    if (!result.stopped) await sendMessage('', { reattach: sessionId });
+  } catch (error) { pushToast('error', 'Arrêt impossible', error instanceof Error ? error.message : undefined); }
+}
+
 /**
  * Re-runs the last exchange: drops the assistant reply and asks again.
  *

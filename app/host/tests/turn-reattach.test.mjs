@@ -51,7 +51,7 @@ async function pageOn(chatStore, { active = [], attach }) {
       b.onLoad({ filter: /.*/, namespace: 'mock' }, () => ({ loader: 'js', contents: `
         export class ApiError extends Error { constructor(m, status, body) { super(m); this.status = status; this.body = body; } }
         const reject = async () => { throw new Error('offline'); };
-        export const api = { get: async (path) => { if (path === '/api/chat/active') return { turns: globalThis.__active }; if (path.startsWith('/api/agent/pending')) return { pending: [] }; throw new Error('offline'); }, post: async () => ({}), put: reject, patch: reject, del: reject, delete: reject };
+        export const api = { get: async (path) => { if (path === '/api/chat/active') return { turns: globalThis.__active }; if (path.startsWith('/api/agent/pending')) return { pending: [] }; throw new Error('offline'); }, post: async (path, body) => { if (path === '/api/chat/stop' && globalThis.__stops) { globalThis.__stops.push(body); return { stopped: true }; } return {}; }, put: reject, patch: reject, del: reject, delete: reject };
         export function onEvent() { return () => {}; }
         export async function streamPost(path, body, onFrame, signal) {
           globalThis.__attachCalls.push({ path, body });
@@ -115,6 +115,27 @@ test('reload in the middle of an agent turn: the chat shows as running with a St
     assert.equal(saved.content, 'I will start by reading the folder, then writing the file.', 'and the whole answer is what is saved');
     assert.equal(saved.streaming, false);
   } finally { page?.fake.restore(); rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+});
+
+test('Cereb (patch 0105): an answer another page began is stopped from here, and this page does not write it too', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'strata-elsewhere-'));
+  const chatStore = createChatStore({ dir });
+  let page;
+  try {
+    await chatStore.save('s_two', JSON.stringify(chatWithCutOffReply('s_two', 'req-1', { error: undefined, usageSource: 'reported' })));
+    page = await pageOn(chatStore, { attach: async () => {} });
+    const { store } = page;
+    await store.loadChatsFromHost();
+    const chat = () => store.useStore((s) => s.sessions).find((s) => s.id === 's_two');
+    assert.equal(store.writtenElsewhere(chat()), false, 'a finished answer');
+    const { rev } = await chatStore.save('s_two', JSON.stringify(chatWithCutOffReply('s_two', 'req-2', { error: undefined, streaming: true })));
+    await store.applyChatChange('s_two', rev, false);
+    assert.equal(store.writtenElsewhere(chat()), true);
+    assert.deepEqual(store.liveChatIds(), [], 'the page reads, it does not take the answer over');
+    globalThis.__stops = [];
+    await store.stopElsewhere('s_two');
+    assert.deepEqual(globalThis.__stops, [{ sessionId: 's_two' }]);
+  } finally { delete globalThis.__stops; page?.fake.restore(); rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('a turn that ended while the page was away is shown whole; a chat with nothing to take over keeps its reply and gets no error', async () => {
