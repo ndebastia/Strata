@@ -28,7 +28,7 @@ import { offersField, offersPanel } from '../lib/cereb-remote';
 import { setLanguage, setWhileBusy } from '../lib/store';
 import { UserRulesSetting } from '../components/UserRules';
 import { CONTENT_FONT_RANGE, setContentFontSize, setDensity, setReplyWidth, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection } from '../lib/store';
-const PANELS = ([{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Context and memory', icon: 'memory', sections: ['Chat context', 'System RAM'] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'Cereb', icon: 'brain', sections: [] }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'About', icon: 'info', sections: ['About', 'Update', 'Privacy'] }] as const).filter(p => offersPanel(p.name));
+const PANELS = ([{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Context and memory', icon: 'memory', sections: ['Chat context', 'System RAM'] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'Cereb', icon: 'brain', sections: [], aliases: 'demarrage démarrer startup login arrêt veille autonomie approbations proches images' }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'About', icon: 'info', sections: ['About', 'Update', 'Privacy'] }] as const).filter(p => offersPanel(p.name));
 const panelId = (name: typeof PANELS[number]['name']) => name.replaceAll(' ', '-');
 export function SettingsScreen() {
     const prefs = useStore(s => s);
@@ -89,7 +89,7 @@ export function SettingsScreen() {
     }
     const needle = search.trim().toLowerCase();
     const matchedFields = needle ? fields.filter(f => PANELS.some(p => p.sections.some(section => section === f.section))).filter(f => `${f.label} ${tr(f.label)} ${f.hint} ${tr(f.hint)} ${f.aliases ?? ''} ${f.section} ${tr(f.section)}`.toLowerCase().includes(needle)) : [];
-    const matchedPanels = needle ? PANELS.filter(p => `${p.name} ${tr(p.name)}`.toLowerCase().includes(needle)) : [];
+    const matchedPanels = needle ? PANELS.filter(p => `${p.name} ${tr(p.name)} ${'aliases' in p ? p.aliases : ''}`.toLowerCase().includes(needle)) : [];
     return <div className="settings-layout">
     <nav className="settingsindex" role="tablist" aria-label={tr("Settings sections")} onKeyDown={e => {
             if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key))

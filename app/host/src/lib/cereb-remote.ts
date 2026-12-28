@@ -42,7 +42,7 @@ const PAGE_FIELDS = new Set(['Language', 'Keyboard shortcuts', 'Appearance', 'Re
 const CHAT_FIELDS = new Set(['While an answer is being written', 'Sound when work finishes', 'Notify me when Strata needs an answer', 'Number quotes',
     'Hide failed steps', 'Reply width', 'Focus reading', 'New chats']);
 /** Cereb names the chats itself, on every surface: a second hand on the titles would undo the first. */
-const CEREB_DOES = new Set(['Auto-generate short chat titles']);
+const CEREB_DOES = new Set(['Auto-generate short chat titles', 'Auto-run Strata at startup']);
 /** Settings that go through the gateway's `/cereb-gw`: the daily page's alone, the desktop window has no such address. */
 const DAILY_FIELDS = new Set(['Me prévenir sur cet appareil', 'Application Android']);
 const CHAT_COMMANDS = new Set(['new', 'dictation', 'focus', 'export']);

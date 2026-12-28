@@ -421,7 +421,7 @@ let state: AppState = {
   chatDefaults: prefs.chatDefaults,
   paletteOpen: false,
   shortcutsOpen: false,
-  settingsSection: 'Appearance',
+  settingsSection: (() => { try { return (sessionStorage.getItem('strata.settings-section.v1') ?? 'Appearance') as AppState['settingsSection']; } catch { return 'Appearance'; } })(),
   hardware: null,
   library: null,
   imageModels: null,
@@ -513,7 +513,11 @@ export function setConfigDraft(configDraft: string | null) {
 }
 
 export function setNavOpen(navOpen: boolean) { set({ navOpen }); }
-export function setSettingsSection(settingsSection: AppState['settingsSection']) { set({ settingsSection }); }
+/** The section shown, kept for this tab: a reload of an open settings window came back to the first one. */
+export function setSettingsSection(settingsSection: AppState['settingsSection']) {
+  set({ settingsSection });
+  try { sessionStorage.setItem('strata.settings-section.v1', settingsSection); } catch { /* Shown all the same without browser storage. */ }
+}
 
 /** Choose the open chat's model: an API model, or null for the local one. Other chats keep theirs. */
 export function selectRemoteModel(remoteModel: RemoteModelSelection | null) {
