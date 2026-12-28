@@ -105,7 +105,7 @@
  "cereb104": "Résultats d’outils",
  "cereb105": "Encore libre",
  "cereb106": "{0} anciens résultats d’outils ont été mis de côté. Tout ce qui a été dit est encore là.",
- "cereb107": "{0} est en service sans avoir été démarré d’ici (un service, `strata serve` ou un autre programme) : l’arrêt vous revient. Arrêtez-le, puis relancez {1}. Rien n’a été changé.",
+ "cereb107": "{0} est en service sans avoir été démarré d’ici (un service, `strata serve` ou un autre programme) : l’arrêt vous revient. Arrêtez-le, puis relancez {1}. Rien n’a été changé.",
  "cereb108": "Recommandé · 99,9 % de la qualité d’origine",
  "cereb109": "Presque sans perte · 99,8 % de la qualité d’origine",
  "cereb110": "Équilibré · 98,7 % de qualité (~95 % dans 32 Go de VRAM)",
@@ -146,5 +146,6 @@
  "cereb145": "Réponse en cours",
  "cereb146": "Réponse en cours",
  "cereb147": "Chargement du modèle en mémoire",
- "cereb148": "Relecture du code…"
+ "cereb148": "Relecture du code…",
+ "cereb149": "Réflexion auto"
 }
