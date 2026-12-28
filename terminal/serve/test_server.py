@@ -4317,6 +4317,14 @@ class LiveRate(unittest.TestCase):
         self.assertEqual(self.metrics()["live"]["state"], "idle")
         self.assertIsNone(self.metrics()["live"]["tok_s"])
 
+    def test_no_rate_is_given_before_there_is_one(self):
+        """Cereb patch 0120: 13 tokens in 54 ms are 240 tok/s, not the 52 a quarter-second floor made of them."""
+        now = time.time()
+        young = {"busy": True, "first_token": now - 0.054, "generated": 13}
+        self.assertEqual(Service._rate_of(young, [(now - 0.05, 1), (now, 13)]), 0.0)
+        older = {"busy": True, "first_token": now - 0.5, "generated": 120}
+        self.assertAlmostEqual(Service._rate_of(older, []), 240, delta=10)
+
     def test_a_request_without_a_done_keeps_no_engine_counters(self):
         """An engine that dies mid-answer: the previous request's `last` must not become this row's decode rate."""
         class HalfDead(MockEngine):

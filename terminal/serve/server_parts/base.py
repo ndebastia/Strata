@@ -283,7 +283,7 @@ class ContextOverflow(ValueError):
 RATE_WINDOW_S = 2.0
 
 
-RATE_MIN_SPAN_S = 0.25      # younger than this there is no rate yet: the mean so far, with the span floored here
+RATE_MIN_SPAN_S = 0.25      # younger than this there is no rate yet, and none is given (Cereb patch 0120)
 
 
 # #481: a running request whose engine prints nothing (no T, PP or any other line) for this long has lost step with the

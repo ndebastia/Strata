@@ -6806,7 +6806,9 @@ class Service:
         oldest = next(((t, g) for t, g in rate if now - t <= RATE_WINDOW_S), None)
         if newest and oldest and newest[0] - oldest[0] >= RATE_MIN_SPAN_S:
             return max(0.0, (newest[1] - oldest[1]) / (newest[0] - oldest[0]))
-        return s["generated"] / max(RATE_MIN_SPAN_S, now - s["first_token"])
+        # Cereb patch 0120: no rate before that span. The floor turned the first 13 tokens of a 240 tok/s answer into 52.
+        wrote_s = now - s["first_token"]
+        return s["generated"] / wrote_s if wrote_s >= RATE_MIN_SPAN_S else 0.0
 
     def _tok_s_mean(self):
         """The whole-request mean since the first token (the old formula), kept so the two can be compared."""
