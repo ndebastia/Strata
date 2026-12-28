@@ -6388,6 +6388,9 @@ textarea {
 /* Cereb patch 0059: the reasons of a thumb down take their own line, each a finger wide. */
 .cereb-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
 .cereb-folders { margin-bottom: 10px; }
+.cereb-folders__form { display: grid; gap: 14px; }
+.cereb-folders__undo { margin: 6px 10px; }
+.cereb-folders__undo .ws-view { display: inline; padding: 0; }
 .cereb-folders__ask { padding: 8px 10px; border: 1px solid var(--st-line); border-radius: 10px; margin-bottom: 6px; }
 .cereb-folders__ask p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .cereb-folders__ask .row { gap: 6px; }

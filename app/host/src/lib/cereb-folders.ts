@@ -31,12 +31,15 @@ export function folderOfChat(chat: Chat, workspaces: Workspace[], from: Collecti
     return sorted(chat, from) ?? (place && place !== workspaces[0]?.id ? place : null);
 }
 
-/** What puts a chat in `folder`, or in none: a gesture for the gateway, a workspace for the host, or both. */
-export function placing(chat: Chat, folder: string | null, workspaces: Workspace[], from: Collections): { gesture?: Record<string, string>; workspace?: string } {
+/**
+ * What puts a chat in `folder`, or in none: a gesture for the gateway, and a workspace for the host when the place it
+ * works in changes. The gesture is sent for a folder of the disk too: what its person placed, Cereb never tidies.
+ */
+export function placing(chat: Chat, folder: string | null, workspaces: Workspace[], from: Collections): { gesture: Record<string, string>; workspace?: string } {
     if (from.collections.some((c) => c.id === folder)) return { gesture: { action: 'move', chat: chat.id, collection: folder! } };
     const root = workspaces[0]?.id, workspace = folder ?? root;
     return {
-        ...(sorted(chat, from) ? { gesture: { action: 'move', chat: chat.id, collection: '' } } : {}),
+        gesture: { action: 'move', chat: chat.id, collection: '' },
         ...(workspace && workspace !== (workspaceIdForSession(workspaces, chat) ?? root) ? { workspace } : {}),
     };
 }

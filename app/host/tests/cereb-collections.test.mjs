@@ -48,11 +48,11 @@ test('placing a chat says what the gateway and the host each have to do', async 
   const put = (id, workspace, folder) => placing({ id, workspace }, folder, PLACES, KEPT);
   const out = { action: 'move', collection: '' };
   assert.deepEqual(put('s_3', 'C:\\C', 'c_1'), { gesture: { action: 'move', chat: 's_3', collection: 'c_1' } });
-  assert.deepEqual(put('s_3', 'C:\\C', 'ws_1'), { workspace: 'ws_1' });
+  assert.deepEqual(put('s_3', 'C:\\C', 'ws_1'), { gesture: { ...out, chat: 's_3' }, workspace: 'ws_1' });
   assert.deepEqual(put('s_1', 'C:\\C', 'ws_1'), { gesture: { ...out, chat: 's_1' }, workspace: 'ws_1' });
   assert.deepEqual(put('s_1', 'C:\\projet', null), { gesture: { ...out, chat: 's_1' }, workspace: 'root' });
   assert.deepEqual(put('s_1', undefined, null), { gesture: { ...out, chat: 's_1' } });
-  assert.deepEqual(put('s_3', 'C:\\avant', null), { workspace: 'root' });
+  assert.deepEqual(put('s_3', 'C:\\avant', null), { gesture: { ...out, chat: 's_3' }, workspace: 'root' });
 });
 
 test('a conversation another one replaced leaves the list, and shows again when it goes on', async () => {

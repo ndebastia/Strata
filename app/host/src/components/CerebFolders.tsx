@@ -10,8 +10,8 @@ import type { Session, Workspace } from '../lib/types';
 import { Btn, Dialog, Icon, IconBtn } from './ui';
 
 const EVERY_MS = 120_000, SHOWN = 20;
-/** The folder being written in the dialog; without an id, a new one. */
-export type FolderEdit = { id?: string; name: string; path?: string };
+/** The folder being written in the dialog; without an id, a new one, which takes `chat` in when it is made for one. */
+export type FolderEdit = { id?: string; name: string; path?: string; chat?: string };
 
 /** What the gateway keeps, read again when the page is shown and every two minutes; never asked for when `wanted` is false. */
 export function useCollections(wanted: boolean): Collections {
@@ -39,7 +39,8 @@ function startIn(folder: Folder, workspaces: Workspace[]) {
     const place = folder.path ? folder.id : workspaces[0]?.id;
     if (place) setActiveWorkspace(place);
     const chat = newSession();
-    if (!folder.path) void done({ action: 'move', chat: chat.id, collection: folder.id });
+    // Told for a folder of the disk too, and quietly: the chat is there already, and Cereb must not tidy it away.
+    void (folder.path ? gesture({ action: 'move', chat: chat.id, collection: '' }) : done({ action: 'move', chat: chat.id, collection: folder.id }));
     setNavOpen(false);
     go('chat', chat.id);
 }
@@ -90,8 +91,10 @@ export function FolderDialog({ edit, workspaces, kept, sorts, onChange, onClose 
     const save = async () => {
         onClose();
         if (edit.id) await (edit.path ? renameWorkspace(edit.id, name) : done({ action: 'rename', collection: edit.id, name }));
-        else if (edit.path) await addWorkspace(edit.path, name);
-        else await done({ action: 'new', name });
+        else if (edit.path) {
+            const made = await addWorkspace(edit.path, name);
+            if (made && edit.chat && moveSession(edit.chat, made)) void gesture({ action: 'move', chat: edit.chat, collection: '' });
+        } else await done(edit.chat ? { action: 'move', chat: edit.chat, name } : { action: 'new', name });
     };
     const remove = () => { onClose(); void (edit.path ? removeWorkspace(edit.id!) : done({ action: 'remove', collection: edit.id! })); };
     const choose = async () => {
@@ -103,6 +106,7 @@ export function FolderDialog({ edit, workspaces, kept, sorts, onChange, onClose 
         <Btn onClick={onClose}>Annuler</Btn>
         <Btn variant="primary" disabled={!name || twin || (!edit.path && !sorts)} onClick={() => void save()}>{edit.id ? 'Enregistrer' : 'Créer'}</Btn>
     </>}>
+        <div className="cereb-folders__form">
         <label className="input-field" htmlFor="folder-name"><span>Nom</span><input className="st-input" id="folder-name" maxLength={40} value={edit.name} onChange={(e) => onChange({ ...edit, name: e.target.value })}/></label>
         {twin ? <p className="small" role="alert">Un dossier porte déjà ce nom.</p> : null}
         {edit.path || here && !edit.id ? <div className="input-field"><span>Emplacement sur le disque{edit.id ? '' : ' (facultatif)'}</span>
@@ -111,23 +115,26 @@ export function FolderDialog({ edit, workspaces, kept, sorts, onChange, onClose 
         </div> : null}
         <p className="small muted">{edit.id ? 'Supprimer le dossier remet ses conversations dans la liste. Aucune conversation et aucun fichier n’est effacé.'
             : edit.path ? 'Les conversations de ce dossier lisent et écrivent leurs fichiers à cet emplacement.' : 'Sans emplacement, le dossier sert seulement à ranger.'}</p>
+        </div>
     </Dialog>;
 }
 
-/** The choices of a chat's menu: into another folder, a new one bearing its title, or out of its own. */
-export function FolderItems({ session, workspaces, kept, sorts, busy, onDone }: {
-    session: Session; workspaces: Workspace[]; kept: Collections; sorts: boolean; busy: boolean; onDone: () => void;
+/** The choices of a chat's menu: into another folder, a new one, or out of its own. */
+export function FolderItems({ session, workspaces, kept, sorts, busy, onDone, onEdit }: {
+    session: Session; workspaces: Workspace[]; kept: Collections; sorts: boolean; busy: boolean; onDone: () => void; onEdit: (folder: FolderEdit) => void;
 }) {
     const own = folderOfChat(session, workspaces, kept);
     const put = async (folder: string | null) => {
         onDone();
         const { gesture: body, workspace } = placing(session, folder, workspaces, kept);
-        if ((!body || await done(body)) && workspace) moveSession(session.id, workspace);
+        // Out of a folder that only sorts, the gateway must have done its part; between places of the disk the host is enough.
+        const sorted = kept.collections.some((c) => c.id === own);
+        if (await (workspace && !sorted ? gesture(body).then(() => true) : done(body)) && workspace) moveSession(session.id, workspace);
     };
     const held = busy ? 'Cereb répond dans cette conversation : attends la fin pour la déplacer.' : undefined;
     return <>
         {foldersOf(workspaces, kept).filter((f) => f.id !== own).map((f) => <button key={f.id} role="menuitem" className="menu__item" disabled={busy} title={held ?? f.path} onClick={() => void put(f.id)}><Icon name="folder"/>Ranger dans {f.name}</button>)}
-        {sorts ? <button role="menuitem" className="menu__item" onClick={() => { onDone(); void done({ action: 'move', chat: session.id, name: sessionTitle(session).slice(0, 40) }); }}><Icon name="folder-plus"/>Ranger dans un nouveau dossier</button> : null}
+        {sorts ? <button role="menuitem" className="menu__item" disabled={busy} title={held} onClick={() => { onDone(); setNavOpen(false); onEdit({ name: '', chat: session.id }); }}><Icon name="folder-plus"/>Ranger dans un nouveau dossier</button> : null}
         {own ? <button role="menuitem" className="menu__item" disabled={busy} title={held} onClick={() => void put(null)}><Icon name="x"/>Sortir du dossier</button> : null}
     </>;
 }
