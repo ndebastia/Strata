@@ -107,7 +107,7 @@ export function SkillsUsed({ skills }: { skills: { name: string; description: st
       <Icon name="skills" size={15}/><span>{skills.length === 1 ? tr('Used 1 skill: {0}', [names]) : tr('Used {0} skills: {1}', [skills.length, names])}</span>
       <Icon name="chevron" size={14} className="act__chev"/>
     </button>
-    {open ? <ul className="act__files">{skills.map(s => <li key={s.name}><span className="act__skill"><Icon name="skills" size={14}/>{s.name}{s.description ? <span className="small muted">{s.description}</span> : null}</span></li>)}</ul> : null}
+    {open ? <ul className="act__files">{skills.map(s => <li key={s.name}><span className="act__skill"><Icon name="skills" size={14}/><span className="act__name">{s.name}</span>{s.description ? <span className="small muted">{s.description}</span> : null}</span></li>)}</ul> : null}
   </div>;
 }
 

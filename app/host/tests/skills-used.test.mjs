@@ -33,6 +33,9 @@ test('the name and description come from the skill file the app wrote; a folder 
   const dir = mkdtempSync(join(tmpdir(), 'strata-su-'));
   try {
     materializeSkills(dir, [{ id: 'my-weekly-report', name: 'Weekly report', description: 'Turns notes into a short status update', body: 'Be short.', enabled: true }]);
+    materializeSkills(dir, [{ id: 'my-long', name: 'Long', description: `${'word '.repeat(39)}function and more`, body: 'x', enabled: true }]);
+    assert.equal(skillInfoFrom(dir)('long').description, `${'word '.repeat(38)}word\u2026`, 'a long line ends on a whole word, and says so');
+    materializeSkills(dir, [{ id: 'my-weekly-report', name: 'Weekly report', description: 'Turns notes into a short status update', body: 'Be short.', enabled: true }]);
     const info = skillInfoFrom(dir);
     assert.deepEqual(info('weekly-report'), { name: 'Weekly report', description: 'Turns notes into a short status update' });
     assert.deepEqual(info('brand-voice'), { name: 'Brand voice', description: '' });

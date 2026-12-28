@@ -7570,8 +7570,9 @@ textarea {
 .act__output { margin: -4px 0 8px; padding-left: 1px; min-height: 1.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--st-font-mono); font-size: var(--st-fs-xs); line-height: 1.4; color: var(--st-ink-muted); }
 .act__thumb { width: 44px; height: 30px; object-fit: cover; border-radius: 6px; border: 1px solid var(--st-line); cursor: pointer; }
 .act__files { flex-basis: 100%; list-style: none; margin: 0; padding: 0 0 0 4px; display: flex; flex-direction: column; }
-.act__skill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; color: var(--st-ink-soft); }
-.act__skill .small { margin-left: 6px; }
+.act__skill { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 4px 0; color: var(--st-ink-soft); }
+.act__skill .act__name { flex: none; max-width: 100%; }
+.act__skill .small { flex: 1 1 240px; min-width: 0; margin-left: 6px; }
 .act__files button { display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; border: 0; background: transparent; color: var(--st-ink-soft); font: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .act__live, .fcard__chev, .act__chev { animation: none; transition: none; } }
 

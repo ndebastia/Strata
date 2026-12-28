@@ -17,6 +17,6 @@ export function MemoriesUsed({ memories }: { memories?: ChatMessage['memoriesUse
       <Icon name="memory" size={15}/><span>{memories.length === 1 ? tr('Used 1 memory') : tr('Used {0} memories', [memories.length])}</span>
       <Icon name="chevron" size={14} className="act__chev"/>
     </button>
-    {open ? <ul className="act__files">{memories.map((m, i) => <li key={i}><span className="act__skill"><Icon name="memory" size={14}/>{tr(KIND[m.kind])}<span className="small muted">{m.text}</span></span></li>)}</ul> : null}
+    {open ? <ul className="act__files">{memories.map((m, i) => <li key={i}><span className="act__skill"><Icon name="memory" size={14}/><span className="act__name">{tr(KIND[m.kind])}</span><span className="small muted">{m.text}</span></span></li>)}</ul> : null}
   </div>;
 }

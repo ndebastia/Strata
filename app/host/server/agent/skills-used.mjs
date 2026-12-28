@@ -10,6 +10,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseSkillFile } from '../skill-files.mjs';
 
+/** A line of at most `max` characters, ended on a whole word. */
+const short = (text, max) => text.length <= max ? text : `${text.slice(0, max - 1).replace(/\s+\S*$/, '').replace(/[\s,;:(]+$/, '')}\u2026`;
+
 /** "weekly-report" -> "Weekly report" */
 export const skillLabel = slug => {
   const text = String(slug ?? '').replace(/[-_]+/g, ' ').trim();
@@ -26,7 +29,7 @@ export function skillInfoFrom(dir) {
     // the app writes "<name>. <description>" into the file so the agent's catalog names the skill: the line shows only the description
     let description = String(parsed?.description ?? '').replace(/\s+/g, ' ').trim();
     if (description.toLowerCase().startsWith(`${name.toLowerCase()}. `)) description = description.slice(name.length + 2);
-    return { name, description: description.slice(0, 200) };
+    return { name, description: short(description, 200) };
   };
 }
 
