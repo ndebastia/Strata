@@ -20,7 +20,7 @@ import { CerebServiceBar } from '../components/CerebService';
 import { ChatScreen } from '../screens/Chat';
 import { SubagentRow } from '../components/SubagentRow';
 import { api } from '../lib/client';
-import { appVersionLabel, formatWindowTitle } from '../lib/app-version';
+import { appVersionLabel, formatWindowTitle, namedEngine } from '../lib/app-version';
 import { shownEngineVersion } from '../lib/engine-version';
 import { recordOf, useHelperRecords } from '../lib/helper-records';
 import type { SessionAgent } from '../lib/types';
@@ -52,8 +52,8 @@ function AppShell() {
         useStore((s) => s.engine?.engine.version),
     );
     const appVersion = appVersionLabel(setup?.app.version, nativeVer || null);
-    const servingEngine = useNative(n => n?.serving?.engine ?? '');
-    const windowTitle = formatWindowTitle(appVersion, servingEngine || engineVersion);
+    const servedEngine = useNative(n => namedEngine(n ? n.serving : null, engineVersion));
+    const windowTitle = formatWindowTitle(appVersion, servedEngine);
     useEffect(() => {
         document.title = isAdminDoor() ? `Administration · ${windowTitle}` : windowTitle;
         // Cereb patches 0051 and 0080: the window's title follows the page the window shows, not a browser tab on the same host.

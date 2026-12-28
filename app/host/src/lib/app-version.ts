@@ -24,3 +24,9 @@ export function formatWindowTitle(appVersion: string | null | undefined, engineV
   if (!app && !engine) return 'Cereb';
   return [app ? `Cereb ${app}` : 'Cereb', engine ? `Engine ${engine}` : ''].filter(Boolean).join(' · ');
 }
+
+/** Cereb (patch 0091): the engine a window names is the one that answers. A host that looks for it (`serving` present, null
+until it answers) never lends the version of the engine it only has installed. */
+export function namedEngine(serving: { engine?: string | null } | null | undefined, installed: string | undefined): string | undefined {
+  return serving === undefined ? installed : serving?.engine ?? undefined;
+}
