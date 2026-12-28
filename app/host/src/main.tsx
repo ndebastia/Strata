@@ -8,7 +8,7 @@ import { App } from './app/App';
 import { installDropGuard } from './components/DropZone';
 import { startRecovery } from './lib/recovery';
 import { followNotices, registerShell, repairPush } from './lib/cereb-app';
-import { isDaily } from './lib/cereb-remote';
+import { isAdminDoor, isDaily } from './lib/cereb-remote';
 import { translationsReady } from './lib/i18n';
 
 const el = document.getElementById('root');
@@ -18,7 +18,7 @@ installHostToken();   // #7130: before any request, the page's changes carry the
 installDropGuard();
 startRecovery();
 followNotices();
-void registerShell().then(() => (isDaily() ? repairPush() : undefined));
+if (!isAdminDoor()) void registerShell().then(() => (isDaily() ? repairPush() : undefined));
 
 const syncWindowVisibility = () => {
   document.documentElement.toggleAttribute('data-window-hidden', document.visibilityState === 'hidden');

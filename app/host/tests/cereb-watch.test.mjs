@@ -26,6 +26,9 @@ test('an outage the health pass recorded is the headline, not "tout va bien"', (
   const disk = { check: 'disque:E:', since: 60, detail: '586 Go ecrits en 24 h, au-dela de 250' };
   const one = stackStatus({ ...live, health: { read: 120, down: [disk] } }, { ok: true, pending: [] }, null);
   assert.deepEqual([one.tone, one.text], ['warn', "disque E: au-delà de son budget d'écritures (586 Go en 24 h)"]);
+  const low = stackStatus({ ...live, health: { down: [{ check: 'poste:RAM et swap', detail: '6.2 Go libres, sous 10 ; fermer VS Code rend celle de 1 processus' }] } }, null, null);
+  assert.equal(low.text, 'mémoire du poste basse : 6.2 Go libres, sous 10');
+  assert.ok(low.details.includes('fermer VS Code rend celle de 1 processus'));
   const two = stackStatus({ ...live, health: { down: [disk, { check: 'instance:8821', since: 90, detail: 'muette' }] } }, null, null);
   // The headline is one short pill: with several outages it names them, and what each one read goes to the details.
   assert.equal(two.text, '2 pannes : disque E:, instance 8821');

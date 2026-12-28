@@ -24,7 +24,7 @@ function refusals(n: number): string {
     return `${n} refus de sûreté en attente`;
 }
 
-interface Outage { name: string; alone: string; read: string }
+interface Outage { name: string; alone: string; read: string; more?: string }
 
 /** A check the health pass holds in outage (`state.health.down`): its name, its sentence alone, what it read. */
 function outage(row: Json): Outage {
@@ -40,6 +40,11 @@ function outage(row: Json): Outage {
             read: written ? `${name} ${written[1]} Go écrits en 24 h` : '',
         };
     }
+    // Little memory left is not a breakdown: what it read says how much, and the rest of it what gives some back.
+    if (check === 'poste:RAM et swap') {
+        const [left, more = ''] = detail.split(' ; ');
+        return { name: 'mémoire du poste', alone: `mémoire du poste basse${left ? ` : ${left}` : ''}`, read: detail ? `mémoire du poste : ${detail}` : '', more };
+    }
     const name = check.replace(':', ' ');
     return { name, alone: `${name} en panne${detail ? ` (${detail})` : ''}`, read: detail ? `${name} : ${detail}` : '' };
 }
@@ -52,7 +57,7 @@ function outages(state: Json | null): { text: string; details: string[] } | null
     const down = asObj(state?.health).down;
     const rows = (Array.isArray(down) ? down.map(asObj).filter(row => row.check) : []).map(outage);
     if (!rows.length) return null;
-    if (rows.length === 1) return { text: rows[0].alone, details: [] };
+    if (rows.length === 1) return { text: rows[0].alone, details: rows[0].more ? [rows[0].more] : [] };
     return { text: `${rows.length} pannes : ${rows.map(row => row.name).join(', ')}`, details: rows.map(row => row.read).filter(Boolean) };
 }
 

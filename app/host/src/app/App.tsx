@@ -114,7 +114,7 @@ function AppShell() {
           <IconBtn name="panel" title={tr("Open navigation")} onClick={() => setNavOpen(true)}/>
           <Brand variant="lockup" height={24}/>
           <span className="spacer"/>
-          <IconBtn name="new-chat" title={tr("New chat")} onClick={() => runCommand('new')}/>
+          {isAdminDoor() ? null : <IconBtn name="new-chat" title={tr("New chat")} onClick={() => runCommand('new')}/>}
         </div>
         <ConnectionBar />
         {isDaily() ? null : <CerebServiceBar />}

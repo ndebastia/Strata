@@ -48,7 +48,7 @@ function browser(): PushDeps {
     } catch { return {}; }
 }
 
-/** Registers the worker at the page's start; false where the browser has none, never an error into the page. */
+/** Registers the worker at the page's start; false where the browser has none, never an error into the page. The administration serves none. */
 export async function registerShell(deps?: ShellDeps): Promise<boolean> {
     try {
         const workers = deps ? deps.serviceWorker : navigator.serviceWorker;

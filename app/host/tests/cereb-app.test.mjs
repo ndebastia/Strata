@@ -243,7 +243,7 @@ test('a device that is on is given to the gateway again when the page loads', as
   assert.deepEqual(calls, ['/api/push/key', '/api/push/subscribe {"endpoint":"https://push.example/1"}']);
   const main = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
   // Renewed only where the switch that turns it off is offered.
-  assert.match(main, /^void registerShell\(\)\.then\(\(\) => \(isDaily\(\) \? repairPush\(\) : undefined\)\);$/m);
+  assert.match(main, /^if \(!isAdminDoor\(\)\) void registerShell\(\)\.then\(\(\) => \(isDaily\(\) \? repairPush\(\) : undefined\)\);$/m);
 });
 
 const KEY_BYTES = Buffer.from([4, 251, 255, 1, 2]);
