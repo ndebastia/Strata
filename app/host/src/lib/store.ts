@@ -994,9 +994,10 @@ export const CONTENT_FONT_RANGE = { min: CONTENT_FS_MIN, max: CONTENT_FS_MAX };
 
 export const pickWorkspace = pickWorkspaceFolder;
 
-export async function addWorkspace(path: string) {
+export async function addWorkspace(path: string, name?: string) {
   try {
-    const ws = await api.post<Workspace>('/api/workspaces', { path });
+    const made = await api.post<Workspace>('/api/workspaces', { path });
+    const ws = name && name !== made.name ? await api.patch<Workspace>(`/api/workspaces/${made.id}`, { name }) : made;   // Cereb patch 0098
     set({ workspaces: [...state.workspaces, ws] });
     pushToast('success', 'Workspace added', `Strata can now read files in ${ws.name}.`);
   } catch (err) {

@@ -6,10 +6,13 @@ import { offersCommand } from './cereb-remote';
 import {
   exportConversation, getState, go, newSession, pushToast,
   selectSession,
-  restartEngine, setFocus, setNavOpen, setPalette, setShortcuts, setTheme,
+  restartEngine, setActiveWorkspace, setFocus, setNavOpen, setPalette, setShortcuts, setTheme,
   toggleFocus, toggleRail, unloadModel,
 } from './store';
 import { recentChats } from './recent-chats';
+
+/** Cereb patch 0098: a chat begun from "New chat" is in no folder, whichever one was looked at last; a folder has its own button. */
+const leaveFolder = () => { const root = getState().workspaces[0]; if (root && getState().activeWorkspace !== root.id) setActiveWorkspace(root.id); };
 
 export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 interface AppCommand {
@@ -41,7 +44,7 @@ export const DESTINATIONS: { route: Route; label: string; icon: IconName; keywor
   { route: 'settings', label: 'Settings', icon: 'settings', keywords: 'preferences theme appearance text size', key: '8' },
 ];
 export const APP_COMMANDS: AppCommand[] = [
-  { id: 'new', label: 'New chat', hint: 'Start a new conversation; keep this one', group: 'Session', key: 'n', icon: 'new-chat', slash: ['new'], run: () => { const s = newSession(); go('chat', s.id); } },
+  { id: 'new', label: 'New chat', hint: 'Start a new conversation; keep this one', group: 'Session', key: 'n', icon: 'new-chat', slash: ['new'], run: () => { leaveFolder(); const s = newSession(); go('chat', s.id); } },
   { id: 'palette', label: 'Command palette', group: 'Session', key: 'k', icon: 'search', palette: false, run: () => setPalette(!getState().paletteOpen) },
   { id: 'sidebar', label: 'Show or hide sidebar', group: 'Session', key: 'b', icon: 'panel', run: () => window.innerWidth < 1280 ? setNavOpen(!getState().navOpen) : toggleRail() },
   { id: 'settings', label: 'Settings', group: 'Session', key: ',', icon: 'settings', palette: false, run: () => go('settings') },

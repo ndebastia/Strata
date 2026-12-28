@@ -21,11 +21,7 @@ test('a saved list is read with its duplicates told apart, and a chosen name is 
   assert.deepEqual(namesApart(saved).map((w) => w.name), ['cereb', 'cereb (Documents)', 'Photos']);
 });
 
-test('a conversation without a known folder stays in the list, under the first one', () => {
-  // Seen 2026-12-24: the voice conversations (no folder) left the sidebar as soon as a second folder existed.
-  const sidebar = readFileSync(resolve(import.meta.dirname, '..', 'src/app/Sidebar.tsx'), 'utf8');
-  assert.ok(sidebar.includes('matching.filter(s => (workspaceIdForSession(workspaces, s) ?? workspaces[0]?.id) === w.id)'));
-});
+// A conversation without a known folder stays in the list: see `folderOfChat` in cereb-collections.test.mjs (patch 0098).
 
 // Cereb (patch 0073): the folder a chat opens in is shown and moved from the page.
 import { rootMoved } from '../server/cereb-workspaces.mjs';
@@ -49,7 +45,8 @@ test('the host moves only the first folder, to a real folder outside the app, an
   const host = readFileSync(resolve(import.meta.dirname, '..', 'server/index.mjs'), 'utf8');
   const route = host.slice(host.indexOf("path.startsWith('/api/workspaces/') && method === 'PATCH'"), host.indexOf("path.startsWith('/api/workspaces/') && method === 'DELETE'"));
   for (const guard of ['id !== workspaces[0]?.id', 'isDirectory()', 'insideApp(target)', 'rootMoved(workspaces, target)', 'saveWorkspaces()']) assert.ok(route.includes(guard), guard);
-  const sidebar = readFileSync(resolve(import.meta.dirname, '..', 'src/app/Sidebar.tsx'), 'utf8');
-  assert.ok(sidebar.includes('renameWs.path') && sidebar.includes('moveWorkspace(renameWs.id, path)'));
-  assert.ok(sidebar.includes('renameWs.id === workspaces[0]?.id && pageIsOnThisComputer(window.location.hostname)'));
+  const settings = readFileSync(resolve(import.meta.dirname, '..', 'src/components/ChatDefaultsSetting.tsx'), 'utf8');
+  assert.ok(settings.includes('root && pageIsOnThisComputer(window.location.hostname)') && settings.includes('moveWorkspace(root.id, path)'));
+  const folders = readFileSync(resolve(import.meta.dirname, '..', 'src/components/CerebFolders.tsx'), 'utf8');
+  assert.ok(folders.includes('title={folder.path ?? folder.name}') && folders.includes('{edit.path}</code>'));
 });

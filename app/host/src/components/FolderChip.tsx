@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { tr } from '../lib/i18n';
 import { chooseChatFolder, setChatFolder, useChatFolder } from '../lib/chat-folder';
-import { newSession, pushToast } from '../lib/store';
+import { newSession, pushToast, useStore } from '../lib/store';
 import { plainFailureText } from '../lib/plain-errors';
 import { Icon } from './ui';
 import { isRemote } from '../lib/cereb-remote';
@@ -14,6 +14,8 @@ import { isRemote } from '../lib/cereb-remote';
 export function FolderChip({ chatId, disabled, hasMessages }: { chatId: string | null | undefined; disabled?: boolean; hasMessages?: boolean }) {
   const folder = useChatFolder(chatId);
   const [busy, setBusy] = useState(false);
+  // Cereb patch 0098: with none chosen for this chat, the chip names the folder it works in.
+  const place = useStore(s => s.workspaces.find(w => w.id === s.activeWorkspace)?.path ?? s.workspacePath);
   const missing = !!(folder && !folder.exists);
   // Cereb patch 0051: a folder is chosen on the poste; from afar the filter refuses it.
   if (isRemote()) return null;
@@ -23,9 +25,9 @@ export function FolderChip({ chatId, disabled, hasMessages }: { chatId: string |
     try { await fn(); } catch (e) { pushToast('error', tr("The folder was not changed"), plainFailureText(e instanceof Error ? e.message : String(e)).message); }
     finally { setBusy(false); }
   };
-  const label = folder ? folder.name : tr("Select a folder");
+  const label = folder ? folder.name : place.split(/[\\/]/).filter(Boolean).at(-1) ?? tr("Select a folder");
   return <div className="folderchip" data-set={folder ? 'true' : undefined} data-missing={missing ? 'true' : undefined}>
-    <button type="button" className="folderchip__pick" disabled={busy || disabled} title={folder ? folder.path : tr("Choose the folder this chat works in")} aria-label={folder ? tr("Project folder: {0}. Change it.", [folder.name]) : tr("Select a folder")} onClick={() => void run(() => chooseChatFolder(chatId ?? (() => newSession().id)))}>
+    <button type="button" className="folderchip__pick" disabled={busy || disabled} title={folder?.path ?? (place || tr("Choose the folder this chat works in"))} aria-label={folder || place ? tr("Project folder: {0}. Change it.", [label]) : tr("Select a folder")} onClick={() => void run(() => chooseChatFolder(chatId ?? (() => newSession().id)))}>
       <Icon name="folder" size={15}/><span>{label}</span>
     </button>
     {folder && chatId ? <button type="button" className="folderchip__x" disabled={busy || disabled} title={tr("Use the default folder")} aria-label={tr("Use the default folder")} onClick={() => void run(() => setChatFolder(chatId, null))}><Icon name="x" size={12}/></button> : null}
