@@ -32,3 +32,7 @@ test('a list, heading or code block right after a line still starts its own bloc
   const out = html('Intro\n- a\n- b\n## Head\ntext\n```\ncode\n```');
   assert.match(out, /<p>Intro<\/p><ul>/); assert.match(out, /<h2>Head<\/h2><p>text<\/p>/);
 });
+test('Cereb patch 0115: answers set apart by a blank line keep their own numbers', () => {
+  assert.match(html('1) Un\n\n2) Deux\n\n3) Trois'), /<ol><li>Un<\/li><\/ol><ol start="2"><li>Deux<\/li><\/ol><ol start="3"><li>Trois/);
+  assert.match(html('1. a\n2. b'), /<ol><li>a<\/li><li>b<\/li><\/ol>/);
+});

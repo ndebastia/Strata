@@ -235,3 +235,9 @@ test('a provider maximum as large as the window does not leave the prompt a few 
   assert.equal(outputBudget(200_000, 64_000), 64_000);
   assert.equal(outputBudget(null, 100_000), 100_000, 'an unknown window: the known maximum as before');
 });
+
+test('Cereb patch 0115: a tool of Cereb says what it does, with its file', () => {
+  const t = presentTool({ callId: 'c9', name: 'mcp__custom-cereb__read_document', args: { path: 'manuel.pdf', query: 'ADDQ' } });
+  assert.equal(t.verb, 'Reading a file'); assert.equal(t.target, 'manuel.pdf');
+  assert.equal(toolVerb('mcp__custom-cereb__read_document', 'error'), "Couldn't read the file");
+});

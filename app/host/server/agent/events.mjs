@@ -106,6 +106,15 @@ const VERBS = {
   job_output: ['Reading a background task', 'Read a background task', "Couldn't read the background task"],
   job_kill: ['Stopping a background task', 'Stopped a background task', "Couldn't stop the background task"],
 };
+/** Cereb patch 0115: its own tools say what they do; a row used to show `mcp__custom-cereb__read_document`. */
+const CEREB_VERBS = {
+  read_document: VERBS.read,
+  run_code: VERBS.pwsh, run_shell: VERBS.pwsh,
+  fetch_page: VERBS.web_fetch,
+  memory_search: ['Recalling memory', 'Recalled memory', "Couldn't recall memory"],
+  memory_fact_set: ['Saving to memory', 'Saved to memory', "Couldn't save to memory"],
+};
+const CEREB_PREFIX = 'mcp__custom-cereb__';
 const GENERIC_VERBS = ['Using a tool', 'Used a tool', 'The tool failed'];
 /** The browser tool server's tools (Settings -> Tools): the card says what happened to the page, not the tool's internal name. */
 const BROWSER_VERBS = {
@@ -153,6 +162,8 @@ function verbsFor(name) {
   if (name.startsWith(MEMORY_PREFIX)) return { verbs: MEMORY_VERBS[name.slice(MEMORY_PREFIX.length)] ?? GENERIC_VERBS, known: true };
   if (name.startsWith(INSTRUCTIONS_PREFIX)) return { verbs: ['Reading your instructions', 'Read your instructions', "Couldn't read your instructions"], known: true };
   if (name.startsWith(COMMANDS_PREFIX)) return { verbs: ['Running your tool', 'Ran your tool', 'Your tool failed'], known: true };
+  const own = name.startsWith(CEREB_PREFIX) && CEREB_VERBS[name.slice(CEREB_PREFIX.length)];
+  if (own) return { verbs: own, known: true };
   return { verbs: GENERIC_VERBS, known: false };
 }
 

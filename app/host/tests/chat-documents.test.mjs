@@ -25,7 +25,7 @@ test('a document or a text too big to inline goes to the chat folder, in a new c
 
 test('the next message names a document as a document, a PDF as a PDF', () => {
   const chat = read('src/screens/Chat.tsx');
-  assert.match(chat, /`\$\{\/\\\.pdf\$\/i\.test\(a\.name\) \? 'Attached PDF' : 'Attached document'\}: \$\{a\.name\}`/);
+  assert.match(chat, /tr\(\/\\\.pdf\$\/i\.test\(a\.name\) \? 'Attached PDF: \{0\}' : 'Attached document: \{0\}', \[a\.name\]\)/);
 });
 
 test('the file dialog offers the documents', () => {

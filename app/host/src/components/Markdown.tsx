@@ -302,7 +302,9 @@ function parseList(lines: string[], startAt: number, onOpenLink?: (url: string) 
     }
     if (i === key)
         return null;
-    return { node: ordered ? <ol key={key}>{tr(items)}</ol> : <ul key={key}>{tr(items)}</ul>, next: i };
+    // Cereb patch 0115: answers set apart by a blank line are lists of one item each; every one keeps the number it was given.
+    const from = Number(/^\s*(\d+)/.exec(first)?.[1] ?? 1);
+    return { node: ordered ? <ol key={key} start={from === 1 ? undefined : from}>{tr(items)}</ol> : <ul key={key}>{tr(items)}</ul>, next: i };
 }
 /** Split long Markdown into immutable completed top-level segments + active streaming tail so streaming renders in O(L) instead of O(L^2). */
 export function splitMarkdownSegments(text: string): string[] {
