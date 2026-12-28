@@ -22,7 +22,9 @@ test('ten long steps, quotes and newlines: Details shows every byte the agent as
 
 test('other actions keep their preview', () => {
   // Cereb patch 0016: a new file shows its first lines, an edit its removed and added lines.
-  assert.equal(approvalDetail({ scope: 'write', args: { file_path: 'a.txt', content: 'x'.repeat(2000) }, preview: 'a.txt' }), `+++ a.txt (new content)\n+ ${'x'.repeat(2000)}`);
+  assert.equal(approvalDetail({ scope: 'write', args: { file_path: 'a.txt', content: 'x'.repeat(2000) }, preview: 'a.txt' }), `+++ a.txt\n+ ${'x'.repeat(2000)}`);
+  const long = Array.from({ length: 300 }, (_, i) => `line ${i}`).join('\n');
+  assert.equal(approvalDetail({ scope: 'write', args: { file_path: 'a.txt', content: long }, preview: 'a.txt' }).split('\n').at(-1), '+ line 299', 'a new file is shown whole');
   assert.equal(approvalDetail({ scope: 'write', args: { path: 'b.txt', old_text: 'a', new_text: 'b' }, preview: 'b.txt' }), '--- b.txt\n- a\n+ b');
   assert.equal(approvalDetail({ scope: 'write', args: { file_path: 'c.txt' }, preview: 'c.txt' }), 'c.txt', 'not an edit: the preview');
   assert.equal(approvalDetail({ scope: 'shell', args: {}, preview: 'p' }), 'p', 'no command: the preview');

@@ -32,16 +32,13 @@ export function approvalDetail(t: Pick<ToolCall, 'scope' | 'args' | 'preview'>):
     return editDiff(t.args) ?? t.preview;
 }
 
-/** An edit's removed and added lines, or a new file's first lines; null when the call is not an edit (Cereb, 2026-12-12). */
+/** An edit's removed and added lines, or a new file's lines, all of them: an answer covers what was read; null when the call is not an edit (Cereb, 2026-12-12). */
 export function editDiff(args: Record<string, unknown> | undefined): string | null {
     const text = (...keys: string[]) => keys.map(k => args?.[k]).find((v): v is string => typeof v === 'string');
     const file = text('file_path', 'path') ?? '';
     const before = text('old_string', 'old_text'), after = text('new_string', 'new_text');
-    const lines = (value: string, mark: string, limit = 60) => {
-        const all = value.split(/\r?\n/);
-        return [...all.slice(0, limit).map(line => `${mark} ${line}`), ...(all.length > limit ? [`${mark} ... (${all.length - limit} more)`] : [])];
-    };
+    const lines = (value: string, mark: string) => value.split(/\r?\n/).map(line => `${mark} ${line}`);
     if (before !== undefined && after !== undefined) return [`--- ${file}`, ...lines(before, '-'), ...lines(after, '+')].join('\n');
     const content = text('content');
-    return content !== undefined ? [`+++ ${file} (new content)`, ...lines(content, '+', 40)].join('\n') : null;
+    return content !== undefined ? [`+++ ${file}`, ...lines(content, '+')].join('\n') : null;
 }
