@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createModelProviders, normalizeBaseUrl, PROVIDER_CATALOG } from '../server/model-providers.mjs';
@@ -96,4 +96,22 @@ test('every API key preset discovers and streams with its configured protocol', 
     if (preset.protocol === 'openai-chat' && !['deepseek','openrouter','google','moonshotai'].includes(preset.id)) assert.equal(request.body.stream_options, undefined, 'optional usage parameter is not assumed for newly added providers');
   }
   assert.throws(() => service.save({ kind: 'provider', provider: 'qwen', apiKey: 'test-key', models: [{ id: 'test' }] }), /full http/);
+});
+
+test('a connection file changed beside the host is read again, and the next edit keeps the change', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'strata-providers-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const heard = [];
+  const service = createModelProviders({ directory, changed: v => heard.push(v.connections[0]?.models[0].contextMax) });
+  const saved = service.save({ kind: 'custom', name: 'Cereb', baseUrl: 'http://127.0.0.1:8012/v1', protocol: 'openai-chat', apiKey: 'test-key', models: [{ id: 'm', name: 'M', contextMax: 1000 }] }).connections[0];
+  const file = join(directory, 'model-providers.json'), rows = JSON.parse(readFileSync(file, 'utf8'));
+  rows[0].models[0].contextMax = 10_000_000;
+  writeFileSync(file, JSON.stringify(rows).slice(0, 40));
+  assert.equal(service.list().connections[0].models[0].contextMax, 1000, 'half written: the last good copy serves');
+  writeFileSync(file, JSON.stringify(rows));
+  assert.equal(service.withSecrets()[0].models[0].contextMax, 10_000_000);
+  assert.equal(heard.at(-1), 10_000_000, 'the page is told');
+  service.save({ ...service.list().connections[0], apiKey: '', name: 'Renamed' });
+  assert.equal(JSON.parse(readFileSync(file, 'utf8'))[0].models[0].contextMax, 10_000_000);
+  assert.equal(service.resolve({ connectionId: saved.id, modelId: 'm' }).model.contextMax, 10_000_000);
 });

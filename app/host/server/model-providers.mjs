@@ -2,7 +2,7 @@
 import { contextOfRow, modelReadsPictures, modelSupportsReasoning } from './vision-probe.mjs';
 import { connectionReasoningEfforts, connectionReasoningFormat, isQwen4ModelId, QWEN4_LOCAL_EFFORTS, REASONING_FORMATS } from './agent/profile.mjs';
 import { validateChatImages } from './chat-images.mjs';
-import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { makePrivate } from './private-file.mjs';
@@ -106,15 +106,29 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
     if (!Array.isArray(saved)) fail('The model connections file is invalid.');
     connections = saved; makePrivate(file);
   }
-  function list() { return { catalog: PROVIDER_CATALOG, connections: connections.map(publicConnection) }; }
+  // Cereb patch 0111: Cereb writes the served model and its window in this file once its gateway answers, after the host started. Kept in memory,
+  // the old window stayed on screen and the next edit of a connection wrote it back. A file caught half written is read at the next call.
+  const stampOf = () => { try { const s = statSync(file); return `${s.mtimeMs}:${s.size}`; } catch { return ''; } };
+  let stamp = stampOf();
+  function current() {
+    const now = stampOf();
+    if (now && now !== stamp) {
+      try {
+        const saved = JSON.parse(readFileSync(file, 'utf8'));
+        if (Array.isArray(saved)) { connections = saved; stamp = now; changed(list()); }
+      } catch { /* half written: the next call reads it */ }
+    }
+    return connections;
+  }
+  function list() { return { catalog: PROVIDER_CATALOG, connections: current().map(publicConnection) }; }
   function persist(next) {
     const temp = `${file}.${randomUUID()}.tmp`;
     writeFileSync(temp, JSON.stringify(next, null, 2), { mode: 0o600 });
     makePrivate(temp); renameSync(temp, file); makePrivate(file);
-    connections = next; changed(list()); return list();
+    connections = next; stamp = stampOf(); changed(list()); return list();
   }
   function draft(body) {
-    const existing = body.id ? connections.find(c => c.id === body.id) : null;
+    const existing = body.id ? current().find(c => c.id === body.id) : null;
     if (body.id && !existing) fail('This connection no longer exists. Close the editor and try again.');
     const kind = body.kind === 'custom' ? 'custom' : 'provider';
     const catalog = kind === 'provider' ? PROVIDER_CATALOG.find(p => p.id === body.provider) : null;
@@ -145,9 +159,9 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
     if (!connection.models.length) fail('Choose at least one model or add its ID.');
     return persist(connections.some(c => c.id === connection.id) ? connections.map(c => c.id === connection.id ? connection : c) : [...connections, connection]);
   }
-  function remove(id) { return persist(connections.filter(c => c.id !== id)); }
+  function remove(id) { return persist(current().filter(c => c.id !== id)); }
   function resolve(selection) {
-    const connection = connections.find(c => c.id === selection?.connectionId);
+    const connection = current().find(c => c.id === selection?.connectionId);
     const model = connection?.models.find(m => m.id === selection?.modelId);
     if (!connection || !model) fail('This API model is no longer available. Choose another model in the chat picker.');
     return { connection, model };
@@ -295,6 +309,6 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
     onFrame({ type: 'done', ...result }); return result;
   }
   /** Connections WITH their keys, for the host's own agent bridge only; never serialised to a client. */
-  function withSecrets() { return connections.map(c => ({ ...c, models: c.models.map(m => ({ ...m })) })); }
+  function withSecrets() { return current().map(c => ({ ...c, models: c.models.map(m => ({ ...m })) })); }
   return { list, save, remove, discover, resolve, stream, withSecrets };
 }
