@@ -3,7 +3,7 @@ import { useLiveStatus, type StatusFrame } from '../lib/live-status';
 import { gatewayUrl } from '../lib/cereb-remote';
 import { useStore } from '../lib/store';
 import type { ChatMessage } from '../lib/types';
-import { readingOf, STATE_COLOR, stateText } from './CerebState';
+import { readingOf, STATE_COLOR, stateHint, stateText } from './CerebState';
 
 /**
  * Permanent activity chip just above the composer: the turn on the left, the
@@ -18,8 +18,7 @@ import { readingOf, STATE_COLOR, stateText } from './CerebState';
  *   (:8012) answers /api/agent from that agent's own surface files, so a stale
  *   surface reads as closed, never as "hearing" (same rule as the IDLE);
  * - the reply in flight is already in the page store (reasoning, tools, text). Between two turns the
- *   chip says whether Cereb is free, with other people, busy with a bench or a heavy cycle, or in
- *   maintenance (`CerebState`).
+ *   chip says what becomes of a message sent now (`CerebState`).
  *
  * The microphone lights up on speech even while the turn shows "Ecrit": the
  * operator talking is what stops the answer (barge-in), so it must win the eye.
@@ -32,6 +31,7 @@ type Agent = {
     fresh?: boolean;
     cereb?: string;
     cereb_why?: string;
+    cereb_turns?: number;
     cereb_users?: number;
     mic?: { state?: string; rms?: number | null; heard?: string | null };
 };
@@ -148,7 +148,7 @@ export function CerebStatus() {
             style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 6px', flexWrap: 'wrap' }}
             title="État du tour, et du micro de l'agent vocal console quand il l'a ouvert (/api/agent)."
         >
-            <span style={{ ...pill, borderColor: `${color}66` }} role="status">
+            <span style={{ ...pill, borderColor: `${color}66` }} role="status" title={between ? stateHint(between) : undefined}>
                 <span
                     style={{
                         width: 8,
