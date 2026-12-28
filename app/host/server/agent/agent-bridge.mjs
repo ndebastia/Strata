@@ -20,6 +20,7 @@ import { homedir, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { saveCheckpoint, workspaceState } from './update-checkpoint.mjs';
+import { boundaryOf, forkPlan, withBoundary } from './session-fork.mjs';
 import { GatewayClient } from './gateway-client.mjs';
 import { HarnessProcess, resolveHarness, redact, stopStaleAgent, settleStaleAgent } from './harness-runtime.mjs';
 import { StatusReporter } from './status.mjs';
@@ -471,7 +472,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     }
   }
 
-  async function sessionFor(c, cwd, runtime, { vision, onWait = () => {}, signal } = {}) {
+  async function sessionFor(c, cwd, runtime, { vision, origin = null, onWait = () => {}, signal } = {}) {
     let known = sessionMap[c.id];
     // The chat's folder changed: the agent's working folder and sandbox are fixed when its session starts, so the chat gets a new session
     // in the new folder (the earlier conversation is carried into its first message, as for any fresh session).
@@ -482,6 +483,19 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     if (known) {
       if (typeof vision === 'boolean' && known.vision !== vision) { sessionMap[c.id] = { ...known, vision }; persist(); }
       return { sessionId: known.sessionId, fresh: false };
+    }
+    // Cereb patch 0116: a copy of a chat continues the original's session instead of being told a summary of it.
+    const fork = origin && forkPlan(sessionMap[origin.chatId], origin, cwd);
+    if (fork) {
+      try {
+        const copy = await boundedRpc(runtime, 'session/fork', { request: fork.request }, signal);
+        sessionMap[c.id] = { sessionId: copy.sessionId, cwd, ...(typeof vision === 'boolean' ? { vision } : {}), createdAt: new Date().toISOString(), before: fork.before };
+        persist();
+        return { sessionId: copy.sessionId, fresh: false };
+      } catch (e) {
+        signal?.throwIfAborted();
+        log(`agent · the copy of a chat starts without its original's session: ${e.message}`);
+      }
     }
     const created = await createSessionWhenReady(() => boundedRpc(runtime, 'session/create', { request: { cwd } }, signal), { readyMs: sessionReadyMs, retryMs: sessionRetryMs, onWait, cancelled: () => signal?.aborted });
     signal?.throwIfAborted();
@@ -584,7 +598,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     c.wake = watch;
   }
 
-  async function runTurnInner(c, { chatId, message, workspacePath, choice = null, mode = null, history = [], onFrame, requestId = `req-${randomUUID()}`, signal, goal = null, thinking = null, thinkingBudget = 0, images = [], planTask = null, planRun = null, researchTopic = null, adopt = null }) {
+  async function runTurnInner(c, { chatId, message, workspacePath, choice = null, mode = null, history = [], onFrame, requestId = `req-${randomUUID()}`, signal, goal = null, thinking = null, thinkingBudget = 0, images = [], planTask = null, planRun = null, researchTopic = null, adopt = null, origin = null }) {
     // FIX-APP A6: every page that follows this turn is a subscriber: the one that started it and each one that takes it over (a second window on the same chat, a page that reloaded).
     // They all get every frame from the moment they joined; a page that leaves (its connection closed) drops out alone. Before, a page that took the turn over replaced the one
     // that had it, so the other window got nothing but the heartbeat until the turn ended (soak 11-18: the "stuck chats" whose frames had gone to the driver's page check).
@@ -649,7 +663,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     setupSignal.throwIfAborted();
     c.holding = true;   // this chat now works on `runtime`: a restart of the Harness waits for it (busyChats); cleared when its turn exists or the start ends (runTurn)
     const made = await beforeAbort(() => sessionFor(c, workspacePath, runtime, {
-      vision: route.vision,
+      vision: route.vision, origin,
       signal: setupSignal,
       onWait: () => reporter.set({ phase: 'starting', code: 'assistant-starting', text: 'Starting the assistant…' }),
     }), setupSignal);
@@ -941,6 +955,8 @@ ${note.text}`, key: note.key, values: note.values, noteReason: 'cut' });
         // The turn is ours from the user message that carries our request id. Until then an older,
         // detached turn on the same session may still be finishing; its events are not ours.
         if (!turn.live) {
+          const began = boundaryOf(e, requestId);
+          if (began !== null && sessionMap[chatId]?.sessionId === sessionId) { sessionMap[chatId] = withBoundary(sessionMap[chatId], requestId, began); persist(); }
           if (e.type === 'user/message' && e.data?.source?.rpcId === requestId) { turn.live = true; turn.lastActivity = turn.heard = Date.now(); }
           return;
         }

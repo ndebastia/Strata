@@ -2252,6 +2252,13 @@ export function startNewChat() {
   go('chat', session.id);
 }
 
+/** Cereb patch 0116: where a copy that stops at message `at` leaves its original, for the host to fork the assistant's own session there. */
+function originOf(source: Session, at: number): Session['origin'] {
+  const left = source.messages.slice(at + 1).find(m => m.role === 'assistant' && !m.local && !m.requestId?.startsWith('compact-'));
+  if (left) return left.requestId ? { chatId: source.id, before: left.requestId } : undefined;
+  return { chatId: source.id };
+}
+
 /**
  * Forks a conversation at a message, leaving the original untouched.
  *
@@ -2280,6 +2287,8 @@ export function branchFrom(messageId: string, customTitle?: string): string | nu
     tokensIn: 0,
     tokensOut: source.messages.slice(0, at + 1).reduce((n, m) => n + (m.tokens ?? 0), 0),
     statsAvailable: false,
+    // A copy that ends on a question has no turn to cut at; Ask again and Edit take the question out themselves (rewindTo).
+    origin: source.messages[at].role === 'assistant' ? originOf(source, at) : undefined,
   };
   const sessions = [branch, ...state.sessions];
   persistSessions(sessions);
@@ -2321,7 +2330,7 @@ export function rewindTo(messageId: string): string | null {
   const prompt = source.messages[at].content;
   const branchId = branchFrom(messageId);
   if (!branchId) return null;
-  patchSession(branchId, s => ({ ...s, messages: s.messages.slice(0, -1), tokensIn: 0, tokensOut: s.messages.slice(0, -1).reduce((n, m) => n + (m.tokens ?? 0), 0) }));
+  patchSession(branchId, s => ({ ...s, origin: originOf(source, at), messages: s.messages.slice(0, -1), tokensIn: 0, tokensOut: s.messages.slice(0, -1).reduce((n, m) => n + (m.tokens ?? 0), 0) }));
   sessionStorage.setItem(`strata.chat-draft.${branchId}`, prompt);
   return prompt;
 }
@@ -2501,6 +2510,8 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
 
      The context meter was reading the same empty array, which is why it sat at
      ~350 tokens however long the conversation grew. */
+  const origin = reattach ? undefined : state.sessions.find(s => s.id === sessionId)?.origin;
+  if (origin) patchSession(sessionId, s => ({ ...s, origin: undefined }));   // said once: from its first message on, the copy has its own session
   const prior = (state.sessions.find((s) => s.id === sessionId)?.messages ?? [])
     .filter(m => !m.timeSkipId && !m.local)
     .filter((m) => m.role === 'user' || m.role === 'assistant')
@@ -2563,6 +2574,7 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
       reattach ? { sessionId, ...(options.requestId ? { requestId: options.requestId } : {}) } : {
         sessionId,
         ...(planStart ? { planId: planStart } : {}),
+        ...(origin ? { origin } : {}),
         ...(resume ? { goalAction: 'resume' } : planStart ? {} : { message: options.shown ? body : body }),
         history:await (async()=>{
           /* A picture the browser no longer has (storage cleared, another browser) is left out and named; it used to stop every later message of the chat (GUI-TUI 0.2.17). */

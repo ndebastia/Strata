@@ -509,6 +509,8 @@ export interface Session {
   closedPreviews?: string[];
   showcaseAgentStates?: boolean;
   preferences?: { access?: 'read' | 'write' | 'full'; thinking?: string; thinkingBudget?: number; mode?: ChatMode; useTools?:boolean; /** false: plain conversation, no tools of any kind. */ agent?: boolean; /** This chat's API model; absent or null means the local model. */ remoteModel?: RemoteModelSelection | null };
+  /** Cereb patch 0116: a copy not asked anything yet; the chat it came from, and the first turn it leaves out (none: it keeps them all). */
+  origin?: { chatId: string; before?: string };
   /** A branch does not have retained per-turn input usage. */
   statsAvailable?: boolean;
   id: string;

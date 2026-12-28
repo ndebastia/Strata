@@ -155,3 +155,20 @@ test('Ask again for a normal reply still sends the question in a branch', async 
   assert.equal(host.streams[0].body.message, 'Fix the bug in main.c');
   assert.equal(host.folders[state.activeSession], 'C:/projects/app');
 });
+
+test('Cereb 0116: a copy names the turn it stops before, once, so the host forks the session there', async () => {
+  const { store, host } = await load();
+  const chat = chatWithTurn(store, host, null);
+  chat.messages[1].requestId = 'req-1';
+  chat.messages.push({ id: 'm-sum', role: 'user', content: '/compact' }, { id: 'm-sum-a', role: 'assistant', content: 'Summarized.', requestId: 'compact-1' },
+    { id: 'm-user2', role: 'user', content: 'And the tests?' }, { id: 'm-bot2', role: 'assistant', content: 'They pass.', requestId: 'req-2' });
+  const originOf = id => store.getState().sessions.find(s => s.id === id).origin;
+  assert.deepEqual(originOf(store.branchFrom('m-bot')), { chatId: chat.id, before: 'req-2' }, 'a summary in between is no turn of its own');
+  store.selectSession(chat.id);
+  assert.deepEqual(originOf(store.branchFrom('m-bot2')), { chatId: chat.id }, 'nothing left out');
+  store.selectSession(chat.id);
+  store.rewindTo('m-user2');
+  assert.deepEqual(originOf(store.getState().activeSession), { chatId: chat.id, before: 'req-2' });
+  store.selectSession(chat.id);
+  assert.equal(originOf(store.branchFrom('m-user')), undefined, 'a copy that ends on a question is told its past as before');
+});
