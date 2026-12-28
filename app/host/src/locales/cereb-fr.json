@@ -145,5 +145,6 @@
  "cereb147": "Chargement du modèle en mémoire",
  "cereb148": "Relecture du code…",
  "cereb149": "Réflexion auto",
- "cereb150": "« {0} » dépasse {1} Mo : il n'a pas été joint."
+ "cereb150": "« {0} » dépasse {1} Mo : il n'a pas été joint.",
+ "cereb151": "Les anciens messages ont été résumés pour faire de la place. La conversation comptait {0} jetons et en compte maintenant {1}."
 }

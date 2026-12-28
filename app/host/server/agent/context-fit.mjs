@@ -58,6 +58,10 @@ export async function countTokens({ baseUrl, key = '', model = '', text, fetchIm
   } catch { return null; }
 }
 
+/** Cereb patch 0112: the same news in tokens, for a window of millions (its translations are in the cereb catalogs). */
+export const SUMMARIZED_TOKENS = 'Older messages were summarized to make room. The chat held {0} tokens and now holds {1}.';
+export const shortTokens = n => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+
 /** The plain sentences (also in the interface catalog in all nine languages). `{0}` slots are filled by the page. */
 export const FIT_TEXT = Object.freeze({
   tooLarge: 'This message is about {0} tokens long, and this model can read about {1} at a time. It is too large to send as it is.',

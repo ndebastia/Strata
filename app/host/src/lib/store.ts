@@ -2757,6 +2757,8 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
             ttftMs: typeof frame.ttftMs === 'number' ? frame.ttftMs : undefined,
             inputTokens: typeof frame.tokensIn === 'number' ? frame.tokensIn : undefined,
             contextUsed: typeof frame.contextTokens === 'number' ? frame.contextTokens : undefined,
+            // Cereb patch 0112: after /compact nothing is folded beside what is left, and the older breakdown no longer holds.
+            ...(typeof frame.contextFolded === 'number' ? { contextFolded: frame.contextFolded, contextParts: undefined } : {}),
             usageSource: frame.usageSource === 'reported' || frame.usageSource === 'demo' ? frame.usageSource : 'unavailable',
             tps: typeof frame.tps === 'number' ? frame.tps : m.tps,
             promptTps: typeof frame.promptTps === 'number' ? frame.promptTps : m.promptTps,

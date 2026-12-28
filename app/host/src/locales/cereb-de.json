@@ -145,5 +145,6 @@
  "cereb147": "Modell wird in den Speicher geladen",
  "cereb148": "Code wird erneut gelesen…",
  "cereb149": "Denken: auto",
- "cereb150": "„{0}“ ist größer als {1} MB und wurde nicht hinzugefügt."
+ "cereb150": "„{0}“ ist größer als {1} MB und wurde nicht hinzugefügt.",
+ "cereb151": "Ältere Nachrichten wurden zusammengefasst, um Platz zu schaffen. Der Chat hatte {0} Token und hat jetzt {1}."
 }

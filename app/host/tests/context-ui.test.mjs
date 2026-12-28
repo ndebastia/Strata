@@ -101,6 +101,16 @@ test('the context meter follows the turn that is running: a tool step does not r
   assert.equal(chatMetrics(session([earlier, done]), null, 65536).used, 43090, 'when the turn has ended its final figure stands');
 });
 
+test('Cereb 0112: after /compact the meter falls at once, and the older breakdown goes with what it measured', () => {
+  const parts = { fenetre: 131072, lu: 82000 };
+  const long = reply({ id: 'a', remoteModel: true, inputTokens: 82000, tokens: 20, contextUsed: 82020, contextFolded: 1_100_000, contextParts: parts, contextMax: 10_000_000 });
+  const before = chatMetrics(session([long]), null, 10_000_000);
+  assert.equal(before.used, 1_182_020); assert.equal(before.parts, parts);
+  const summed = reply({ id: 'b', remoteModel: false, contextUsed: 25_000, contextFolded: 0 });
+  const after = chatMetrics(session([long, summed]), null, 10_000_000);
+  assert.equal(after.used, 25_000); assert.equal(after.parts, null); assert.equal(after.max, 10_000_000);
+});
+
 test('every sentence about the context is in the catalog in all nine languages, with the same slots', () => {
   const langs = ['en', 'zh', 'ja', 'de', 'es', 'ru', 'pt', 'ko', 'fr', 'he'];
   const catalogs = Object.fromEntries(langs.map(l => [l, JSON.parse(read(`../src/locales/${l}.json`))]));

@@ -145,5 +145,6 @@
  "cereb147": "Loading model into memory",
  "cereb148": "Reading the code again…",
  "cereb149": "Auto reasoning",
- "cereb150": "“{0}” is over {1} MB: it was not added."
+ "cereb150": "“{0}” is over {1} MB: it was not added.",
+ "cereb151": "Older messages were summarized to make room. The chat held {0} tokens and now holds {1}."
 }

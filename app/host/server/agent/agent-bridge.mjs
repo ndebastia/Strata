@@ -54,7 +54,7 @@ export const MAX_RECOVERY_PROMPTS = 2;
 export const WOKEN_KEPT = 8;
 import { buildAnswer, parseQuestions } from './user-questions.mjs';
 import { resumeText } from './cereb-paragraphs.mjs';
-import { BASE_TOKENS, COUNT_ABOVE_CHARS, FIT_TEXT, countTokens, decideFit, fill, grouped } from './context-fit.mjs';
+import { BASE_TOKENS, COUNT_ABOVE_CHARS, FIT_TEXT, SUMMARIZED_TOKENS, countTokens, decideFit, fill, grouped, shortTokens } from './context-fit.mjs';
 import { PlanStore, planPrompt, parsePlan, parsePoints, stepObjective, stepLine, firstSentence, stepSummary, planAsPrompt, editedSteps, planView, researchPrompt, researchWritePrompt, RESEARCH_NUDGE, parseSources } from './plan.mjs';
 
 /**
@@ -1627,12 +1627,12 @@ ${note.text}
   // -- /plan -----------------------------------------------------------------------------------------------
 
   /** A short answer in the chat that the page translates (the sentence is in the interface catalog, "values" fill its slots). */
-  function sayKey(options, template, values = []) {
+  function sayKey(options, template, values = [], left = {}) {
     const { onFrame } = options;
     onFrame({ type: 'queued', requestId: 'compact-' + randomUUID() });
     onFrame({ type: 'start', model: '', contextMax: 0, demo: false, remoteModel: false, agent: true, mode: modeOf(options.mode), skills: [] });
     onFrame({ type: 'delta', text: fill(template, values), key: template, values });
-    onFrame({ type: 'done', finishReason: 'stop', tokensIn: null, tokensOut: null, usageSource: 'unavailable', durationMs: 0 });
+    onFrame({ type: 'done', finishReason: 'stop', tokensIn: null, tokensOut: null, usageSource: 'unavailable', durationMs: 0, ...left });
     return { compact: true };
   }
 
@@ -2035,8 +2035,10 @@ ${note.text}
     const w = after?.window || before?.window || window || 0;
     const pct = v => Math.max(0, Math.min(100, Math.round(100 * v.tokens / w)));
     const known = w > 0 && before && after;
-    const template = known ? FIT_TEXT.summarized : FIT_TEXT.summarizedShort;
-    const values = known ? [pct(before), pct(after)] : [];
+    // Cereb patch 0112: in a window of millions the two percentages say nothing (8% then 0%); the tokens do.
+    const wide = known && pct(before) < 10;
+    const template = wide ? SUMMARIZED_TOKENS : known ? FIT_TEXT.summarized : FIT_TEXT.summarizedShort;
+    const values = wide ? [shortTokens(before.tokens), shortTokens(after.tokens)] : known ? [pct(before), pct(after)] : [];
     return { type: 'delta', own: true, text: '\n\n' + fill(template, values), key: template, values, noteReason: 'compacted' };
   }
 
@@ -2044,7 +2046,7 @@ ${note.text}
   async function compactCommand(options) {
     const { chatId, choice, signal } = options;
     const c = chat(chatId);
-    const say = (template, values = []) => sayKey(options, template, values);
+    const say = (template, values = [], left = {}) => sayKey(options, template, values, left);
     if (c.turn || c.starting) return say(FIT_TEXT.compactBusy);
     const known = sessionMap[chatId]?.sessionId;
     if (!known) return say(FIT_TEXT.noChatYet);
@@ -2060,7 +2062,7 @@ ${note.text}
     finally { c.holding = false; notifyIdle(); if (watched && !c.turn && !c.starting && rt === runtime && !c.wake) armWake(c, runtime, known); }
     if (done.ok) {
       const note = summarizedNote(done.before, done.after, 0);
-      return say(note.key, note.values);
+      return say(note.key, note.values, done.after ? { contextTokens: done.after.tokens, contextFolded: 0 } : {});
     }
     if (done.reason === 'busy') return say(FIT_TEXT.compactBusy);
     if (done.reason === 'nothing') {

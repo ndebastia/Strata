@@ -145,5 +145,6 @@
  "cereb147": "Cargando el modelo en la memoria",
  "cereb148": "Releyendo el código…",
  "cereb149": "Razonamiento auto",
- "cereb150": "«{0}» supera los {1} MB: no se ha añadido."
+ "cereb150": "«{0}» supera los {1} MB: no se ha añadido.",
+ "cereb151": "Los mensajes antiguos se resumieron para hacer sitio. El chat tenía {0} tokens y ahora tiene {1}."
 }

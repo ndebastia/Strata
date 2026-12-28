@@ -501,6 +501,8 @@ test('/compact summarises the older messages with the real figures, and says so 
   const [was, now] = said.values;
   assert.ok(was > now && now > 0 && was <= 100, `the chat was ${was}% full and is now ${now}%`);
   assert.equal(done.at(-1).type, 'done');
+  assert.equal(Math.round(100 * done.at(-1).contextTokens / 32768), now, 'the meter gets what is left (Cereb 0112)');
+  assert.equal(done.at(-1).contextFolded, 0);
   assert.ok(worker.requests.some(r => r.summary));
   const again = await run('/compact');
   assert.ok([FIT_TEXT.nothingToSummarize, FIT_TEXT.nothingFull, FIT_TEXT.summarized].includes(again.find(f => f.type === 'delta').key), 'a second /compact is answered in plain words');

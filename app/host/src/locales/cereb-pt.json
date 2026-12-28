@@ -145,5 +145,6 @@
  "cereb147": "Carregando o modelo na memória",
  "cereb148": "Relendo o código…",
  "cereb149": "Raciocínio automático",
- "cereb150": "“{0}” passa de {1} MB: não foi adicionado."
+ "cereb150": "“{0}” passa de {1} MB: não foi adicionado.",
+ "cereb151": "As mensagens antigas foram resumidas para abrir espaço. A conversa tinha {0} tokens e agora tem {1}."
 }
