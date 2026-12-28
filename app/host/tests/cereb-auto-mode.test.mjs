@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { autoDecision, autoShell, AUTO_PRESET } from '../server/agent/plugins/strata-gate.mjs';
-import { MODE_PRESETS } from '../server/agent/profile.mjs';
+import { cerebKept, MODE_PRESETS } from '../server/agent/profile.mjs';
 
 // The person's own lists (read-only tools, "always allow") would decide some calls: none here.
 process.env.STRATA_READ_ONLY_TOOLS = join(tmpdir(), 'cereb-auto-mode-none.json');
@@ -52,6 +52,31 @@ test('what looks risky asks: outside the folder, protected places, deleting, ins
   asks('mcp__browser__browser_click', { element: 'Acheter' });
   asks('mcp__browser__browser_type', { element: 'carte', text: '4111' });
   asks('mcp__github__delete_repository', { repo: 'x' });
+});
+
+test('patch 0096: the project\'s own Python runs unasked, and a data folder above the chat\'s folder is no protected place', () => {
+  const kept = ['c:/sources/cereb/data'];
+  const at = (cwd, name, args) => autoDecision({ name, arguments: args }, [], cwd, kept)?.kind ?? 'runs';
+  const project = 'D:\\data\\projets\\site', copy = 'C:\\sources\\cereb\\data\\essais\\a1';
+  for (const cwd of [project, copy]) {
+    assert.equal(at(cwd, 'write', { file_path: `${cwd}\\src\\app.py` }), 'runs');
+    assert.equal(at(cwd, 'edit', { file_path: 'src/app.py' }), 'runs');
+    for (const command of ['.venv/Scripts/python.exe -m pytest -q', '.\\.venv\\Scripts\\python.exe -m pytest', `& "${cwd}\\.venv\\Scripts\\python.exe" -m pytest tests`,
+      `cd ${cwd}; .venv\\Scripts\\python -c "print(1)"`, '.venv-stack/bin/python3.13 outil.py'])
+      assert.equal(at(cwd, 'pwsh', { command }), 'runs', command);
+    // What is protected inside the folder, and everything outside it, still asks.
+    for (const file of ['data/base.db', '.git/config', '.venv/Lib/x.py', '.env', '../autre/x.py']) assert.equal(at(cwd, 'write', { file_path: file }), 'ask', file);
+    for (const command of ['.venv/Scripts/python.exe -m pip install requests', '.venv/Scripts/pip.exe list > x', 'copy x.py .venv/Lib/x.py', 'copy .venv/Scripts/python.exe x',
+      'C:/autre/.venv/Scripts/python.exe x.py', 'python x.py > data/base.db', `python x.py ${cwd}\\..\\voisin\\data\\x`, '.venv/Scripts/python.exe x.py; Remove-Item y'])
+      assert.equal(at(cwd, 'pwsh', { command }), 'ask', command);
+  }
+  // Cereb's own data keeps its questions, whatever folder the chat was opened in.
+  for (const cwd of ['C:\\sources\\cereb\\data', 'C:\\sources\\cereb\\data\\people\\x', 'C:\\sources\\cereb\\data\\essais'])
+    assert.equal(at(cwd, 'write', { file_path: `${cwd}\\x.db` }), 'ask', cwd);
+  assert.equal(at('C:\\sources\\cereb', 'write', { file_path: 'data/cereb.db' }), 'ask');
+  assert.equal(at(copy, 'write', { file_path: 'C:/sources/cereb/data/cereb.db' }), 'ask');
+  assert.ok(cerebKept({ CEREB_ROOT: 'C:/sources/cereb' }).kept.includes('c:/sources/cereb/data'));
+  assert.deepEqual(cerebKept({}), {});
 });
 
 test('a command is ordinary work only without a risky word, an escape upward, or a path outside the folders', () => {

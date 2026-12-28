@@ -604,17 +604,32 @@ export const AUTO_PROTECTED = /(^|[\/\s"'=])(\.git|data|\.venv[^\/\s"']*|node_mo
 const AUTO_CEREB_SERVERS = ['mcp__cereb__', 'mcp__custom-cereb__'];
 /** The browser looking or moving: no click, no typing, no upload, no script. */
 const AUTO_BROWSER_MOVING = new Set(['browser_navigate', 'browser_navigate_back', 'browser_tabs', 'browser_resize']);
+/**
+ * Cereb patch 0096: a `data` folder ABOVE the chat's own is where the person put the project, not a place to protect (183 questions in 333
+ * calls of thirteen chats, 2026-12-28). Its name is masked in that prefix only; `kept`, Cereb's own data, stays protected, trial copies aside.
+ */
+function inChatFolder(form, cwd, kept) {
+  const here = pathForm(cwd).replace(/(.)\/+$/, '$1');
+  const own = kept.some(k => (here === k || here.startsWith(`${k}/`)) && !here.startsWith(`${k}/essais/`));
+  return here && !own ? form.replaceAll(here, here.replace(/\/data(?=\/|$)/g, '/_')) : form;
+}
+/** Cereb patch 0096: the project's own Python at the head of a command is the `python` that already runs unasked, not a write to the virtualenv. */
+function plainPython(form, cwd) {
+  const here = pathForm(cwd).replace(/(.)\/+$/, '$1');
+  return form.replace(/(^|[;|&(]\s*)(["']?)([^\s"';|&()]*?)\.venv[^\/\s"']*\/(?:scripts|bin)\/python[\d.]*(?:\.exe)?\2(?=\s|$)/g,
+    (all, head, _quote, folder) => ['', './', `${here}/`].includes(folder) ? `${head}python` : all);
+}
 /** Whether `target` is inside the chat's folder or a project folder, and not a protected place. */
-function autoPlace(target, forms, cwd) {
+function autoPlace(target, forms, cwd, kept) {
   const here = cwd ? [pathForm(cwd).replace(/(.)\/+$/, '$1')] : [];
-  return !AUTO_PROTECTED.test(pathForm(target)) && insideFolders(String(target), [...forms, ...here], cwd);
+  return !AUTO_PROTECTED.test(inChatFolder(pathForm(target), cwd, kept)) && insideFolders(String(target), [...forms, ...here], cwd);
 }
 /** Whether a shell command that may change things is ordinary work: no risky word, no escape upward, every absolute path inside the folders. */
-export function autoShell(command, forms = [], cwd = '') {
+export function autoShell(command, forms = [], cwd = '', kept = []) {
   const text = String(command ?? '');
   if (!text.trim() || text.length > 2000) return false;
-  const form = pathForm(text);
-  if (AUTO_SHELL_RISK.test(text) || AUTO_PROTECTED.test(form) || /(^|[\s"'\/=])\.\.\//.test(form)) return false;
+  const form = plainPython(pathForm(text), cwd);
+  if (AUTO_SHELL_RISK.test(text) || AUTO_PROTECTED.test(inChatFolder(form, cwd, kept)) || /(^|[\s"'\/=])\.\.\//.test(form)) return false;
   const here = cwd ? [pathForm(cwd).replace(/(.)\/+$/, '$1')] : [];
   return form.split(/[\s"'`=,;|&()<>]+/).filter(word => ABSOLUTE.test(word)).every(word => insideFolders(word, [...forms, ...here], cwd));
 }
@@ -622,17 +637,17 @@ export function autoShell(command, forms = [], cwd = '') {
  * Cereb patch 0057: the decision for one call in Auto, or null when it runs unasked (the operator, 2026-12-21, after Claude's Auto:
  * "works on its own and pauses to ask if something seems dangerous"). Anything not named here falls back to Manual's rule.
  */
-export function autoDecision(exec, forms = [], cwd = '') {
+export function autoDecision(exec, forms = [], cwd = '', kept = []) {
   const tool = String(exec.name ?? '');
   const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
   if (WEB_TOOLS.has(tool) || tool === 'job_kill') return null;
   if (tool === 'write' || tool === 'edit') {
     const target = args.file_path ?? args.path;
-    if (target != null && autoPlace(String(target), forms, cwd)) return null;
+    if (target != null && autoPlace(String(target), forms, cwd, kept)) return null;
     return { kind: 'ask', reason: `Change a file outside this chat's folder, or a protected one: ${clip(target, 200)}` };
   }
   if (SHELL_TOOLS.has(tool)) {
-    if (isReadOnlyShell(args.command) || autoShell(args.command, forms, cwd)) return null;
+    if (isReadOnlyShell(args.command) || autoShell(args.command, forms, cwd, kept)) return null;
     return { kind: 'ask', reason: `Run a command that looks risky: ${args.description ? clip(args.description, 160) : clip(args.command, 160)}` };
   }
   if (AUTO_CEREB_SERVERS.some(prefix => tool.startsWith(prefix)) || tool.startsWith(COMMANDS_SERVER)) return null;
@@ -713,7 +728,7 @@ export function apply(ctx, config = {}) {
     if (preset === CEREB_PRESET) return cerebDecision(exec, cerebProjects(), agent.session.header?.cwd, config.sandbox) ?? next();
     if (preset !== MANUAL_PRESET && preset !== AUTO_PRESET) return next();
     // Cereb patch 0057: Auto lets through what autoDecision finds ordinary; what looks risky gets Manual's question.
-    if (preset === AUTO_PRESET && !autoDecision(exec, cerebProjects(), agent.session.header?.cwd ?? '')) return next();
+    if (preset === AUTO_PRESET && !autoDecision(exec, cerebProjects(), agent.session.header?.cwd ?? '', config.kept ?? [])) return next();
     const gate = String(exec.name ?? '') === String(config.sandbox?.tool ?? '')
         ? null
         : manualDecision(exec, { provider: web.provider });

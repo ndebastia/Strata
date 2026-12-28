@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { standardPreset } from './preset.mjs';
 import { validMcpName } from '../mcp-names.mjs';
+import { blockedForms } from './blocked-folders.mjs';
 import { BUDGETS, isPrivateHost } from './llm-shape.mjs';
 import { DDG_PROVIDER_ID } from '../web-search-ddg.mjs';
 
@@ -564,7 +565,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     { id: 'subagent', config: { maxActiveSubagents: slots > 0 ? Math.max(slots, MIN_LOCAL_HELPERS) : DEFAULT_API_HELPERS } },
     // Manual asks before a change runs, so the person sees one Approve/Deny card and nothing has happened yet.
     // Its web question names the search service the person chose (a keyed one only when its key is saved), and the person's switch skips the question.
-    ...(gate ? [{ insert: [{ id: 'strata-gate', name: GATE_PLUGIN, config: { web: { provider: SEARCH_NAMES[keyed ?? 'builtin'], skipAsk: tools.webWithoutAsking === true }, blocked: tools.blockedFolders ?? [], ...cerebSandbox(mcp) } }] }] : []),
+    ...(gate ? [{ insert: [{ id: 'strata-gate', name: GATE_PLUGIN, config: { web: { provider: SEARCH_NAMES[keyed ?? 'builtin'], skipAsk: tools.webWithoutAsking === true }, blocked: tools.blockedFolders ?? [], ...cerebSandbox(mcp), ...cerebKept() } }] }] : []),
     // Compaction decides from what the model server measured, and its summary requests always fit the window (plugins/strata-context.mjs).
     { insert: [{ id: 'strata-context', name: CONTEXT_PLUGIN, config: contextOptimizer?.enabled ? { contextOptimizer } : {} }] },
     ...(workingMemory ? [{ insert: [
@@ -607,6 +608,11 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
 export function cerebSandbox(rows) {
   const row = rows.find(r => /(^|-)cereb$/.test(String(r.config?.serverName ?? '')));
   return row ? { sandbox: { tool: `mcp__${row.config.serverName}__run_shell` } } : {};
+}
+
+/** Cereb (patch 0096): Cereb's own data, which Auto never changes unasked even in a chat opened there. */
+export function cerebKept(env = process.env) {
+  return env.CEREB_ROOT ? { kept: blockedForms([join(env.CEREB_ROOT, 'data')], { short: () => null })[0].forms } : {};
 }
 
 export function routeFor(profile, choice) {
