@@ -1692,29 +1692,28 @@ export function PeopleRow() {
                 <span style={dim}>{people.length} proche(s) inscrit(s), {people.filter((person) => person.instance !== 'fermee').length} admis</span>
             </div>
             {people.length ? (
-                <table className="st-table" style={{ fontSize: 12 }}>
-                    <thead><tr><th>proche</th><th>état</th><th>instance</th><th>tours</th><th>dernière visite</th><th>clés d'identité</th><th /></tr></thead>
-                    <tbody>
-                        {people.map((person) => {
-                            const opened = person.instance !== 'fermee';
-                            const step = txt(person.step);
-                            const [label, tone] = INSTANCE_TEXT[txt(person.instance)] ?? ['inconnue', 'plain'];
-                            return <tr key={txt(person.slug)}>
-                                <td title={asArr<string>(person.emails).join(', ')}>{txt(person.name) || txt(person.slug)}</td>
-                                <td>{person.active ? 'actif' : 'désactivé'}</td>
-                                <td>{step ? <span style={dim}>{STEP_TEXT[step] ?? step}</span> : <Pill tone={tone} dot>{label}</Pill>}</td>
-                                <td style={mono}>{txt(person.turns ?? 0)}</td>
-                                <td style={mono}>{num(person.last_seen) ? timeOfDay(person.last_seen) : 'jamais'}</td>
-                                <td style={mono}>{txt(person.identity_keys ?? 0)}</td>
-                                <td>
-                                    <ActionButton label={opened ? 'fermer' : 'ouvrir'} busy={busy || (step !== '' && step !== 'echec')}
-                                        tip={opened ? 'Couper son accès tout de suite ; sa mémoire est gardée' : 'Démarrer son instance (environ 20 s), puis le laisser entrer par l\'adresse publique'}
-                                        onClick={() => act(opened ? 'fermeture demandée' : 'ouverture demandée', '/api/people/instance', { slug: txt(person.slug), open: !opened })} />
-                                </td>
-                            </tr>;
-                        })}
-                    </tbody>
-                </table>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    {people.map((person) => {
+                        const opened = person.instance !== 'fermee';
+                        const step = txt(person.step);
+                        const [label, tone] = INSTANCE_TEXT[txt(person.instance)] ?? ['inconnue', 'plain'];
+                        const seen = num(person.last_seen) ? `dernière visite ${timeOfDay(person.last_seen)}` : 'jamais venu';
+                        return (
+                            <div key={txt(person.slug)} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '8px 0', borderTop: '1px solid var(--border)' }}>
+                                <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                                    <div title={asArr<string>(person.emails).join(', ')}>{txt(person.name) || txt(person.slug)}</div>
+                                    <div style={dim}>
+                                        {[person.active ? '' : 'désactivé', `${num(person.turns) ?? 0} tour(s)`, seen, `${num(person.identity_keys) ?? 0} ligne(s) d’identité`].filter(Boolean).join(' · ')}
+                                    </div>
+                                </div>
+                                {step ? <span style={dim}>{STEP_TEXT[step] ?? step}</span> : <Pill tone={tone} dot>{label}</Pill>}
+                                <ActionButton label={opened ? 'fermer' : 'ouvrir'} busy={busy || (step !== '' && step !== 'echec')}
+                                    tip={opened ? 'Couper son accès tout de suite ; sa mémoire est gardée' : 'Démarrer son instance (environ 20 s), puis le laisser entrer par l\'adresse publique'}
+                                    onClick={() => act(opened ? 'fermeture demandée' : 'ouverture demandée', '/api/people/instance', { slug: txt(person.slug), open: !opened })} />
+                            </div>
+                        );
+                    })}
+                </div>
             ) : null}
             <Notice text={notice} />
             <div style={dim}>
