@@ -23,6 +23,8 @@ import { manualDecision, planDecision } from '../server/agent/plugins/strata-gat
 import { createDuckDuckGoSearch, looksBlocked, parseHtmlResults, parseLiteResults, realUrl, BLOCKED_MESSAGE } from '../server/web-search-ddg.mjs';
 import { createExaSearch, createPerplexitySearch } from '../server/web-search-keyed.mjs';
 
+// Cereb (patch 0106): the gate is judged by its own rules, not by what the person of this machine always allows.
+for (const name of ['STRATA_GATE_APPROVALS', 'STRATA_READ_ONLY_TOOLS']) process.env[name] ??= join(tmpdir(), 'strata-no-such-policy.json');
 const HARNESS = process.env.STRATA_HARNESS_DIR;
 const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'STRATA_HARNESS_DIR is not set to a built Harness' : false;
 const tmp = () => mkdtempSync(join(tmpdir(), 'strata-tools-set-'));
@@ -347,6 +349,11 @@ test('real Harness: switching a tool off in Settings takes it away from the next
   const after = r.offered();
   assert.ok(!after.includes('web_search') && !after.includes('subagent') && !after.includes('job_list'), 'the three groups are gone');
   assert.ok(after.includes('web_fetch') && after.includes('read') && after.includes('pwsh') !== after.includes('bash'), 'the rest stays');
+});
+
+test('Cereb (patch 0106): a read may ask for more than 2000 lines; the bytes of one read still bound it', () => {
+  const files = standardPreset().plugins.find(p => p.id === 'tool-fs');
+  assert.deepEqual(files.config, { readLimit: 20000 });
 });
 
 // ------------------------------------------------------------------------------------------------------------ browser

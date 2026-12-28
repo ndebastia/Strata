@@ -84,7 +84,8 @@ export function standardPreset({ platform = process.platform, search = false, fe
     windows
       ? { id: 'tool-pwsh', name: '@deepseek-ai/dsh-tool-pwsh' }
       : { id: 'tool-bash', name: '@deepseek-ai/dsh-tool-bash' },
-    { id: 'tool-fs', name: '@deepseek-ai/dsh-tool-fs' },
+    // Cereb (patch 0106): a longer range is read up to the 50 KB one read gives, then continued; the default of 2000 lines refused it.
+    { id: 'tool-fs', name: '@deepseek-ai/dsh-tool-fs', config: { readLimit: 20000 } },
     { id: 'tool-fs-search', name: '@deepseek-ai/dsh-tool-fs-search', config: { sampleOverCapGlobResults: false } },
     { id: 'tool-jobs', name: '@deepseek-ai/dsh-tool-jobs' },
     // The skills of the Skills page, written out as folders the Harness scans (and watches: a skill saved in the app is there at once).
