@@ -68,6 +68,8 @@ async function read(): Promise<void> {
 }
 
 const reload = (): void => { void read(); };
+// A page left hidden kept its last words, a bench long over among them, until the next reading (patch 0133).
+const seenAgain = (): void => { if (document.visibilityState !== 'hidden') reload(); };
 
 export function useService(): { state: ServiceState | null; now: number; reload: () => void } {
   const [, redraw] = useState(0);
@@ -75,8 +77,11 @@ export function useService(): { state: ServiceState | null; now: number; reload:
     if (nobody || isDaily()) return undefined;
     const draw = () => redraw(n => n + 1);
     drawn.add(draw);
-    if (drawn.size === 1) void read();
-    return () => { drawn.delete(draw); if (!drawn.size) window.clearTimeout(timer); };
+    if (drawn.size === 1) { void read(); document.addEventListener('visibilitychange', seenAgain); }
+    return () => {
+      drawn.delete(draw);
+      if (!drawn.size) { window.clearTimeout(timer); document.removeEventListener('visibilitychange', seenAgain); }
+    };
   }, []);
   return { state: shared, now: readAt, reload };
 }

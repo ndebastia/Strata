@@ -83,7 +83,7 @@ export function CerebScreen() {
         : (
             <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <Pill tone={TONE_PILL[status.tone]} dot>{status.text}</Pill>
-                {status.details.length ? <span className="muted">{status.details.join(' · ')}</span> : null}
+                {status.details.length ? <span className="muted" title={status.details.join('\n')}>{status.details.join(' · ')}</span> : null}
             </span>
         );
 

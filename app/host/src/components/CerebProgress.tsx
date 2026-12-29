@@ -6,6 +6,12 @@ import { isDaily } from '../lib/cereb-remote';
 import { pShown } from '../lib/cereb-stats';
 import { CerebBenchesSection, CerebLearningSection, CerebMechanismsSection } from './CerebAdmin';
 
+/** "2026-12-25 20:32:23", as the report writes it, in the words of the page. */
+const measuredAt = (when: unknown): string => {
+    const at = new Date(txt(when).replace(' ', 'T'));
+    return Number.isNaN(at.getTime()) ? txt(when) || 'date inconnue' : at.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+};
+
 /**
  * Cereb (patch 0004), view "Progrès": does Cereb improve? The five questions of the last
  * comparable cell and the progression bench are open; the strategy bank stays closed. On the
@@ -117,7 +123,7 @@ function ProgressionCurve({ view }: { view: Json | null }) {
                     return <span key={key} style={{ ...dim, fontSize: 12 }}><span style={{ color: tone }}>●</span> {label} {num(arm.rate) !== null ? `${Math.round((num(arm.rate) ?? 0) * 100)} % (${txt(arm.eval_correct)}/${txt(arm.eval_n)})` : '—'}</span>;
                 })}
                 <span style={{ flex: 1 }} />
-                <span style={{ ...dim, fontSize: 12 }}>{txt(view.protocol)} · graine {txt(view.seed)} · ×{txt(view.repeat)} · {asArr<string>(view.families).join(', ')}</span>
+                <span style={{ ...dim, fontSize: 12 }}>{txt(view.protocol)} · graine {txt(view.seed)} · ×{txt(view.repeat)} · {asArr<string>(view.families).map(frText).join(', ')}</span>
             </div>
             {epochs.length ? (
                 <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="justesse d'évaluation par époque, apprenant et gelé" style={{ width: '100%', maxWidth: width, height: 'auto' }}>
@@ -196,13 +202,16 @@ function EvalVerdicts({ reload = 0 }: { reload?: number }) {
                 );
             })}
             <div style={{ ...dim, fontSize: 12 }} title={txt(evaluation.verdict)}>
-                Cereb {txt(cell.cereb_version) || '?'}, mesuré le {txt(evaluation.when) || 'date inconnue'}
+                Cereb {txt(cell.cereb_version) || '?'}, mesuré le {measuredAt(evaluation.when)}
                 {' · '}{evaluation.publishable === true ? 'publiable' : 'non publiable (campagne incomplète ou arbre modifié)'}
                 {isDaily() ? '' : ' · instruments et grille : section Bancs et évaluation ci-dessous'}
             </div>
         </div>
     );
 }
+
+/** The strategies the table shows. */
+const SHOWN = 30;
 
 /** The strategy bank (`/api/strategies`): what Cereb learned to do, never an answer. */
 function Strategies({ view }: { view: Json | null }) {
@@ -214,17 +223,17 @@ function Strategies({ view }: { view: Json | null }) {
     if (!entries.length) return <div style={dim}>aucune stratégie enregistrée pour le moment.</div>;
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <div style={{ ...dim, fontSize: 12 }}>{entries.length} entrée(s) dans {txt(view.bank) || 'la banque'} · classées par utilité (retirées en bas)</div>
+            <div style={{ ...dim, fontSize: 12 }}>{entries.length > SHOWN ? `les ${SHOWN} plus utiles sur ${entries.length}` : entries.length > 1 ? `${entries.length} stratégies, les plus utiles d'abord` : 'une stratégie'}</div>
             <table className="st-table">
                 <thead><tr><th>utilité</th><th>texte</th><th>source</th><th className="num">usages</th><th>état</th></tr></thead>
                 <tbody>
-                    {entries.slice(0, 30).map((entry, index) => (
+                    {entries.slice(0, SHOWN).map((entry, index) => (
                         <tr key={index} title={`aide ${txt(entry.helped)} · nui ${txt(entry.harmed)} · support ${txt(entry.support)}${asArr<string>(entry.tags).length ? ` · tags ${asArr<string>(entry.tags).join(', ')}` : ''}`}>
                             <td style={mono}>{fixed(num(entry.utility), 2)}</td>
                             <td title={txt(entry.text)}>{truncate(txt(entry.text), 160)}</td>
                             <td style={mono}>{txt(entry.source)} · {txt(entry.scope)}</td>
                             <td className="num" style={mono}>{txt(entry.uses)}</td>
-                            <td>{entry.retired === true ? <Pill tone="warn" badge>retirée</Pill> : entry.validated === true ? <Pill tone="ok" badge>validée</Pill> : <Pill tone="plain" badge>active</Pill>}</td>
+                            <td>{entry.retired === true ? <Pill tone="warn" badge>retirée</Pill> : entry.validated === true ? <Pill tone="ok" badge>validée</Pill> : <Pill tone="plain" badge>en service</Pill>}</td>
                         </tr>
                     ))}
                 </tbody>
