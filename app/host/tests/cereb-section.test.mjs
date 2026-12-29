@@ -242,6 +242,17 @@ test('the schedule shows what Cereb will do next, before the periodic work, and 
   assert.match(source('src/components/CerebAdmin.tsx'), /trial\.rest/, 'a mechanism at rest says until when');
 });
 
+test('a size is said in the units of the page', async () => {
+  const bundle = await build({ stdin: { contents: `export { gb, fileSize } from './src/lib/format.ts'; export { bytesLabel, speedLabel } from './src/lib/files.ts'; export { setTranslationLanguage } from './src/lib/i18n.ts';`, resolveDir: resolve(import.meta.dirname, '..') },
+    bundle: true, write: false, format: 'cjs', platform: 'node' });
+  const module = { exports: {} };
+  new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(module, module.exports, createRequire(import.meta.url));
+  const { gb, fileSize, bytesLabel, speedLabel, setTranslationLanguage } = module.exports;
+  assert.deepEqual([gb(7.4), fileSize(2048), bytesLabel(7.4e9), speedLabel(2.5e6)], ['7.4 GB', '2.0 MB', '7.4 GB', '2.5 MB/s']);
+  await setTranslationLanguage('fr');
+  assert.deepEqual([gb(7.4), fileSize(2048), bytesLabel(7.4e9), speedLabel(2.5e6)], ['7,4 Go', '2,0 Mo', '7,4 Go', '2,5 Mo/s']);
+});
+
 test('an age is said in the language of the page', async () => {
   const ages = async (language) => {
     const bundle = await build({

@@ -9,7 +9,7 @@ import { nativeAction, useNative } from '../lib/native';
 import { NativeProgress } from './NativeModels';
 import { EngineUpdateDialog } from './EngineUpdateDialog';
 import { currentUpdateFailure, jobErrorText, updateFinishedAfter } from '../lib/native-job-diagnostics';
-import { appVersionLabel, releaseVersionBadge } from '../lib/app-version';
+import { appVersionLabel, namedEngine, releaseVersionBadge } from '../lib/app-version';
 import { fetchUpdateCheck, publishUpdateCheck, useInstalledVersions, useLastUpdateCheck } from '../lib/update-check';
 import { startSeamlessUpdate } from '../lib/start-update';
 import { plainFailureText } from '../lib/plain-errors';
@@ -117,7 +117,8 @@ export function AboutVersions() {
     const native = useNative();
     const app = releaseVersionBadge(appVersionLabel(useStore(s => s.setup?.app.version), native?.version));
     const engineVersion = useStore(s => s.engine?.engine.version);
-    const engine = shownEngineVersion(native, engineVersion);
+    // The engine that answers, not the one only installed: the window title said 0.1.94 and this line 0.1.91.
+    const engine = namedEngine(native ? native.serving : null, shownEngineVersion(native, engineVersion) ?? undefined);
     const [harnessVersion, setHarnessVersion] = useState<string | null>(null);
     useEffect(() => { let alive = true; api.get<{ harness?: { version?: string | null } }>('/api/agent/status').then(s => { if (alive) setHarnessVersion(s.harness?.version ?? null); }).catch(() => undefined); return () => { alive = false; }; }, []);
     return <p className="settings-about-version"><strong>{tr("Strata")} {app ?? ''}</strong>{engine ? <span className="muted"> · {tr("Engine")} {engine}</span> : null}{harnessVersion ? <span className="muted"> · {tr("Harness")} {harnessVersion}</span> : null}</p>;

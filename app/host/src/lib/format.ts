@@ -1,17 +1,21 @@
 import {localeTag} from './i18n';
 /** Small formatting helpers used across screens. */
-export const gb = (n: number, digits = 1) => `${n.toLocaleString(localeTag(), { minimumFractionDigits: digits, maximumFractionDigits: digits })} GB`;
+/** Cereb: a size unit in the words of the page's language (GB reads Go in French). */
+export const unit = (name: 'B' | 'KB' | 'MB' | 'GB'): string => localeTag().startsWith('fr') ? { B: 'octets', KB: 'Ko', MB: 'Mo', GB: 'Go' }[name] : name;
+/** A figure with a fixed number of decimals, the separator of the page's language. */
+export const decimals = (n: number, digits: number): string => n.toLocaleString(localeTag(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export const gb = (n: number, digits = 1) => `${decimals(n, digits)} ${unit('GB')}`;
 /** Human file size from a KB value. */
 export const fileSize = (kb: number) => {
     if (kb < 1)
-        return `${Math.max(1, Math.round(kb * 1024))} B`;
+        return `${Math.max(1, Math.round(kb * 1024))} ${unit('B')}`;
     if (kb < 1024)
-        return `${kb.toFixed(kb < 10 ? 1 : 0)} KB`;
-    return `${(kb / 1024).toFixed(1)} MB`;
+        return `${decimals(kb, kb < 10 ? 1 : 0)} ${unit('KB')}`;
+    return `${decimals(kb / 1024, 1)} ${unit('MB')}`;
 };
 /** Human size for model files: keeps one decimal below 1 GB. */
-export const sizeGb = (n: number) => (n < 1 ? `${n.toFixed(1)} GB` : `${Math.round(n)} GB`);
-export const gbShort = (n: number) => n >= 100 ? `${Math.round(n)}` : `${n.toFixed(n < 10 ? 1 : 0)}`;
+export const sizeGb = (n: number) => `${decimals(n, n < 1 ? 1 : 0)} ${unit('GB')}`;
+export const gbShort = (n: number) => n >= 100 ? `${Math.round(n)}` : decimals(n, n < 10 ? 1 : 0);
 export const pct = (n: number, digits = 0) => `${n.toFixed(digits)}%`;
 export const num = (n: number) => n.toLocaleString(localeTag());
 export const tps = (n: number) => n >= 1000 ? `${Math.round(n).toLocaleString(localeTag())}` : n.toFixed(1);

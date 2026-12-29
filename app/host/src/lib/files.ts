@@ -4,6 +4,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { api } from './client';
+import { decimals, unit } from './format';
 
 export type Verified = 'yes' | 'size' | 'not_pinned' | 'mismatch';
 export interface ScanFile { name: string; path: string; bytes: number; role: string; verified: Verified; note?: string; pinned_name?: string | null }
@@ -29,8 +30,8 @@ export interface DownloadList { items: DownloadItem[]; active: number; worker: b
 
 export const GB = 1e9;
 /** "24.7 GB", "900 MB": the size of a file in the words the Models page uses. */
-export const bytesLabel = (n: number | null | undefined): string => !n ? '' : n >= 1e8 ? `${n / GB < 10 ? (n / GB).toFixed(1) : Math.round(n / GB)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`;
-export const speedLabel = (bps: number): string => bps >= 1e6 ? `${(bps / 1e6).toFixed(bps >= 1e8 ? 0 : 1)} MB/s` : bps >= 1e3 ? `${Math.round(bps / 1e3)} KB/s` : '';
+export const bytesLabel = (n: number | null | undefined): string => !n ? '' : n >= 1e8 ? `${decimals(n / GB, n / GB < 10 ? 1 : 0)} ${unit('GB')}` : `${Math.max(1, Math.round(n / 1e6))} ${unit('MB')}`;
+export const speedLabel = (bps: number): string => bps >= 1e6 ? `${decimals(bps / 1e6, bps >= 1e8 ? 0 : 1)} ${unit('MB')}/s` : bps >= 1e3 ? `${Math.round(bps / 1e3)} ${unit('KB')}/s` : '';
 /** Minutes left as a number for the existing "About {0} min left" words (null when it cannot be said). */
 export const etaMinutes = (seconds: number | null | undefined): number | null => seconds && seconds > 0 ? Math.max(1, Math.round(seconds / 60)) : null;
 export const isActive = (i: DownloadItem) => i.state === 'running' || i.state === 'verifying' || i.state === 'queued';
