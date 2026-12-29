@@ -10,6 +10,7 @@ import { startRecovery } from './lib/recovery';
 import { followNotices, registerShell, repairPush } from './lib/cereb-app';
 import { isAdminDoor, isDaily } from './lib/cereb-remote';
 import { translationsReady } from './lib/i18n';
+import { reloadWhenReplaced } from './lib/page-version';
 
 const el = document.getElementById('root');
 if (!el) throw new Error('#root missing');
@@ -17,6 +18,7 @@ if (!el) throw new Error('#root missing');
 installHostToken();   // #7130: before any request, the page's changes carry the host's launch secret
 installDropGuard();
 startRecovery();
+reloadWhenReplaced();
 followNotices();
 if (!isAdminDoor()) void registerShell().then(() => (isDaily() ? repairPush() : undefined));
 

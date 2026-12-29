@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
 import { tr } from '../lib/i18n';
-import { pageWasReplaced } from '../lib/page-version';
+import { replaced as wasReplaced } from '../lib/page-version';
 import { useStore } from '../lib/store';
 import { Icon } from './ui';
-
-/** The build this page runs: its entry script, whose name changes with its content. */
-const entry = () => document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? '';
 
 /**
  * Cereb: a page left open keeps the build it was loaded with, and said nothing of it: three versions later its title
@@ -18,9 +15,7 @@ export function ReloadCard({ collapsed }: { collapsed: boolean }) {
     if (!live || replaced) return undefined;
     const ask = () => {
       if (document.hidden) return;
-      void fetch('/', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((html) => {
-        if (pageWasReplaced(entry(), html)) setReplaced(true);
-      }).catch(() => undefined);
+      void wasReplaced().then((gone) => { if (gone) setReplaced(true); });
     };
     ask();
     document.addEventListener('visibilitychange', ask);
