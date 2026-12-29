@@ -143,7 +143,7 @@ const ACCENTS: Record<string, string> = {
     consolidee: 'consolidée', mesuree: 'mesurée', depot: 'dépôt', depots: 'dépôts', repetee: 'répétée',
     ameliorer: 'améliorer', amelioration: 'amélioration', episode: 'épisode', episodes: 'épisodes', execution: 'exécution', executions: 'exécutions',
     unites: 'unités', demarre: 'démarré', arrete: 'arrêté', remede: 'remède',
-    pensee: 'pensée', pensees: 'pensées', ecrit: 'écrit', entraine: 'entraîné', retrospective: 'rétrospective', ecartee: 'écartée', ecartees: 'écartées', generique: 'générique', echoue: 'échoué', evenement: 'événement', evenements: 'événements',
+    pensee: 'pensée', pensees: 'pensées', ecrit: 'écrit', entraine: 'entraîné', retrospective: 'rétrospective', ecartee: 'écartée', ecartees: 'écartées', generique: 'générique', evenement: 'événement', evenements: 'événements',
     decharge: 'déchargé', requete: 'requête', requetes: 'requêtes', noeud: 'nœud', detecteur: 'détecteur', resultat: 'résultat', etape: 'étape',
     confinee: 'confinée', separe: 'sépare', generee: 'générée', generiques: 'génériques', memorisee: 'mémorisée', verifiable: 'vérifiable', cle: 'clé', protege: 'protégé', meles: 'mêlés',
     reponse: 'réponse', idee: 'idée', idees: 'idées', ecris: 'écris', recent: 'récent', recents: 'récents', recente: 'récente', recentes: 'récentes',
@@ -176,7 +176,9 @@ const ACCENTS: Record<string, string> = {
 
 /** Accented display text of a worker line or a report label. */
 export function frText(text: string | null | undefined): string {
-    return String(text ?? '').replace(/(?<![\w:.\/-])[A-Za-z]+(?![\w:.\/-])/g, (word) => ACCENTS[word] ?? word);
+    return String(text ?? '')
+        .replace(/\b(a|ont|avait|avoir|est|jamais) echoue\b/g, '$1 échoué').replace(/\bechoue\b/g, 'échoue').replace(/\ben tete\b/g, 'en tête').replace(/\bjamais indexe\b/g, 'jamais indexé').replace(/\b(correctif|remede|remède) propose\b/g, '$1 proposé')
+        .replace(/(?<![\w:.\/-])[A-Za-z]+(?![\w:.\/-])/g, (word) => ACCENTS[word] ?? word);
 }
 
 export function truncate(value: string, limit: number): string {
@@ -368,7 +370,7 @@ export function CognitionPanel({ title = 'Activité', background: firstBackgroun
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <Dot color={state === 'direct' ? phase.color : 'var(--st-warn-text)'} alive={state === 'direct'} />
                 <strong style={{ fontSize: 13 }}>{title}</strong>
-                <span style={{ fontSize: 12, color: phase.color }} title="Le travailleur de Cereb, d'après son dernier cycle">{phase.label}</span>
+                <span style={{ fontSize: 12, color: phase.color }} title="Le travailleur de Cereb, d'après son dernier cycle">{state === 'connexion' ? 'connexion…' : phase.label}</span>
                 {live?.job ? null : <span style={{ ...dim, fontSize: 12 }}>{sinceText(live?.last_cycle_age_s)}</span>}
                 <span style={{ flex: 1 }} />
                 <input
@@ -422,7 +424,7 @@ export function CognitionPanel({ title = 'Activité', background: firstBackgroun
                     <EventLine key={identity(row)} row={row} times={times} newest={index === 0} />
                 )) : (
                     <div style={{ ...dim, padding: '6px 0' }}>
-                        {state === 'coupé' ? 'flux indisponible : la passerelle (8012) ne répond pas' : rows.length ? (wanted ? 'aucun événement ne correspond au filtre' : 'tout est filtré') : 'aucun événement encore'}
+                        {state === 'coupé' ? 'flux indisponible : la passerelle (8012) ne répond pas' : rows.length ? (wanted ? 'aucun événement ne correspond au filtre' : 'tout est filtré') : state === 'direct' ? 'aucun événement encore' : 'connexion au flux…'}
                     </div>
                 )}
             </div>

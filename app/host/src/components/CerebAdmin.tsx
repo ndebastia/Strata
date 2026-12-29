@@ -753,15 +753,15 @@ export function SafetyView({ view, busy, onGrant, onRevoke, onDismiss }: { view:
                                 const refused = row.allow === false;
                                 return (
                                     <tr key={index} style={{ verticalAlign: 'top' }}>
-                                        <td style={mono}>{timeOfDay(row.ts)}</td>
-                                        <td style={mono}>{txt(row.tool)}</td>
-                                        <td style={mono}>
+                                        <td style={{ ...mono, whiteSpace: 'nowrap' }}>{timeOfDay(row.ts)}</td>
+                                        <td style={{ ...mono, whiteSpace: 'nowrap' }}>{txt(row.tool)}</td>
+                                        <td style={{ ...mono, whiteSpace: 'nowrap' }}>
                                             {refused
                                                 ? <Pill tone="danger" badge>refus loi {txt(row.law)} ({txt(row.rule)})</Pill>
                                                 : <Pill tone="ok" badge>{row.rule === 'mandat' ? 'autorisé (mandat)' : row.rule === 'permanent' ? 'autorisé (permanent)' : 'autorisé'}</Pill>}
                                             {refused && row.applied ? ' · audit : laissé passer' : ''}
                                         </td>
-                                        <td style={mono} title={JSON.stringify(row.args ?? {})}>
+                                        <td style={{ ...mono, overflowWrap: 'anywhere' }} title={JSON.stringify(row.args ?? {})}>
                                             {truncate(frText(txt(row.why)), 140)}
                                             <div style={{ opacity: 0.55 }}>{truncate(JSON.stringify(row.args ?? {}), 160)}</div>
                                         </td>
