@@ -8,6 +8,7 @@ import random
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from serve.server import StrataEngine  # noqa: E402
@@ -94,6 +95,21 @@ class OneSlotGroups(unittest.TestCase):
         self.assertEqual(e.pick_slot(again(hist_b)), 1)
         self.assertEqual(e.pick_slot(again(hist_a)), 0)
         self.assertEqual(e.pick_slot(list(range(5000, 5100))), 0)      # a new chat: the least recently used one
+
+    def test_a_chat_that_waits_keeps_its_slot(self):
+        T = StrataEngine.TURN_ID
+        e = engine(2, 1, pipelined=False)
+        hist_a, hist_b = list(range(10000, 13000)), list(range(20000, 23000))
+        next_a, next_b = hist_a + [T, 5, 6, 7], hist_b + [T, 5, 6, 7]
+        e.slot_held = [hist_b + [T, 7, 8, 60], list(range(30000, 33000))]
+        e.slot_used = [10.0, 20.0]
+        self.assertEqual(e.pick_slot(next_a), 0)                       # nobody waits: the least recently used one
+        waiting = SimpleNamespace(_strata_prompt=next_b)
+        e.wait_lens = [[len(next_b), 0.0, True, None, waiting, False]]
+        self.assertEqual(e.pick_slot(next_a), 1)                       # b waits for its next turn: its slot is not overwritten
+        self.assertEqual(e.pick_slot(next_b), 0)                       # and it goes back there
+        e.slot_busy[1] = True
+        self.assertEqual(e.pick_slot(next_a), 0)                       # the only free slot is taken all the same
 
     def test_groups_of_several_slots_still_ignore_held_tokens(self):
         T = StrataEngine.TURN_ID

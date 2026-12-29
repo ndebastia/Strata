@@ -2651,6 +2651,8 @@ class StrataEngine:
         carry = {}          # #1869: the figures of the legs that ended in a hand-back to the solo path (the final DONE adds to them)
         yielded_legs = []    # prompt reads that gave way before producing output
         arrival = time.monotonic() if ADMIT_SHORT_FIRST > 0 else None
+        if not embeddings:
+            cancel._strata_prompt = prompt              # pick_slot keeps the slot this request will continue
         ok = yield from self._take_control(cancel, len(prompt), new=True, arrival=arrival,
                                            prompt=prompt if (COALESCE_PREFILL > 1 and not embeddings and not getattr(self, "muse_engine", False)) else None)
         if not ok:
@@ -3274,7 +3276,12 @@ class StrataEngine:
         for b in range(self.batch):
             if self.slot_busy[b]:
                 busy_in[self.slot_group[b]] = busy_in.get(self.slot_group[b], 0) + 1
+        # a request that waits for the control lines may be the next turn of a chat a free slot holds: this one goes
+        # elsewhere, or that chat would be read again from its first token
+        waiting = [p for e in getattr(self, "wait_lens", ()) if (p := getattr(e[4], "_strata_prompt", None)) and p != prompt] if len(free) > 1 else []
+        awaited = {b for p in waiting for b in free if self._slot_prefix(b, p, {}) >= self.SIDE_REQUEST_MIN}
         return min(free, key=lambda b: (busy_in.get(self.slot_group[b], 0) if self.slot_groups > 1 else 0,
+                                        b in awaited,
                                         bool(self.slot_held[b]),
                                         len(self.slot_held[b]) >= self.SIDE_REQUEST_MIN,
                                         self.slot_used[b]))
