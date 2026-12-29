@@ -120,7 +120,8 @@ test('the context sheet names each part of the window, leaves out an empty one, 
   const module = { exports: {} };
   new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(module, module.exports, createRequire(import.meta.url));
   const shown = module.exports.render({ ...MEASURED, memoire: 0 });
-  for (const words of ['Instructions', 'Tool definitions', 'Words exchanged', 'Tool results', 'Still free', '30K', '7 old tool results']) assert.ok(shown.includes(words), words);
+  for (const words of ['Instructions', 'Tool definitions', 'Words exchanged', 'Tool results', 'Still free', '7 old tool results']) assert.ok(shown.includes(words), words);
+  assert.match(shown, /30\s?k/i);
   assert.ok(!shown.includes('Memories recalled'));
   assert.ok(!module.exports.render({ ...MEASURED, retires: 0 }).includes('set aside'));
 });

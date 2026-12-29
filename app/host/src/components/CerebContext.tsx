@@ -1,4 +1,4 @@
-import { compactTokens } from '../lib/chat-metrics';
+import { compactTokens } from '../lib/format';
 import { tr } from '../lib/i18n';
 import { sendMessage, useStore } from '../lib/store';
 import type { ChatMessage, Session } from '../lib/types';

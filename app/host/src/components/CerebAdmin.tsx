@@ -166,7 +166,7 @@ export function Nodes({ view }: { view: Json | null }) {
                             </ul>
                         ) : null}
                         {Object.keys(asObj(node.units)).length ? (
-                            <div style={{ ...dim, fontSize: 12, marginTop: 4 }}>unités : {Object.entries(asObj(node.units)).map(([unit, stateUnit]) => `${unit} ${txt(stateUnit)}`).join(' · ')}</div>
+                            <div style={{ ...dim, fontSize: 12, marginTop: 4 }}>services : {Object.entries(asObj(node.units)).map(([unit, stateUnit]) => `${unit.replace(/^cereb-|\.service$/g, '')} ${UNIT_STATES[txt(stateUnit)] ?? txt(stateUnit)}`).join(' · ')}</div>
                         ) : null}
                     </div>
                 );
@@ -224,6 +224,9 @@ export function Thumbs({ decisions }: { decisions: string[] }) {
         </span>
     );
 }
+
+/** The systemd states of a node's services, in the page's words. */
+const UNIT_STATES: Record<string, string> = { running: 'en marche', dead: 'arrêté', failed: 'en panne', exited: 'terminé', 'auto-restart': 'redémarre' };
 
 export function TurnTable({ turns: raw }: { turns: Json[] }) {
     const [all, setAll] = useState(false);
@@ -1142,7 +1145,7 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
                     value={TUNE_TEXT[tuneState] ?? (tuneState || '—')}
                     tone={tuneState === 'fresh' ? '#54c99a' : '#e8a94c'}
                     sub={reasons.length ? reasons.map(tuneReason).join(' · ')
-                        : tune.preset ? `${txt(tune.preset)} · ${fixed(num(tune.decode_tok_s), 0)} tok/s · gain ${fixed(num(tune.gain_pct), 1)} % · ${stamp(tune.created_ts)}`
+                        : tune.preset ? `${txt(tune.preset)} · ${fixed(num(tune.decode_tok_s), 0)} jetons/s · gain ${fixed(num(tune.gain_pct), 1)} % · ${stamp(tune.created_ts)}`
                             : view.tuning === undefined ? 'passerelle antérieure à cette mesure' : txt(tune.profile) || 'aucune run config'}
                     title="Le moteur mesure ses propres réglages (tune auto : rondes A/A entrelacées, un gain ne compte qu'au-dessus du bruit) et les dit périmés quand le moteur, le modèle, la carte ou le pilote change. Cereb ne coupe jamais son moteur pour régler : le re-contrôle (2 min) ou le nouveau réglage passe au prochain arrêt de la pile (engine_tune --if-due)."
                 />

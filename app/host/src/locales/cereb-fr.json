@@ -148,5 +148,6 @@
  "cereb157": "Répondre",
  "cereb158": "Les requêtes apparaissent ici quand une application appelle l’adresse ci-dessus. La conversation a son propre journal, dans Moniteur.",
  "cereb159": "Cereb se met à jour par son propre programme, qui garde ses ajouts. La vérification ci-dessous dit seulement ce que sa base et son moteur ont publié.",
- "cereb160": "Vos réponses, en attente de leur mesure"
+ "cereb160": "Vos réponses, en attente de leur mesure",
+ "cereb161": "Nouvelle version : recharger"
 }

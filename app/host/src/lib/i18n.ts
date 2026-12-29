@@ -75,7 +75,7 @@ const SIZES:Record<string,string>={KB:'Ko',MB:'Mo',GB:'Go',TB:'To'};
 export function frenchMeasures(text:string,own:boolean):string{
  const read=text.replace(/(\d)\.(\d+)(?=\s?(?:tok\/s|tokens?\b|[KMGT]B\b|\u00b0C|%|W\b))/g,'$1,$2')
   .replace(/(\d\s?)([KMGT]B)\b/g,(_,figure:string,size:string)=>figure+SIZES[size]).replace(/(\d) cores\b/g,'$1 c\u0153urs');
- return own?read.replace(/\btok\/s/g,'jetons/s').replace(/\btoken(s?)\b/g,'jeton$1').replace(/\bToken(s?)\b/g,'Jeton$1'):read;
+ return own?read.replace(/\b([KMG])iB\b/g,'$1io').replace(/\bTok\/s/g,'Jetons/s').replace(/\btok\/s/g,'jetons/s').replace(/\btoken(s?)\b/g,'jeton$1').replace(/\bToken(s?)\b/g,'Jeton$1'):read;
 }
 /** English copy, renamed only when the English index knows it: any other text may be a person's own words. */
 function ownCopy(value:string){

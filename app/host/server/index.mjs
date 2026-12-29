@@ -380,10 +380,12 @@ setCompactionChoice(store.get().agentChat);
 function compactionModelLine() {
   const list = native.readyInstances();
   const inst = list.find(i => i.id === native.defaultInstanceId()) ?? list[0] ?? null;
-  const context = inst?.metrics?.engine?.max_context ?? inst?.context ?? 0;
-  if (!inst || !(context > 0)) return null;
+  // Cereb: the chat may answer through a connection, with no model loaded by this app.
+  const linked = inst ? null : modelProviders.withSecrets().flatMap(c => c.models.map(m => ({ label: m.name || m.id, context: effectiveContext(m, visionProbe.knownContext(c, m.id)) }))).find(m => m.context > 0);
+  const context = linked?.context ?? inst?.metrics?.engine?.max_context ?? inst?.context ?? 0;
+  if (!(context > 0)) return null;
   const thresholdTokens = compactionThreshold(context, localOutputBudget(context));
-  return { name: inst.label || inst.apiModelId, context, thresholdTokens, percent: Math.round((thresholdTokens / context) * 100) };
+  return { name: linked?.label ?? (inst.label || inst.apiModelId), context, thresholdTokens, percent: Math.round((thresholdTokens / context) * 100) };
 }
 /** What Settings -> Chat shows about the summarising point: the saved choice, what answers now, and where it came from. */
 function compactionView() {

@@ -44,5 +44,4 @@ export function chatMetrics(session:Session|null, monitor:MonitorState|null, con
     turns:messages.filter(m=>m.role==='user').length,
     steps:messages.reduce((n,m)=>n+(m.tools?.length??0),0)};
 }
-export const compactTokens=(n:number|null)=>n===null?'—':new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(n);
 export function elapsed(ms:number){if(ms<1000)return `${Math.round(ms)} ms`;const sec=Math.round(ms/1000);return sec<60?`${sec}s`:`${Math.floor(sec/60)}m ${sec%60}s`;}

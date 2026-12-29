@@ -24,6 +24,7 @@ import { Brand } from '../components/Brand';
 import { CerebState } from '../components/CerebState';
 import { CerebFolders, FolderDialog, FolderItems, useCollections, type FolderEdit } from '../components/CerebFolders';
 import { folderOfChat, isReplaced } from '../lib/cereb-folders';
+import { ReloadCard } from '../components/ReloadCard';
 import { SidebarUpdateCard } from '../components/SidebarUpdateCard';
 import { DownloadsDock } from '../components/DownloadsPanel';
 import { deleteDamagedChat, deleteSession, go, isUnread, liveChatIds, renameSession, selectSession, setNavOpen, togglePin, toggleRail, setTheme, useStore } from '../lib/store';
@@ -198,6 +199,7 @@ export function Sidebar({ containerRef }: {
         <NavLink route="cereb" label="Cereb" icon="brain" current={location.route}/></>}
         <button type="button" className="navitem" title="Préférences" onClick={() => { setNavOpen(false); go('settings'); }}><Icon name="settings"/><span className="navitem__text">Préférences</span></button>
       </div> : <div className="nav__foot">
+        <ReloadCard collapsed={collapsed}/>
         <SidebarUpdateCard collapsed={collapsed}/>
         <button className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} data-active={['models', 'tuning'].includes(location.route) || undefined} aria-current={['models', 'tuning'].includes(location.route) ? 'page' : undefined} onClick={() => go('models')} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1}", [modelName, modelQuant])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{modelName}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>
         <DownloadsDock/>

@@ -1,6 +1,7 @@
 import { api } from './client';
 import type { PreviewArtifact } from './artifacts';
 import { tidyAnswer } from './answer-text';
+import { decimals, unit } from './format';
 
 /**
  * Deliverables and grouped activity (notes-split-agent8.md, item 12). The host sends `deliverable` frames for every file the assistant wrote or
@@ -140,9 +141,9 @@ export const fileTypeLabel = (d: { kind: DeliverableKind; name: string }) => {
 };
 
 export function fileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (bytes < 1024) return `${bytes} ${unit('B')}`;
+  if (bytes < 1024 * 1024) return `${decimals(bytes / 1024, bytes < 10240 ? 1 : 0)} ${unit('KB')}`;
+  return `${decimals(bytes / 1024 / 1024, 1)} ${unit('MB')}`;
 }
 
 const csvText = (rows: string[][]) => rows.map(r => r.map(c => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',')).join('\n');

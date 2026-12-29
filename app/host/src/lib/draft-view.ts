@@ -1,4 +1,5 @@
 import type { ActivityGroup } from './deliverables';
+import { decimals, unit } from './format';
 import type { ToolDraft } from './types';
 
 /**
@@ -8,9 +9,9 @@ import type { ToolDraft } from './types';
 
 /** "18 KB", the way the "cut" sentence says it (thousands, not 1,024s), one decimal under 10 KB. */
 export function draftSize(bytes: number): string {
-  if (!(bytes > 0)) return '0 KB';
+  if (!(bytes > 0)) return `0 ${unit('KB')}`;
   if (bytes < 100) return `${Math.round(bytes)} B`;
-  return bytes >= 10_000 ? `${Math.round(bytes / 1000)} KB` : `${(bytes / 1000).toFixed(1)} KB`;
+  return bytes >= 10_000 ? `${Math.round(bytes / 1000)} ${unit('KB')}` : `${decimals(bytes / 1000, 1)} ${unit('KB')}`;
 }
 
 /** The last lines of a draft's text, if they read well (words and code, not a wall of escapes); at most `count` lines of 160 characters, else none. */

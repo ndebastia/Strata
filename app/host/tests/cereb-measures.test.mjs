@@ -12,6 +12,8 @@ test('cereb: French interface copy writes its measures in French', () => {
   assert.equal(frenchMeasures('Dernier : 73 tokens à 335.3 tok/s', true), 'Dernier : 73 jetons à 335,3 jetons/s');
   assert.equal(frenchMeasures('15.1 / 16 GB', true), '15.1 / 16 Go');
   assert.equal(frenchMeasures('7.5 GB', true), '7,5 Go');
+  assert.equal(frenchMeasures('Tok/s', true), 'Jetons/s');
+  assert.equal(frenchMeasures('RAM à conserver libre (GiB)', true), 'RAM à conserver libre (Gio)');
 });
 
 test('cereb: text the catalogue does not know keeps its words, only its figures change', () => {

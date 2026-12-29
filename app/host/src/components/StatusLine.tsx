@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { decimals } from '../lib/format';
 import { tr } from '../lib/i18n';
 import { activeStatusWords, formatTurnElapsed, isPlayful, useLiveStatus } from '../lib/live-status';
 import { useNative } from '../lib/native';
@@ -84,7 +85,7 @@ export function StatusLine({
       <span className="live-status__pulse" aria-hidden="true"><i/><i/></span>
       <span className="live-status__verb" key={playful ? rotation : frame.code + String(frame.args?.target ?? '') + (stalled ? ':stalled' : '')} title={label}>{label}</span>
       {shownTps && (frame.phase === 'thinking' || frame.phase === 'preparing' || frame.phase === 'answering' || enginePhase === 'prompt' || enginePhase === 'generating')
-        ? <span className="live-status__speed">{shownTps.toFixed(1)} tok/s</span>
+        ? <span className="live-status__speed">{decimals(shownTps, 1)} {tr('tok/s')}</span>
         : null}
       <span className="live-status__time">{formatTurnElapsed(startedAt, now)}</span>
       <span className="live-status__tokens">{count ? tr('{0} tokens', [count.toLocaleString()]) : ''}</span>

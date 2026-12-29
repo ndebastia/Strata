@@ -1,10 +1,11 @@
+import { compactTokens, decimals } from '../lib/format';
 import { tr } from '../lib/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './ui';
 import { contextTokens } from '../lib/experience';
 import { ContextRing } from './ContextRing';
 import { Popover } from './Popover';
-import { chatMetrics, compactTokens, elapsed } from '../lib/chat-metrics';
+import { chatMetrics, elapsed } from '../lib/chat-metrics';
 import { useStore } from '../lib/store';
 import { chosenRemote } from '../lib/composer-model';
 import { Num } from './Num';
@@ -124,7 +125,7 @@ export function HeaderContextMeter({ session }: { session: Session | null }) {
     if (m.max === null && !m.hasReplies)
         return null;
     const int = (n: number) => String(Math.round(n));
-    const fmtTps = (n: number) => (n >= 100 ? String(Math.round(n)) : n.toFixed(1));
+    const fmtTps = (n: number) => (n >= 100 ? String(Math.round(n)) : decimals(n, 1));
     const dur = (n: number) => elapsed(n);
     const fmtCompact = (n: number | null) => n === null ? '0' : compactTokens(n);
     const usedVal = m.used ?? m.total ?? 0;
@@ -190,7 +191,7 @@ export function HeaderContextMeter({ session }: { session: Session | null }) {
           <span className="header-speed-group">
             {liveDecodeTps !== null ? (
               <span className="header-speed-item" data-active={isGeneratingLive || undefined}>
-                <Num value={liveDecodeTps} format={fmtTps}/>{' tok/s'}
+                <Num value={liveDecodeTps} format={fmtTps}/>{' '}{tr('tok/s')}
               </span>
             ) : null}
             {liveDecodeTps !== null && livePromptTps !== null ? <span className="header-speed-sep" aria-hidden="true">·</span> : null}

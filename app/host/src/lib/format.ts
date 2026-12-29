@@ -18,7 +18,7 @@ export const sizeGb = (n: number) => `${decimals(n, n < 1 ? 1 : 0)} ${unit('GB')
 export const gbShort = (n: number) => n >= 100 ? `${Math.round(n)}` : decimals(n, n < 10 ? 1 : 0);
 export const pct = (n: number, digits = 0) => `${n.toFixed(digits)}%`;
 export const num = (n: number) => n.toLocaleString(localeTag());
-export const tps = (n: number) => n >= 1000 ? `${Math.round(n).toLocaleString(localeTag())}` : n.toFixed(1);
+export const tps = (n: number) => n >= 1000 ? `${Math.round(n).toLocaleString(localeTag())}` : decimals(n, 1);
 export function clockTime(iso: string | number | Date): string {
     const d = new Date(iso);
     return d.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -72,7 +72,7 @@ export function duration(ms: number): string {
     if (ms < 1000)
         return `${Math.round(ms)} ms`;
     if (ms < 60000)
-        return `${(ms / 1000).toFixed(1)} s`;
+        return `${decimals(ms / 1000, 1)} s`;
     const s = Math.round(ms / 1000);
     return `${Math.floor(s / 60)}m ${s % 60}s`;
 }
@@ -91,13 +91,15 @@ export function tokens(n: number | null | undefined): string {
     if (n == null || !Number.isFinite(n))
         return '—';
     if (n >= 1000000)
-        return `${(n / 1000000).toFixed(1)}M`;
+        return `${decimals(n / 1000000, 1)}M`;
     if (n >= 10000)
         return `${Math.round(n / 1000)}k`;
     if (n >= 1000)
-        return `${(n / 1000).toFixed(1)}k`;
+        return `${decimals(n / 1000, 1)}k`;
     return `${Math.round(n)}`;
 }
+/** A count in short form, as the page's language writes it (32.5K, 32,5 k). */
+export const compactTokens = (n: number | null) => n === null ? '—' : new Intl.NumberFormat(localeTag(), { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 export const contextLabel = (max: number) => (max >= 1024 ? `${Math.round(max / 1024)}K` : `${max}`);
 /**
  * Whether a model can actually run on this computer.

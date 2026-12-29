@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/client';
-import { tr } from '../lib/i18n';
+import { localeTag, tr } from '../lib/i18n';
 import { Select } from './ui';
 
 /**
@@ -20,7 +20,7 @@ interface CompactionView {
 const AT = [60, 70, 75, 80, 85, 90, 95] as const;
 /** How much of the room the conversation has is kept free before summarising: less room means it starts later. */
 const RESERVE = [{ value: '0.25', label: 'Much more' }, { value: '0.125', label: 'Strata’s usual' }, { value: '0.06', label: 'Less' }, { value: '0.02', label: 'Almost none' }] as const;
-const grouped = (n: number) => n.toLocaleString('en-US');
+const grouped = (n: number) => n.toLocaleString(localeTag());
 
 export function CompactionSetting() {
   const [view, setView] = useState<CompactionView | null>(null);
