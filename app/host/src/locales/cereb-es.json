@@ -145,5 +145,6 @@
  "cereb154": "{0} (copia)",
  "cereb155": "tok/s leídos",
  "cereb156": "{0} fuente",
- "cereb157": "Responder a Cereb"
+ "cereb157": "Responder a Cereb",
+ "cereb158": "Las solicitudes aparecen aquí cuando una aplicación llama a la dirección de arriba. La conversación tiene su propio registro, en Monitor."
 }

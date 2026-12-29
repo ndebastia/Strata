@@ -145,5 +145,6 @@
  "cereb154": "{0} (copie)",
  "cereb155": "tok/s en lecture",
  "cereb156": "{0} source",
- "cereb157": "Répondre"
+ "cereb157": "Répondre",
+ "cereb158": "Les requêtes apparaissent ici quand une application appelle l’adresse ci-dessus. La conversation a son propre journal, dans Moniteur."
 }

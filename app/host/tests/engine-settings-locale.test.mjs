@@ -41,7 +41,7 @@ test('the Monitor "Last:" line is translated with its numbers in place', async (
   for (const l of LANGS) {
     await setTranslationLanguage(l);
     const a = tr('Last: 49 tokens at 43.6 tok/s'), b = tr('Last: 49 tokens');
-    assert.ok(a.includes('49') && a.includes('43.6') && !a.startsWith('Last'), `${l}: ${a}`);
+    assert.ok(a.includes('49') && a.includes(l === 'fr' ? '43,6' : '43.6') && !a.startsWith('Last'), `${l}: ${a}`);
     assert.ok(b.includes('49') && !b.startsWith('Last'), `${l}: ${b}`);
   }
 });

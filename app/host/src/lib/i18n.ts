@@ -70,6 +70,13 @@ export function setTranslationLanguage(value:Language):Promise<void>{language=va
 export const translationsReady=()=>loadCatalog(language);
 const localizedTemplateSlots:Record<string,number[]>={s1242:[0],s2473:[1,2],s0825:[0,1],s2455:[0],s2456:[0],s7400:[1]};
 
+const SIZES:Record<string,string>={KB:'Ko',MB:'Mo',GB:'Go',TB:'To'};
+/** Cereb: the measures inside interface copy, as French writes them (335.3 tok/s reads 335,3 jetons/s). */
+export function frenchMeasures(text:string,own:boolean):string{
+ const read=text.replace(/(\d)\.(\d+)(?=\s?(?:tok\/s|tokens?\b|[KMGT]B\b|\u00b0C|%|W\b))/g,'$1,$2')
+  .replace(/(\d\s?)([KMGT]B)\b/g,(_,figure:string,size:string)=>figure+SIZES[size]).replace(/(\d) cores\b/g,'$1 c\u0153urs');
+ return own?read.replace(/\btok\/s/g,'jetons/s').replace(/\btoken(s?)\b/g,'jeton$1').replace(/\bToken(s?)\b/g,'Jeton$1'):read;
+}
 /** English copy, renamed only when the English index knows it: any other text may be a person's own words. */
 function ownCopy(value:string){
  const text=decode(value);
@@ -93,6 +100,7 @@ export function tr<T>(value:T,values?:readonly unknown[]):T{
  if(!id&&patterns)for(const candidate of patterns){const match=candidate.pattern.exec(key);if(match){id=candidate.id;const found:unknown[]=[];candidate.slots.forEach((slot,index)=>{const captured=match[index+1];found[slot]=localizedTemplateSlots[candidate.id]?.includes(slot)?tr(captured):captured;});slots=found;break;}}
  let text=cerebName(decode(id?(dictionary[id]??english[id]):key),key);
  if(slots)text=text.replace(/\{(\d+)\}/g,(_,index)=>String(slots![Number(index)]??''));
- if(!id&&!values)return decode(value) as T;
+ if(!id&&!values)return (language==='fr'&&/^\d| \u00b7 /.test(key)?frenchMeasures(decode(value),false):decode(value)) as T;
+ if(language==='fr')text=frenchMeasures(text,true);
  return (leading+text+trailing) as T;
 }

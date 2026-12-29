@@ -145,5 +145,6 @@
  "cereb154": "{0} (copy)",
  "cereb155": "tok/s read",
  "cereb156": "{0} source",
- "cereb157": "Answer Cereb"
+ "cereb157": "Answer Cereb",
+ "cereb158": "Requests appear here when an application calls the address above. The conversation has its own log, in Monitor."
 }

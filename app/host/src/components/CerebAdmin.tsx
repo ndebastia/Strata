@@ -111,14 +111,14 @@ export function MonitorLive({ view, agent }: { view: Json | null; agent: Json | 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
                 <Tile label="Phase" value={tr(txt(view.phaseLabel || view.phase)) || '—'} sub={`file ${txt(queue.running ?? 0)} en cours · ${txt(queue.waiting ?? 0)} en attente`} tone="#6aa6ff" />
-                <Tile label="Sortie" value={fixed(num(view.outputTps), 1)} unit="tok/s" sub="débit du tour en cours, mesuré par le moteur" tone="#54c99a" />
-                <Tile label="Prefill" value={fixed(num(view.promptTps), 0)} unit="tok/s" sub={num(asObj(view.prompt).total) ? `${fixed(num(asObj(view.prompt).done), 0)} / ${fixed(num(asObj(view.prompt).total), 0)} tokens de prompt` : 'aucun prefill en cours'} tone="#54c99a" />
-                <Tile label="Contexte" value={fixed(pct, 1)} unit="%" sub={`${fixed(num(context.usedTokens), 0)} / ${fixed(num(context.maxTokens), 0)} tokens`} tone={pct !== null && pct > 60 ? '#e8a94c' : '#8b9cf7'} chart={<MiniBar value={pct ?? 0} maximum={100} tone="#8b9cf7" />} />
+                <Tile label="Sortie" value={fixed(num(view.outputTps), 1)} unit="jetons/s" sub="débit du tour en cours, mesuré par le moteur" tone="#54c99a" />
+                <Tile label="Lecture du prompt" value={fixed(num(view.promptTps), 0)} unit="jetons/s" sub={num(asObj(view.prompt).total) ? `${fixed(num(asObj(view.prompt).done), 0)} / ${fixed(num(asObj(view.prompt).total), 0)} jetons lus` : 'aucune lecture en cours'} tone="#54c99a" />
+                <Tile label="Contexte" value={fixed(pct, 1)} unit="%" sub={`${fixed(num(context.usedTokens), 0)} / ${fixed(num(context.maxTokens), 0)} jetons`} tone={pct !== null && pct > 60 ? '#e8a94c' : '#8b9cf7'} chart={<MiniBar value={pct ?? 0} maximum={100} tone="#8b9cf7" />} />
                 <Tile label="Cache experts" value={fixed(num(cache.memoryGb), 1)} unit="Go" sub={`${fixed(num(cache.used), 0)} / ${fixed(num(cache.total), 0)} entrées · source ${txt(cache.source) || '—'}`} />
                 <Tile label="GPU" value={fixed(num(gpu.utilizationPct), 0)} unit="%" sub={`${fixed(num(gpu.memoryUsedGb), 1)} / ${fixed(num(gpu.vramTotalGb ?? hardware.vramTotalGb), 1)} Go · ${fixed(num(gpu.temperatureC), 0)} °C · ${fixed(num(gpu.powerW), 0)} W`} tone="#e8a94c" chart={<MiniBar value={num(gpu.utilizationPct) ?? 0} maximum={100} tone="#e8a94c" />} />
             </div>
             <div style={dim}>
-                harnais : {txt(asObj(agent).state) || '—'} · modèle {txt(route.modelId) || '—'} · <span title="La passerelle annonce une fenêtre virtuelle (CEREB_GATEWAY_VIRTUAL_CONTEXT, docs/MODES.md) : elle compacte elle-même avant d'atteindre la fenêtre que sert le moteur.">fenêtre annoncée {route.contextWindow ? `${Number(route.contextWindow).toLocaleString('fr-FR')} tokens` : '—'}{num(context.maxTokens) ? `, le moteur en sert ${Number(context.maxTokens).toLocaleString('fr-FR')}` : ''}</span>
+                harnais {asObj(agent).state === 'ready' ? 'prêt' : txt(asObj(agent).state) || 'inconnu'} · modèle {txt(route.modelId) || '—'} · <span title="La passerelle annonce une fenêtre virtuelle (CEREB_GATEWAY_VIRTUAL_CONTEXT, docs/MODES.md) : elle compacte elle-même avant d'atteindre la fenêtre que sert le moteur.">fenêtre annoncée {route.contextWindow ? `${Number(route.contextWindow).toLocaleString('fr-FR')} jetons` : '—'}{num(context.maxTokens) ? `, le moteur en sert ${Number(context.maxTokens).toLocaleString('fr-FR')}` : ''}</span>
             </div>
         </div>
     );
@@ -137,7 +137,8 @@ export function Nodes({ view }: { view: Json | null }) {
             {list.map((node) => {
                 const memoryNode = asObj(node.memory);
                 const trend = asArr<Json>(node.trend);
-                const diskRows = Object.entries(asObj(node.disks)).map(([mount, disk]) => ({ mount, free: num(asObj(disk).free_gib), total: num(asObj(disk).total_gib) }));
+                const diskRows = Object.entries(asObj(node.disks)).map(([mount, disk]) => ({ mount, free: num(asObj(disk).free_gib), total: num(asObj(disk).total_gib) }))
+                    .filter((disk, index, all) => all.findIndex((other) => Math.round(other.free ?? -1) === Math.round(disk.free ?? -1) && Math.round(other.total ?? -1) === Math.round(disk.total ?? -1)) === index);   // one disk mounted twice is one disk
                 const disks = diskRows.map((disk) => `${disk.mount === '/' ? 'racine' : disk.mount} : ${fixed(disk.free, 0)} libres sur ${fixed(disk.total, 0)} Go`);
                 const temps = Object.values(asObj(node.temperatures)).map(Number).filter(Number.isFinite);
                 const gpuNode = asObj(node.gpu);
