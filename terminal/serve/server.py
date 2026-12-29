@@ -108,6 +108,7 @@ from serve.server_parts.base import (  # noqa: F401  (moved unchanged, file spli
     LOOP_TAIL_CHARS,
     LOOP_TAIL_PERIOD,
     LOOP_CLOSE_COVERAGE,
+    ANSWER_SETTLED,
     LOOP_CLOSE_WORDS,
     LOW_EFFORT,
     PAR_COUNTERS,
@@ -5701,6 +5702,7 @@ class Service:
         self.vision_no_shrink_said = False
         self.last_image_at = 0.0                         # when an image turn last ended (the elastic encoder's idle)
         self.reasoning_loop_recovery = False
+        self.answer_sampling: dict = {}                  # config "answer_sampling": the settings an answer goes on with once it is under way
         self.reasoning_loop_close = False                # config "reasoning_loop_close": a thought that only repeats itself is closed there
         self.reasoning_budget_configured = False         # the config named reasoning_budget_tokens (0 included): no family default
         self.reasoning_budget_tokens = 0                 # #123: the config's default thinking budget (0: none)
@@ -8036,6 +8038,9 @@ class Service:
         timings, before = None, None                    # this request's timings; the engine's `last` before it
         recovery_count, reasoning_text, repeat_coverage = 0, "", 0.0
         next_close_check, loop_closed = LOOP_CHECK_EVERY, False
+        asked_after = (sampling or {}).get("answer_sampling")
+        after = {} if raw or not thinking else asked_after if isinstance(asked_after, dict) else self.answer_sampling
+        answer_n, settle = 0, False                     # tokens of the answer written; the answer goes on under `after`
         looped, next_loop_check = False, LOOP_CHECK_EVERY       # #728: reasoning that repeats whole passages
         loop_wrap = False       # a loop closed like the budget (no effort sentence to swap)
         raw_ids = []                                    # every generated id (STRATA_DEBUG: dump raw model text)
@@ -8288,6 +8293,11 @@ class Service:
                                             if not noted and thought >= landing[0] and ended:
                                                 note = True
                                                 break
+                                if after and not force:
+                                    answer_n = answer_n + 1 if parser.state == "content" and not getattr(parser, "reasoning_now", False) else 0
+                                    if answer_n >= ANSWER_SETTLED and parser.clean and not parser.pending and not detok.pending():
+                                        settle = True
+                                        break
                                 if (not raw and self.reasoning_loop_close and not loop_closed
                                         and (parser.state == "reasoning" or getattr(parser, "reasoning_now", False))
                                         and n >= next_close_check and parser.clean and not parser.pending
@@ -8573,6 +8583,12 @@ class Service:
                                 prompt = prompt + seg + extra
                                 continue
                             prompt = prompt + seg       # no room for the note: go on without it
+                            continue
+                        if settle and not cancel.is_set() and n < max_new:
+                            # What helps a thought (a presence penalty against its loops, a wide draw) lets words of another
+                            # language into a long answer: the same output goes on, from the prefix the engine holds.
+                            sampling, after, settle = {**(sampling or {}), **after}, {}, False
+                            prompt = prompt + seg
                             continue
                         if not (wrap or opens) or cancel.is_set():
                             break
@@ -12646,6 +12662,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         recovery = "stop"
     svc.reasoning_loop_recovery = recovery
     svc.reasoning_loop_close = cfg.get("reasoning_loop_close") is True
+    svc.answer_sampling = cfg.get("answer_sampling") if isinstance(cfg.get("answer_sampling"), dict) else {}
     monitor_env = env if a.engine == "strata" else None
     telemetry_backend = monitor_backend(cfg, monitor_env)
     svc.gpu_index = monitored_gpu(gpu_list(cfg), monitor_env, telemetry_backend)   # the card the engine runs on (#51, #4640)
