@@ -19,16 +19,16 @@ export type BoardOwner = 'person' | 'cereb' | 'background';
 /** One periodic job of Cereb's loop (gateway /api/agenda, through the host's /api/cereb/agenda). */
 export interface BackgroundJob { action: string; label: string; last_run: number | null; last_when: string; due: boolean; due_in_s: number; blocked_by_window: boolean; window: string }
 
-/** Cereb (patch 0035): the worker's last episode, from the gateway's idle feed. */
-export interface WorkerEpisode { at: number; goal: string; outcome: string; effect: string }
-
 /** Cereb (patch 0030): one thing Cereb will do (gateway /api/agenda `planned`): a study, a goal at its next try, a night run. `at` in seconds. */
 export interface PlannedWork { kind: string; at: number; title: string; detail: string; goal: string; /** The name its Encourage and Discourage answer to; none for a night run. */ answers_to?: string }
 /** Cereb (patch 0030): one pass on a goal that ended in the last day (gateway /api/agenda `recent`), the latest first. `at` in seconds. */
 export interface RecentWork { at: number; goal: string; title: string; outcome: string; effect: string; sources: number }
 
+/** Cereb (patch 0127): a goal whose remedy only the person can apply, not answered yet. */
+export interface AskingGoal { id: string; title: string; proposal?: string }
+
 /** What a button on a card does. The component maps each one to a call; the order of `menu` is the order shown. */
-export type BoardAction = 'stop-task' | 'run-again' | 'open-task' | 'open-chat' | 'stop-chat' | 'stop-loop' | 'approve' | 'deny' | 'continue' | 'dismiss' | 'view-result';
+export type BoardAction = 'stop-task' | 'run-again' | 'open-task' | 'open-chat' | 'stop-chat' | 'stop-loop' | 'approve' | 'deny' | 'continue' | 'dismiss' | 'view-result' | 'answer-goal';
 
 /** Why a card needs the person. `kind` names the sentence; the component writes it in the person's language. */
 export interface BoardReason {
@@ -91,8 +91,8 @@ export interface BoardInput {
   days?: number;
   /** Cereb (patch 0030): the loop's periodic work, shown read-only. */
   background?: readonly BackgroundJob[];
-  /** Cereb (patch 0035): the worker's last episode, null while the gateway does not answer. */
-  worker?: WorkerEpisode | null;
+  /** Cereb (patch 0127): what Cereb asks the person. */
+  asking?: readonly AskingGoal[];
   /** Cereb (patch 0030): what Cereb finished in the last day. */
   recent?: readonly RecentWork[];
 }
@@ -327,12 +327,7 @@ export function boardCards(input: BoardInput): BoardResult {
     }
   }
 
-  // Cereb (patch 0035): one read-only card for the worker, whose episodes are not Strata tasks.
-  if (input.worker) {
-    const w = input.worker;
-    const goal = input.recent?.find(r => r.goal === w.goal)?.title ?? w.goal;
-    columns.running.push({ key: 'background:worker', source: 'background', owner: 'cereb', id: 'worker', title: 'Travailleur Cereb', column: 'running', at: w.at, timeKind: 'plain', line: [goal, w.effect].filter(Boolean).join(' - ') || undefined, chip: w.outcome ? { text: w.outcome, tone: w.outcome === 'fait' ? 'good' : 'plain' } : undefined, primary: 'view-result', menu: [] });
-  }
+  for (const goal of input.asking ?? []) columns.waiting.push({ key: `goal:${goal.id}`, source: 'background', owner: 'cereb', id: goal.id, title: goal.title, column: 'waiting', at: 0, timeKind: 'plain', line: goal.proposal, primary: 'answer-goal', menu: [] });
   /* ---- Cereb (patch 0030): the loop's periodic work, read-only, once it has run in the window ---- */
   for (const job of input.background ?? []) {
     const ran = (job.last_run ?? 0) * 1000;

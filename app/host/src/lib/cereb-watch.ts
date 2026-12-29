@@ -3,7 +3,7 @@
  *
  * Pure reading of what the gateway already serves (`/api/state`, `/api/safety`, `/api/goals`):
  * nothing is measured here. The line names the first problem in plain words, so the operator
- * knows in five seconds whether all is well (docs/superpowers/specs/2026-12-20-ecran-cereb-design.md).
+ * knows in five seconds whether all is well (docs/archives/2026-12-20-ecran-cereb-design.md).
  */
 
 export type Json = Record<string, unknown>;

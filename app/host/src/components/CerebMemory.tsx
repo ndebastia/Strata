@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Section, truncate } from './Cognition';
+import { frText, Section, truncate } from './Cognition';
 import { Btn, Empty, Pill, Seg } from './ui';
 import { useImeKeys } from '../lib/ime-keys';
 import { isDaily } from '../lib/cereb-remote';
@@ -19,8 +19,8 @@ export function CerebMemory() {
     const hidden = num(asObj(memory).hidden) ?? 0;
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <MemoryFigures stats={stats} />
-            <Section id="memory-identity" title="Ce que Cereb sait de vous" sub={`l'identité servie au modèle${isDaily() ? '' : ', retirable ligne par ligne'} ; elle décrit l'opérateur, jamais l'assistant`} defaultOpen>
+            {state === null ? <div style={dim}>chargement…</div> : state.unreachable ? <div style={dim}>la passerelle ne répond pas</div> : <MemoryFigures stats={stats} />}
+            <Section id="memory-identity" title="Ce que Cereb sait de vous" sub={`il le lit avant chaque réponse${isDaily() ? '' : ' ; retirez ou corrigez une ligne ci-dessous'}`} defaultOpen>
                 <IdentityList view={memory} busy={busy} onRetire={(key) => { void act('retrait', '/api/memory/identity', { key, retire: true }); }} />
                 {isDaily() ? null : <IdentityFix busy={busy} onFix={(key, value) => act('identité', '/api/memory/identity', { key, value })} />}
             </Section>
@@ -28,15 +28,15 @@ export function CerebMemory() {
                 <KeepAndSearch busy={busy} onKeep={(text, kind) => act('retenir', '/api/memory/remember', { text, kind })} />
             </Section>
             <Notice text={notice} />
-            <Section id="memory-sessions" title="Sessions récentes"
-                sub={`cliquer une session pour lire ses tours${hidden > 0 ? ` · ${hidden} session(s) sans échange masquée(s)` : ''}`}
+            <Section id="memory-sessions" title="Conversations récentes"
+                sub={`ouvrez-en une pour lire ce que Cereb en a gardé${hidden > 0 ? ` · ${hidden} sans échange, non montrées` : ''}`}
                 defaultOpen>
                 <SessionsRow view={memory} limit={limit} onMore={() => setLimit((current) => Math.min(100, current * 5))} />
             </Section>
-            <Section id="memory-notes" title="Notes de l'agent" sub="écrites par le travailleur pendant ses cycles : des pistes, pas des preuves" defaultOpen={false}>
+            <Section id="memory-notes" title="Notes de Cereb" sub="ce qu'il s'écrit pendant ses études : des pistes, pas des preuves" defaultOpen={false}>
                 <NotesRow />
             </Section>
-            <Section id="memory-components" title="Composants et provenance" sub="chaque valeur, ses sources et son historique ; un conflit est signalé, jamais tu" defaultOpen={false}>
+            <Section id="memory-components" title="D'où vient chaque fait" sub="sa valeur, ses sources, son historique et les contradictions" defaultOpen={false}>
                 <ComponentsRow />
             </Section>
         </div>
@@ -50,22 +50,22 @@ function MemoryFigures({ stats }: { stats: Json }) {
     const short = (num(stats.experience) ?? 0) - (num(stats.vectors) ?? 0) - (num(stats.pending) ?? 0);
     const since = typeof stats.oldest === 'number' ? ` · depuis le ${new Date(stats.oldest * 1000).toLocaleDateString('fr-FR')}` : '';
     return (
-        <div style={{ ...dim, fontSize: 12 }}
+        <div style={{ ...dim, fontSize: 13 }}
             title={`${baseName(stats.db)} · ${baseName(stats.embed_model)}${short > 0 ? ` · ${short.toLocaleString('fr-FR')} expériences trop courtes pour un vecteur` : ''} · une session close d'au moins 4 échanges est résumée au repos ; les échanges ne sont jamais effacés`}>
-            {`${count(stats.experience)} expériences · ${count(stats.pending)} vecteurs en attente · ${count(stats.facts)} faits · ${count(stats.documents)} documents · ${txt(stats.sessions_summarised ?? '—')}/${txt(stats.sessions_eligible ?? '—')} sessions résumées${since}`}
+            {`${count(stats.experience)} expériences · ${count(stats.pending)} à indexer · ${count(stats.facts)} faits · ${count(stats.documents)} documents · ${txt(stats.sessions_summarised ?? '—')}/${txt(stats.sessions_eligible ?? '—')} conversations résumées${since}`}
         </div>
     );
 }
 
 function IdentityFix({ busy, onFix }: { busy: boolean; onFix: (key: string, value: string) => Promise<boolean> }) {
-    const [key, setKey] = useState('prenom');
+    const [key, setKey] = useState('prénom');
     const [value, setValue] = useState('');
     return (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
             <span className="small muted">corriger</span>
-            <input className="st-input" style={{ width: 120 }} value={key} onChange={(event) => setKey(event.target.value)} placeholder="clé (prenom)" aria-label="clé d'identité" />
+            <input className="st-input" style={{ width: 120 }} value={key} onChange={(event) => setKey(event.target.value)} placeholder="quoi (prénom)" aria-label="clé d'identité" />
             <input className="st-input" style={{ flex: '1 1 140px' }} value={value} onChange={(event) => setValue(event.target.value)} placeholder="valeur" aria-label="valeur d'identité" />
-            <Btn size="sm" disabled={busy || !key.trim() || !value.trim()} onClick={() => { void onFix(key, value).then((ok) => { if (ok) setValue(''); }); }}>Corriger</Btn>
+            <Btn size="sm" disabled={busy || !key.trim() || !value.trim()} onClick={() => { void onFix(storeKey(key), value).then((ok) => { if (ok) setValue(''); }); }}>Corriger</Btn>
         </div>
     );
 }
@@ -105,7 +105,7 @@ function KeepAndSearch({ busy, onKeep }: { busy: boolean; onKeep: (text: string,
                 asArr<Json>(hits.hits).length ? (
                     <div style={{ maxHeight: '38vh', overflowY: 'auto' }}>
                         {asArr<Json>(hits.hits).map((hit, index) => (
-                            <div key={index} style={{ ...dim, fontSize: 11, padding: '3px 0', borderTop: '1px solid var(--st-line-soft)' }}>
+                            <div key={index} style={{ ...dim, fontSize: 12, padding: '3px 0', borderTop: '1px solid var(--st-line-soft)' }}>
                                 <strong>{txt(hit.kind)}</strong>{' '}
                                 <span style={{ opacity: 0.7 }}>{typeof hit.when === 'number' ? new Date(hit.when * 1000).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</span>{' '}
                                 {/* The route serves `snip` (FTS brackets) and `title` for documents, never `text`. */}
@@ -145,6 +145,12 @@ function ComponentsRow() {
     return <MemoryComponents view={view} />;
 }
 
+/** The keys and the sources are the store's words, in ASCII; the table says them in the person's. */
+const keyText = (key: string): string => frText(key.replace(/_/g, ' '));
+/** The store's keys are ASCII: `Prénom` and `prenom` are the same line. */
+const storeKey = (key: string): string => key.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_');
+const sourceText = (source: string): string => (source.startsWith('operateur') ? 'dit par vous' : source.startsWith('agent') ? 'noté par Cereb' : source);
+
 function IdentityList({ view, busy, onRetire }: { view: Json | null; busy: boolean; onRetire: (key: string) => void }) {
     if (!view) return <div style={dim}>chargement…</div>;
     if (view.ok === false) return <div style={dim}>passerelle indisponible</div>;
@@ -156,18 +162,18 @@ function IdentityList({ view, busy, onRetire }: { view: Json | null; busy: boole
             <table className="st-table">
                 <thead>
                     <tr>
-                        <th>clé</th>
+                        <th>quoi</th>
                         <th>valeur</th>
-                        <th>source</th>
+                        <th>appris</th>
                         <th />
                     </tr>
                 </thead>
                 <tbody>
                     {rows.map((row, index) => (
                         <tr key={index}>
-                            <td style={{ ...mono, overflowWrap: 'anywhere' }}>{txt(row.key)}</td>
+                            <td style={{ overflowWrap: 'anywhere' }}>{keyText(txt(row.key))}</td>
                             <td title={txt(row.value)}>{truncate(txt(row.value), 220)}</td>
-                            <td style={mono}>{txt(row.source)}{row.ts ? ` · ${new Date(Number(row.ts) * 1000).toLocaleDateString('fr-FR')}` : ''}</td>
+                            <td className="small muted">{sourceText(txt(row.source))}{row.ts ? ` · ${new Date(Number(row.ts) * 1000).toLocaleDateString('fr-FR')}` : ''}</td>
                             <td>
                                 {isDaily() ? null : <Btn size="sm" variant="ghost" disabled={busy} onClick={() => onRetire(txt(row.key))}
                                     title="Retirer ce fait de l'identité servie au modèle (il reste dans l'historique)">retirer</Btn>}
@@ -181,7 +187,7 @@ function IdentityList({ view, busy, onRetire }: { view: Json | null; busy: boole
                     <summary>historique <span className="muted">({history.length})</span><span className="st-chev">▾</span></summary>
                     <div className="st-collapse__body">
                         {history.slice(0, 12).map((row, index) => (
-                            <div key={index} style={{ ...dim, fontSize: 10, padding: '2px 0' }}>
+                            <div key={index} style={{ ...dim, fontSize: 12, padding: '2px 0' }}>
                                 {txt(row.key)} = {truncate(txt(row.value), 120)} · {txt(row.source)}
                             </div>
                         ))}
@@ -199,8 +205,10 @@ function Sessions({ view, limit, open, onMore, onOpen }: {
     onMore: () => void;
     onOpen: (id: string) => void;
 }) {
-    const rows = asArr<Json>(view?.sessions);
-    if (!rows.length) return <div style={dim}>aucune session</div>;
+    if (!view) return <div style={dim}>chargement…</div>;
+    if (view.ok === false) return <div style={dim}>la passerelle ne répond pas</div>;
+    const rows = asArr<Json>(view.sessions);
+    if (!rows.length) return <div style={dim}>aucune conversation</div>;
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {rows.map((session) => {
@@ -209,22 +217,20 @@ function Sessions({ view, limit, open, onMore, onOpen }: {
                 const opened = open !== null && open.ok !== false && shown !== null;
                 return (
                     <div key={id} style={{ borderTop: '1px solid var(--st-line-soft)', paddingTop: 4 }}>
-                        <div style={{ ...mono, fontSize: 11, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}
-                            title="Ouvrir les tours de cette session">
-                            <span style={{ opacity: 0.6 }}>#{id}</span>
-                            <span>{txt(session.source)}</span>
-                            <span style={{ opacity: 0.7 }}>{txt(session.exchanges)} échange(s)</span>
+                        <div style={{ fontSize: 13, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                            <span title={`n° ${id} · ${txt(session.source)}`}>{timeOfDay(session.ended ?? session.started ?? session.when)}</span>
+                            <span className="muted">{num(session.exchanges) === 1 ? '1 échange' : `${txt(session.exchanges)} échanges`}</span>
                             <span style={{ flex: 1 }} />
-                            {session.summary ? <Pill tone="ok" badge>résumée</Pill> : <Pill badge>sans résumé</Pill>}
+                            {session.summary ? <Pill tone="ok" badge>résumée</Pill> : null}
                             <Btn size="sm" variant="ghost" onClick={() => onOpen(id)}>{opened ? 'refermer' : 'ouvrir'}</Btn>
                         </div>
                         {session.summary ? (
-                            <div style={{ ...dim, fontSize: 10, margin: '2px 0 0 14px' }}>{truncate(txt(session.summary), 300)}</div>
+                            <div style={{ ...dim, margin: '2px 0 4px' }}>{truncate(txt(session.summary), 300)}</div>
                         ) : null}
                         {opened ? (
                             <div style={{ maxHeight: '30vh', overflowY: 'auto', margin: '4px 0 4px 14px' }}>
                                 {shown.length ? shown.map((turn) => (
-                                    <div key={txt(turn.id)} style={{ ...mono, fontSize: 10, padding: '2px 0', borderTop: '1px solid var(--st-line-soft)' }}>
+                                    <div key={txt(turn.id)} style={{ ...mono, fontSize: 12, padding: '2px 0', borderTop: '1px solid var(--st-line-soft)' }}>
                                         <strong>{txt(turn.kind)}</strong>{' '}
                                         <span style={{ opacity: 0.6 }}>{timeOfDay(turn.when)}</span>{' '}
                                         {truncate(String(turn.text ?? ''), 400)}
@@ -236,7 +242,7 @@ function Sessions({ view, limit, open, onMore, onOpen }: {
                 );
             })}
             {limit < 100 && rows.length >= limit ? (
-                <Btn size="sm" onClick={onMore}>Plus de sessions ({rows.length} affichées)</Btn>
+                <Btn size="sm" onClick={onMore}>Plus de conversations ({rows.length} affichées)</Btn>
             ) : null}
         </div>
     );
@@ -251,7 +257,7 @@ function MemoryNotes({ view }: { view: Json | null }) {
     return (
         <div style={{ maxHeight: '42vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
             {rows.map((row, index) => (
-                <div key={index} style={{ fontSize: 11, padding: '3px 0', borderTop: index ? '1px solid var(--st-line-soft)' : undefined }}>
+                <div key={index} style={{ fontSize: 12, padding: '3px 0', borderTop: index ? '1px solid var(--st-line-soft)' : undefined }}>
                     <div style={{ display: 'flex', gap: 6, alignItems: 'baseline', flexWrap: 'wrap' }}>
                         <Pill tone="plain" badge>{txt(row.kind) || 'note'}</Pill>
                         <span style={{ opacity: 0.65 }}>{timeOfDay(row.when)}</span>
@@ -272,11 +278,11 @@ function MemoryComponents({ view }: { view: Json | null }) {
     const conflicts = asArr<Json>(view.conflicts);
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ ...dim, fontSize: 11 }}>
+            <div style={{ ...dim, fontSize: 12 }}>
                 {txt(view.components ?? groups.length)} composant(s) · source : {txt(view.source) || '—'} · {conflicts.length} conflit(s)
             </div>
             {conflicts.length ? (
-                <div style={{ fontSize: 11, color: 'var(--st-warn-text)' }}>
+                <div style={{ fontSize: 12, color: 'var(--st-warn-text)' }}>
                     conflits signalés : {conflicts.slice(0, 4).map((entry, index) => {
                         const item = asObj(entry);
                         return <span key={index}>{txt(item.entity)}{txt(item.key) ? `.${txt(item.key)}` : ''}{index < Math.min(conflicts.length, 4) - 1 ? ' · ' : ''}</span>;
@@ -295,7 +301,7 @@ function MemoryComponents({ view }: { view: Json | null }) {
                                     <td style={mono}>{truncate(txt(row.entity), 26)}</td>
                                     <td style={mono}>{truncate(txt(row.key), 20)}</td>
                                     <td title={txt(row.value)}>{truncate(txt(row.value), 80)}</td>
-                                    <td style={{ ...dim, fontSize: 10 }}>{truncate(sources.join(', '), 40)}</td>
+                                    <td style={{ ...dim, fontSize: 12 }}>{truncate(sources.join(', '), 40)}</td>
                                     <td>{row.conflicted === true ? <Pill tone="warn" badge>conflit</Pill> : <Pill tone="ok" badge>ok</Pill>}</td>
                                 </tr>
                             );

@@ -106,23 +106,27 @@ export function CerebServiceCard() {
     reload();
   };
   const line = serviceLine(state, now);
+  const whole = state.phase === 'marche';
   return <section style={{ ...card, margin: '0 0 12px' }} aria-label="Service Cereb">
     <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
       <strong>Service</strong>
       <Pill tone={PHASE_TONE[state.phase]} dot>{PHASE_TEXT[state.phase]}</Pill>
+      {whole ? <span className="small muted">{state.parts.map(part => PART_LABEL[part.name] ?? part.label).join(', ')}</span> : null}
       <span style={{ flex: 1 }} />
       {offered(state.phase).map((verb, index) => <Btn key={verb} size="sm" variant={index ? 'secondary' : 'primary'} disabled={busy} title={VERB_TIP[verb]} onClick={() => ask(verb)}>{VERB_TEXT[verb]}</Btn>)}
     </div>
-    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0 0' }}>
-      {state.parts.map(part => <Pill key={part.name} tone={partTone(part.state, state.phase)} dot>{PART_LABEL[part.name] ?? part.label} : {PART_TEXT[part.state]}</Pill>)}
+    {whole && !state.bench ? null : <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0 0' }}>
+      {whole ? null : state.parts.map(part => <Pill key={part.name} tone={partTone(part.state, state.phase)} dot>{PART_LABEL[part.name] ?? part.label} : {PART_TEXT[part.state]}</Pill>)}
       {state.bench ? <Pill tone="warn" dot>Un banc mesure : {state.bench}</Pill> : null}
-    </div>
+    </div>}
     {line && state.phase === 'demarrage' ? <p className="small muted" style={{ margin: '8px 0 0' }}>{line}</p> : null}
-    <label className="small" style={{ display: 'flex', gap: 10, alignItems: 'center', margin: '10px 0 0' }}>
+    <details className="st-collapse" style={{ marginTop: 8 }}><summary>Ouverture de session et journaux<span className="st-chev">▾</span></summary><div className="st-collapse__body">
+    <label className="small" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
       <button className="st-toggle" role="switch" aria-checked={state.autostart} aria-label="Ouvrir Cereb à l’ouverture de session" onClick={() => void autostart()} />
       <span>Ouvrir Cereb à l’ouverture de session</span>
     </label>
+    <Journal /></div></details>
     {problem || refused ? <p className="inline-error" role="alert">{problem || refused}</p> : null}
-    <Journal />{dialog}
+    {dialog}
   </section>;
 }

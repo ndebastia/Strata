@@ -68,12 +68,13 @@ export function CerebScreen() {
     const { state: service } = useService();
     const moving = service !== null && ['veille', 'demarrage', 'arret'].includes(service.phase);
     const status = stackStatus(state, safety, goals, moving ? PHASE_TEXT[service.phase] : '');
-    const items = watchItems(state, safety, goals);
+    // The proposals open Aujourd'hui: a banner above them would say the same thing twice.
+    const items = watchItems(state, safety, goals).filter((item) => !(item.target === 'planning' && tab === 'aujourdhui'));
     const working = asObj(state?.mode).worker === true;
 
     const open = (item: WatchItem) => {
         if (item.target === 'safety') navigate('cereb', undefined, { tab: 'aujourdhui', focus: 'safety' });
-        else if (item.target === 'planning') window.location.hash = '#/tasks?view=schedule&focus=held';
+        else if (item.target === 'planning') chooseTab('aujourdhui');
         else chooseTab('memoire');
     };
 
@@ -91,9 +92,9 @@ export function CerebScreen() {
             actions={isDaily() ? undefined : (
                 <>
                     <Btn size="sm" disabled={busy || state === null}
-                        title={working ? 'Arrêter le travailleur, l’agent vocal et la caméra (orphelins compris)' : 'Lancer le travailleur : catalogue MCP, cycles de fond, agenda'}
-                        onClick={() => { void (working ? act('pause', '/api/agent/stop') : act('reprise', '/api/worker/start')); }}>
-                        {working ? 'Pause' : 'Reprendre'}
+                        title={working || state === null ? 'Cereb n’étudie plus et ne range plus rien de lui-même ; la conversation reste. Ferme aussi l’agent vocal et la caméra.' : 'Cereb reprend ses études, ses buts et ses travaux de fond quand personne ne se sert du moteur'}
+                        onClick={() => { void (working ? act('travaux de fond suspendus', '/api/agent/stop') : act('travaux de fond repris', '/api/worker/start')); }}>
+                        {working || state === null ? 'Suspendre les travaux de fond' : 'Reprendre les travaux de fond'}
                     </Btn>
                     <Btn size="sm" title="Ouvrir Réglages > Cereb : marche et arrêt, ce que Cereb fait seul, approbations, proches, images" onClick={() => openCerebSettings()}>Réglages</Btn>
                 </>

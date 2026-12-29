@@ -62,15 +62,8 @@
  "cereb61": "Cereb — open chat",
  "cereb62": "Asks before running a command or changing a file",
  "cereb63": "Works on its own and stops to ask when an action looks risky",
- "cereb64": "Applied: the next reading of {0} will judge it.",
- "cereb65": "I applied it",
  "cereb66": "Encourage",
  "cereb67": "Discourage",
- "cereb68": "You made the change yourself: the goal closes or reopens at its next reading.",
- "cereb69": "The proposal is not enough: Cereb works on the goal again.",
- "cereb70": "Not worth it: the goal is dropped.",
- "cereb71": "A word for Cereb, if you like: it reads it before trying again",
- "cereb72": "Your reason",
  "cereb73": "The model reads {0} of it. Cereb keeps the rest whole and brings back the passages a question needs.",
  "cereb74": "Answering now: {0}",
  "cereb75": "{0} sources",
@@ -151,5 +144,6 @@
  "cereb153": "Attached document: {0}",
  "cereb154": "{0} (copy)",
  "cereb155": "tok/s read",
- "cereb156": "{0} source"
+ "cereb156": "{0} source",
+ "cereb157": "Answer Cereb"
 }

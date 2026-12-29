@@ -62,15 +62,8 @@
  "cereb61": "Cereb — Chat öffnen",
  "cereb62": "Fragt, bevor ein Befehl ausgeführt oder eine Datei geändert wird",
  "cereb63": "Arbeitet selbstständig und fragt nach, wenn eine Aktion riskant erscheint",
- "cereb64": "Umgesetzt: Die nächste Messung von {0} entscheidet.",
- "cereb65": "Ich habe es umgesetzt",
  "cereb66": "Cereb erneut versuchen lassen",
  "cereb67": "Dieses Ziel verwerfen",
- "cereb68": "Sie haben die Änderung selbst gemacht: Das Ziel schließt oder öffnet sich bei der nächsten Messung.",
- "cereb69": "Der Vorschlag reicht nicht: Cereb arbeitet weiter an dem Ziel.",
- "cereb70": "Lohnt sich nicht: Das Ziel wird verworfen.",
- "cereb71": "Ihr Grund: Cereb liest ihn vor dem nächsten Versuch; nötig, um ein Ziel zu verwerfen",
- "cereb72": "Ihr Grund",
  "cereb73": "Das Modell liest davon {0}. Cereb behält den Rest vollständig und holt die Stellen zurück, die eine Frage braucht.",
  "cereb74": "Jetzt in Betrieb: {0}",
  "cereb75": "{0} Quellen",
@@ -150,5 +143,7 @@
  "cereb152": "Angehängte PDF: {0}",
  "cereb153": "Angehängtes Dokument: {0}",
  "cereb154": "{0} (Kopie)",
- "cereb155": "Tok/s gelesen"
+ "cereb155": "Tok/s gelesen",
+ "cereb156": "{0} Quelle",
+ "cereb157": "Cereb antworten"
 }

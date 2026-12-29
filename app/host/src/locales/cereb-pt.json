@@ -62,15 +62,8 @@
  "cereb61": "Cereb — abrir chat",
  "cereb62": "Pergunta antes de executar um comando ou alterar um arquivo",
  "cereb63": "Trabalha sozinho e para para perguntar quando uma ação parece arriscada",
- "cereb64": "Aplicado: a próxima medição de {0} vai julgá-lo.",
- "cereb65": "Já apliquei",
  "cereb66": "Deixar o Cereb tentar de novo",
  "cereb67": "Descartar este objetivo",
- "cereb68": "Você fez a alteração: o objetivo fecha ou reabre na próxima medição.",
- "cereb69": "A proposta não basta: o Cereb volta a trabalhar no objetivo.",
- "cereb70": "Não vale a pena: o objetivo é abandonado.",
- "cereb71": "O seu motivo: o Cereb lê-o antes de tentar de novo; necessário para abandonar um objetivo",
- "cereb72": "O seu motivo",
  "cereb73": "O modelo lê {0}. O Cereb guarda o resto por inteiro e traz de volta as passagens de que uma pergunta precisa.",
  "cereb74": "Em serviço: {0}",
  "cereb75": "{0} fontes",
@@ -150,5 +143,7 @@
  "cereb152": "PDF anexado: {0}",
  "cereb153": "Documento anexado: {0}",
  "cereb154": "{0} (cópia)",
- "cereb155": "tok/s lidos"
+ "cereb155": "tok/s lidos",
+ "cereb156": "{0} fonte",
+ "cereb157": "Responder ao Cereb"
 }

@@ -83,7 +83,7 @@ export function CerebState({ collapsed, answering }: { collapsed: boolean; answe
         <div
             role="status"
             title={stateHint(shown)}
-            style={{ visibility: reading ? undefined : 'hidden', display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : undefined, gap: 8, padding: collapsed ? 0 : '0 10px', fontSize: 12 }}
+            style={{ visibility: reading ? undefined : 'hidden', display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : undefined, gap: 8, padding: collapsed ? 0 : '0 10px', fontSize: 13 }}
         >
             <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, flex: 'none', background: STATE_COLOR[shown.state] }}/>
             <span className={collapsed ? 'sr-only' : undefined}>{stateText(shown)}</span>

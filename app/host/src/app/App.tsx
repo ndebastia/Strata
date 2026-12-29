@@ -6,6 +6,7 @@ import { Component, Suspense, useDeferredValue, useEffect, useRef, useState, typ
 import { useSurfaceFocus } from '../lib/focus';
 import { closeSettings, useLocation } from '../lib/router';
 import { bootOnce, bootstrap, getState, markAutoUpdateChecked, setNavOpen, setFocus, useStore, } from '../lib/store';
+import { useCerebVersion } from '../components/CerebKit';
 import { fetchUpdateCheck, publishUpdateCheck, useInstalledVersions } from '../lib/update-check';
 import { failedRetriesAfter, hostSeemsStopped } from '../lib/connection-retry';
 import { Sidebar } from './Sidebar';
@@ -53,7 +54,9 @@ function AppShell() {
     );
     const appVersion = appVersionLabel(setup?.app.version, nativeVer || null);
     const servedEngine = useNative(n => namedEngine(n ? n.serving : null, engineVersion));
-    const windowTitle = formatWindowTitle(appVersion, servedEngine);
+    // Cereb patch 0127: behind a gateway the title names Cereb's own version; Strata's stays in Settings > About.
+    const cereb = useCerebVersion();
+    const windowTitle = formatWindowTitle(cereb ?? appVersion, servedEngine);
     useEffect(() => {
         document.title = isAdminDoor() ? `Administration · ${windowTitle}` : windowTitle;
         // Cereb patches 0051 and 0080: the window's title follows the page the window shows, not a browser tab on the same host.

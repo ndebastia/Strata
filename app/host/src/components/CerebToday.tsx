@@ -1,23 +1,23 @@
 import { Fragment, useState } from 'react';
 import { CognitionPanel, frText, Section } from './Cognition';
 import { Pill } from './ui';
-import { asArr, asObj, Chip, dim, Encourage, type Json, num, spanText, txt, useRoute } from './CerebKit';
+import { asArr, asObj, Chip, dim, Encourage, type Json, num, spanText, timeOfDay, txt, useRoute } from './CerebKit';
 import { isDaily } from '../lib/cereb-remote';
 import { useLocation } from '../lib/router';
 import { CerebSafetySections } from './CerebAdmin';
+import { CerebHeld } from './CerebHeld';
+import { askingGoals, heldGoals, type HeldGoal } from '../lib/cereb-goals';
 
 /**
- * Cereb (patch 0004), view "Aujourd'hui": what Cereb pursues and what it is doing now. Two
- * sections, both open; on the administration door (patch 0067) Sûreté and the gate's approvals
+ * Cereb (patch 0004), view "Aujourd'hui": what waits for the person, what Cereb pursues and what it
+ * is doing now, all open; on the administration door (patch 0067) Sûreté and the gate's approvals
  * follow, closed. Everything else lives in Mémoire, Progrès or the view that serves it.
  */
 export function CerebToday() {
     const focus = useLocation().query.get('focus');
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Section id="today-goals" title="Buts et agenda" sub="ce que Cereb poursuit, ce qu'il a imaginé et ce qu'il fera ensuite ; encouragez ou découragez chaque ligne" defaultOpen>
-                <GoalsRow />
-            </Section>
+            <GoalsRow />
             <Section id="today-activity" title="Activité" sub="tous les composants en direct, raisonnement des tours compris" defaultOpen>
                 <div style={{ height: 'clamp(260px, 52vh, 680px)' }}>
                     <CognitionPanel title="Activité" />
@@ -31,7 +31,20 @@ export function CerebToday() {
 function GoalsRow() {
     const [goals, reload] = useRoute('/api/goals', 30000);
     const [agenda] = useRoute('/api/agenda', 30000);
-    return <GoalsAgenda goals={goals} agenda={agenda} after={reload} />;
+    const held = heldGoals(asArr<Json>(goals?.goals) as unknown as HeldGoal[]);
+    const asking = askingGoals(held).length;
+    return (
+        <>
+            {held.length ? (
+                <Section id="today-held" title={asking ? `À vous de décider (${asking})` : 'Vos réponses, à mesurer'} sub="Cereb a trouvé une cause et un remède qu'il ne peut pas appliquer lui-même" defaultOpen>
+                    <CerebHeld goals={held} after={reload} />
+                </Section>
+            ) : null}
+            <Section id="today-goals" title="Buts, idées et travaux" sub="ce que Cereb poursuit, imagine et fera ensuite" defaultOpen>
+                <GoalsAgenda goals={goals} agenda={agenda} after={reload} />
+            </Section>
+        </>
+    );
 }
 
 // A label that is a word or a number never breaks: on a phone the row wraps instead.
@@ -55,12 +68,11 @@ function measure(value: unknown): string {
 function Goal({ goal, after }: { goal: Json; after: () => void }) {
     const [open, setOpen] = useState(false);
     const last = asObj(goal.last);
-    const waiting = txt(goal.status) === 'en attente';
     const plan = asArr<string>(goal.plan);
     return (
-        <div style={{ borderTop: '1px solid var(--st-line-soft)', padding: '6px 0', fontSize: 12 }}>
+        <div style={{ borderTop: '1px solid var(--st-line-soft)', padding: '6px 0', fontSize: 13 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'baseline' }}>
-                <span style={KEEP}><Pill tone={waiting ? 'warn' : 'info'} badge>{waiting ? 'vous attend' : 'en cours'}</Pill></span>
+                <span style={KEEP}><Pill tone="info" badge>en cours</Pill></span>
                 <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ flex: '1 1 14em', minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left', padding: 0, border: 0, background: 'transparent', color: 'inherit', font: 'inherit', cursor: 'pointer' }}>{open ? '▾' : '▸'} {frText(txt(goal.title))}</button>
                 <Encourage id={txt(goal.id)} encouraged={Boolean(goal.encouraged)} after={after} />
             </div>
@@ -70,7 +82,6 @@ function Goal({ goal, after }: { goal: Json; after: () => void }) {
                     {goal.why ? <div>Pourquoi : {frText(txt(goal.why))}</div> : null}
                     {plan.length ? <ol style={{ margin: 0, paddingLeft: 18 }}>{plan.map((step, index) => <li key={index}>{frText(txt(step))}</li>)}</ol> : null}
                     {last.action ? <div>Dernier essai : {frText(txt(last.effect) || txt(last.action))}{last.outcome ? ` (${frText(txt(last.outcome))})` : ''}</div> : <div style={dim}>pas encore essayé</div>}
-                    {goal.proposal ? <div>Cereb propose : {frText(txt(goal.proposal))} <a href="#/tasks?view=schedule&focus=held" style={{ textDecoration: 'underline' }}>répondre</a></div> : null}
                 </div>
             ) : null}
         </div>
@@ -91,10 +102,10 @@ function bornOf(idea: Json): string {
  */
 function GoalsAgenda({ goals, agenda, after }: { goals: Json | null; agenda: Json | null; after: () => void }) {
     const [every, setEvery] = useState(false);
-    if (!goals && !agenda) return <div style={dim}>chargement…</div>;
+    if (!goals) return <div style={dim}>chargement…</div>;
+    if (goals.unreachable) return <div style={dim}>la passerelle ne répond pas</div>;
     const all = asArr<Json>(goals?.goals);
     const open = all.filter((goal) => ['ouvert', 'en cours'].includes(txt(goal.status)));
-    const waiting = all.filter((goal) => txt(goal.status) === 'en attente');
     const ideas = asArr<Json>(goals?.ideas);
     const rows = asArr<Json>(agenda?.rows);
     const held = txt(agenda?.engine_held_by);
@@ -102,17 +113,16 @@ function GoalsAgenda({ goals, agenda, after }: { goals: Json | null; agenda: Jso
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 <Chip label="buts ouverts" value={txt(goals?.open ?? open.length)} tone="#6aa6ff" tip={`${txt(goals?.reached ?? 0)} atteints · ${txt(goals?.abandoned ?? 0)} abandonnés`} />
-                <Chip label="pour vous" value={txt(goals?.for_operator ?? 0)} tone={num(goals?.for_operator) ? '#e8a94c' : '#54c99a'} tip="propositions qui attendent votre réponse" />
                 <Chip label="idées" value={txt(ideas.length)} tone="#a18cff" tip="ce que Cereb a imaginé et n'a pas encore vérifié" />
                 <span style={{ flex: 1 }} />
-                <a href="#/tasks?view=schedule" style={{ ...dim, textDecoration: 'underline' }}>Études et propositions dans Tâches · Planification</a>
+                <a href="#/tasks?view=schedule" style={{ ...dim, textDecoration: 'underline' }}>Études et programme dans Tâches · Planification</a>
             </div>
-            {open.length || waiting.length ? <div>{[...open, ...waiting].map((goal) => <Goal key={txt(goal.id)} goal={goal} after={after} />)}</div>
+            {open.length ? <div>{open.map((goal) => <Goal key={txt(goal.id)} goal={goal} after={after} />)}</div>
                 : <div style={dim}>aucun but ouvert.</div>}
             <div>
-                <div style={{ fontWeight: 600, fontSize: 12 }}>Idées de Cereb</div>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>Idées de Cereb</div>
                 {ideas.length ? ideas.map((idea) => (
-                    <div key={txt(idea.id)} style={{ borderTop: '1px solid var(--st-line-soft)', padding: '6px 0', fontSize: 12, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'baseline' }}>
+                    <div key={txt(idea.id)} style={{ borderTop: '1px solid var(--st-line-soft)', padding: '6px 0', fontSize: 13, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'baseline' }}>
                         <span style={{ flex: '1 1 18em', minWidth: 0, overflowWrap: 'anywhere' }}>{frText(txt(idea.text))} <span style={dim}>(non vérifiée, née {bornOf(idea)})</span></span>
                         <Encourage id={txt(idea.id)} encouraged={Boolean(idea.encouraged)} after={after} />
                     </div>
@@ -120,23 +130,23 @@ function GoalsAgenda({ goals, agenda, after }: { goals: Json | null; agenda: Jso
             </div>
             <div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', marginBottom: 4 }}>
-                    <span style={{ fontWeight: 600, fontSize: 12 }}>Travaux de fond</span>
+                    <span style={{ fontWeight: 600, fontSize: 13 }}>Travaux de fond</span>
                     <span style={dim}>{held ? `le banc « ${held} » occupe le moteur : tout attend` : 'ils partent quand personne ne se sert du moteur'}{agenda?.night_window ? ` · nuit de ${txt(agenda.night_window).replace('-', ' h à ')} h` : ''}</span>
                 </div>
-                {rows.length ? <div style={{ display: 'grid', gridTemplateColumns: 'fit-content(50%) minmax(0, 1fr)', columnGap: 12, rowGap: 2, alignItems: 'baseline', fontSize: 11 }}>{(every ? rows : rows.slice(0, 6)).map((row) => {
+                {rows.length ? <div style={{ display: 'grid', gridTemplateColumns: 'fit-content(50%) minmax(0, 1fr)', columnGap: 16, rowGap: 4, alignItems: 'baseline', fontSize: 13 }}>{(every ? rows : rows.slice(0, 6)).map((row) => {
                     const unfinished = asObj(row.unfinished);
                     return (
                         <Fragment key={txt(row.action)}>
                             <span>{frText(txt(row.label) || txt(row.action))}</span>
                             <span style={{ opacity: 0.75 }}>
                                 {row.blocked_by_window ? 'attend la nuit ou votre absence' : dueText(row, held)}
-                                {row.last_when ? ` · dernier ${txt(row.last_when)}` : ' · jamais lancé'}
+                                {row.last_when ? ` · dernier ${timeOfDay(row.last_run)}` : ' · jamais lancé'}
                                 {Object.keys(unfinished).length ? ` · interrompu ${txt(unfinished.count || '?')} fois, il reprendra` : ''}
                             </span>
                         </Fragment>
                     );
-                })}</div> : <div style={dim}>aucune tâche de fond déclarée ou passerelle injoignable</div>}
-                {rows.length > 6 ? <button type="button" onClick={() => setEvery(!every)} style={{ marginTop: 4, padding: 0, border: 0, background: 'transparent', color: 'var(--st-info-text)', cursor: 'pointer', fontSize: 11 }}>{every ? 'réduire' : `voir les ${rows.length} travaux`}</button> : null}
+                })}</div> : <div style={dim}>{agenda === null ? 'chargement…' : agenda.unreachable ? 'la passerelle ne répond pas' : 'aucun travail de fond'}</div>}
+                {rows.length > 6 ? <button type="button" onClick={() => setEvery(!every)} style={{ marginTop: 4, padding: 0, border: 0, background: 'transparent', color: 'var(--st-info-text)', cursor: 'pointer', fontSize: 12 }}>{every ? 'réduire' : `voir les ${rows.length} travaux`}</button> : null}
             </div>
         </div>
     );

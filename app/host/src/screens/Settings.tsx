@@ -100,7 +100,7 @@ export function SettingsScreen() {
             activate(PANELS[next].name);
             document.getElementById(`settings-tab-${panelId(PANELS[next].name)}`)?.focus();
         }}>
-      {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panelId(panel.name)}`} aria-controls={`settings-panel-${panelId(panel.name)}`} aria-selected={!needle && active === panel.name} tabIndex={active === panel.name ? 0 : -1} className="settingsindex__item" onClick={() => { setSearch(''); activate(panel.name); }}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name)}</button>))}
+      {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panelId(panel.name)}`} aria-controls={`settings-panel-${panelId(panel.name)}`} aria-selected={!needle && active === panel.name} tabIndex={active === panel.name ? 0 : -1} className="settingsindex__item" onClick={() => { setSearch(''); activate(panel.name); }}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name === 'Appearance' ? 'General' : panel.name)}</button>))}
     </nav>
     <div className="settings-pane">
       <div className="settings-search-wrap">

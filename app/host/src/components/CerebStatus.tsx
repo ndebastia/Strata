@@ -64,7 +64,7 @@ const pill = {
     border: '1px solid rgba(127,127,127,0.28)',
     background: 'rgba(127,127,127,0.10)',
     padding: '2px 10px',
-    fontSize: 11,
+    fontSize: 12,
     whiteSpace: 'nowrap' as const,
 };
 

@@ -171,7 +171,7 @@ const ACCENTS: Record<string, string> = {
     desactiver: 'désactiver', decouverts: 'découverts', frequence: 'fréquence', duree: 'durée', durees: 'durées', negatif: 'négatif', unite: 'unité', etats: 'états',
     priorite: 'priorité', editeur: 'éditeur', detaille: 'détaillé', cout: 'coût', piece: 'pièce', pieces: 'pièces', tete: 'tête', desormais: 'désormais',
     temoin: 'témoin', temoins: 'témoins', retabli: 'rétabli', apparait: 'apparaît', especes: 'espèces', employe: 'employé', employes: 'employés', essaye: 'essayé',
-    espacee: 'espacée', frere: 'frère', utilite: 'utilité', perimetre: 'périmètre', operateurs: 'opérateurs',
+    espacee: 'espacée', frere: 'frère', utilite: 'utilité', perimetre: 'périmètre', operateurs: 'opérateurs', prenom: 'prénom', age: 'âge', retire: 'retiré', retires: 'retirés', prive: 'privé', prives: 'privés', perception: 'perception', partagee: 'partagée', partagees: 'partagées', executee: 'exécutée', executees: 'exécutées',
 };
 
 /** Accented display text of a worker line or a report label. */
@@ -240,8 +240,8 @@ export function eventText(event: BusEvent): string {
     return words ? String(event.text ?? '') : frText(event.text);
 }
 
-const dim: CSSProperties = { fontSize: 11, color: 'var(--st-ink-muted)' };
-const mono: CSSProperties = { fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', fontSize: 10 };
+const dim: CSSProperties = { fontSize: 12, color: 'var(--st-ink-muted)' };
+const mono: CSSProperties = { fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', fontSize: 12 };
 
 const pulse = `@keyframes cerebPulse { 0% { box-shadow: 0 0 0 0 rgba(84,201,154,0.55); } 70% { box-shadow: 0 0 0 7px rgba(84,201,154,0); } 100% { box-shadow: 0 0 0 0 rgba(84,201,154,0); } }
 @keyframes cerebSlide { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); } }`;
@@ -367,9 +367,9 @@ export function CognitionPanel({ title = 'Activité', background: firstBackgroun
             <style>{pulse}</style>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <Dot color={state === 'direct' ? phase.color : 'var(--st-warn-text)'} alive={state === 'direct'} />
-                <strong style={{ fontSize: 12 }}>{title}</strong>
-                <span style={{ fontSize: 11, color: phase.color }} title="Le travailleur de Cereb, d'après son dernier cycle">{phase.label}</span>
-                {live?.job ? null : <span style={{ ...dim, fontSize: 10 }}>{sinceText(live?.last_cycle_age_s)}</span>}
+                <strong style={{ fontSize: 13 }}>{title}</strong>
+                <span style={{ fontSize: 12, color: phase.color }} title="Le travailleur de Cereb, d'après son dernier cycle">{phase.label}</span>
+                {live?.job ? null : <span style={{ ...dim, fontSize: 12 }}>{sinceText(live?.last_cycle_age_s)}</span>}
                 <span style={{ flex: 1 }} />
                 <input
                     type="search"
@@ -377,20 +377,20 @@ export function CognitionPanel({ title = 'Activité', background: firstBackgroun
                     onChange={(event) => setNeedle(event.target.value)}
                     placeholder="filtrer…"
                     aria-label="filtrer les événements"
-                    style={{ fontSize: 10, padding: '1px 8px', borderRadius: 999, border: '1px solid var(--st-line)', background: 'transparent', color: 'inherit', width: 110 }}
+                    style={{ fontSize: 12, padding: '1px 8px', borderRadius: 999, border: '1px solid var(--st-line)', background: 'transparent', color: 'inherit', width: 110 }}
                 />
                 <button
                     type="button"
                     onClick={() => setBackground(!background)}
                     title={background ? 'Ne montrer que ce qui passe par la passerelle (vers ou depuis le modèle)' : 'Montrer aussi le fond : bac à sable, détecteur, embeddings, événements bruts de la caméra'}
-                    style={{ fontSize: 10, padding: '1px 8px', borderRadius: 999, cursor: 'pointer', color: 'inherit', background: 'transparent', border: '1px solid var(--st-line)', opacity: background ? 1 : 0.6 }}
+                    style={{ fontSize: 12, padding: '1px 8px', borderRadius: 999, cursor: 'pointer', color: 'inherit', background: 'transparent', border: '1px solid var(--st-line)', opacity: background ? 1 : 0.6 }}
                 >{background ? 'attention + fond' : 'attention'}</button>
                 {benches ? (
                     <button
                         type="button"
                         onClick={() => toggle(BENCH_SHOWN)}
                         title={hidden.includes(BENCH_SHOWN) ? 'Cacher ce que les bancs et les mesures envoient au modèle' : 'Montrer aussi ce que les bancs et les mesures envoient au modèle'}
-                        style={{ fontSize: 10, padding: '1px 8px', borderRadius: 999, cursor: 'pointer', color: 'inherit', background: 'transparent', border: '1px solid var(--st-line)', opacity: hidden.includes(BENCH_SHOWN) ? 1 : 0.6 }}
+                        style={{ fontSize: 12, padding: '1px 8px', borderRadius: 999, cursor: 'pointer', color: 'inherit', background: 'transparent', border: '1px solid var(--st-line)', opacity: hidden.includes(BENCH_SHOWN) ? 1 : 0.6 }}
                     >bancs {benches}</button>
                 ) : null}
                 {Object.entries(ORIGINS).map(([origin, tone]) => {
@@ -402,7 +402,7 @@ export function CognitionPanel({ title = 'Activité', background: firstBackgroun
                             onClick={() => toggle(origin)}
                             title={off ? `Montrer les événements de ${tone.label}` : `Cacher les événements de ${tone.label}`}
                             style={{
-                                fontSize: 10,
+                                fontSize: 12,
                                 padding: '1px 8px',
                                 borderRadius: 999,
                                 cursor: 'pointer',
@@ -453,20 +453,20 @@ function EventLine({ row, times, newest }: { row: BusEvent; times: number; newes
             }}
         >
             <span style={{ ...mono, opacity: 0.55, lineHeight: '16px' }}>{clock(row.ts)}</span>
-            <span style={{ color: tone.color, fontSize: 11, lineHeight: '16px' }}>{kind.glyph}</span>
+            <span style={{ color: tone.color, fontSize: 12, lineHeight: '16px' }}>{kind.glyph}</span>
             <div style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 11, color: failed ? 'var(--st-danger-text)' : tone.color, fontWeight: 600 }}>{kind.label}</span>
-                    <span style={{ ...dim, fontSize: 10 }}>{tone.label}</span>
+                    <span style={{ fontSize: 12, color: failed ? 'var(--st-danger-text)' : tone.color, fontWeight: 600 }}>{kind.label}</span>
+                    <span style={{ ...dim, fontSize: 12 }}>{tone.label}</span>
                     {row.turn ? <span style={{ ...mono, opacity: 0.5 }} title="Identifiant du tour : ses événements le partagent">{row.turn}</span> : null}
-                    {bench ? <span style={{ fontSize: 10, color: 'var(--st-warn-text)' }}>{typeof bench === 'string' ? `banc ${bench}` : 'banc'}</span> : null}
-                    {times > 1 ? <span style={{ ...dim, fontSize: 10 }}>× {times}</span> : null}
-                    {row.live ? <span style={{ fontSize: 10, color: tone.color }}>en cours…</span> : null}
+                    {bench ? <span style={{ fontSize: 12, color: 'var(--st-warn-text)' }}>{typeof bench === 'string' ? `banc ${bench}` : 'banc'}</span> : null}
+                    {times > 1 ? <span style={{ ...dim, fontSize: 12 }}>× {times}</span> : null}
+                    {row.live ? <span style={{ fontSize: 12, color: tone.color }}>en cours…</span> : null}
                 </div>
                 {row.text ? (
-                    <div style={{ fontSize: 11, lineHeight: 1.35, opacity: row.live ? 0.75 : 0.92, fontStyle: row.live ? 'italic' : undefined, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
+                    <div style={{ fontSize: 12, lineHeight: 1.35, opacity: row.live ? 0.75 : 0.92, fontStyle: row.live ? 'italic' : undefined, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
                         {whole ? text : short}
-                        {short !== text ? <>{' '}<button type="button" onClick={() => setWhole(!whole)} style={{ fontSize: 10, padding: 0, border: 0, background: 'transparent', color: 'var(--st-info-text)', cursor: 'pointer', fontStyle: 'normal' }}>{whole ? 'réduire' : 'tout lire'}</button></> : null}
+                        {short !== text ? <>{' '}<button type="button" onClick={() => setWhole(!whole)} style={{ fontSize: 12, padding: 0, border: 0, background: 'transparent', color: 'var(--st-info-text)', cursor: 'pointer', fontStyle: 'normal' }}>{whole ? 'réduire' : 'tout lire'}</button></> : null}
                     </div>
                 ) : null}
             </div>

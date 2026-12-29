@@ -32,7 +32,7 @@ test('an action says its outcome and whether it went through', async () => {
 test('a fact or an identity typed by the operator is cleared only once the gateway took it', () => {
   const memory = source('src/components/CerebMemory.tsx');
   assert.match(memory, /onKeep\(note, kind\)\.then\(\(ok\) => \{ if \(ok\) setNote\(''\); \}\)/);
-  assert.match(memory, /onFix\(key, value\)\.then\(\(ok\) => \{ if \(ok\) setValue\(''\); \}\)/);
+  assert.match(memory, /onFix\(storeKey\(key\), value\)\.then\(\(ok\) => \{ if \(ok\) setValue\(''\); \}\)/);
 });
 
 test('the live camera is unplugged: no surface opens it, an open one is still said', () => {
@@ -159,7 +159,7 @@ test('Settings > Cereb names no dashboard and is one click from the Cereb screen
 });
 
 const VIEWS = {
-  'src/components/CerebToday.tsx': ['today-goals', 'today-activity'],
+  'src/components/CerebToday.tsx': ['today-activity', 'today-held', 'today-goals'],
   'src/components/CerebMemory.tsx': ['memory-identity', 'memory-keep', 'memory-sessions', 'memory-notes', 'memory-components'],
   'src/components/CerebProgress.tsx': ['progress-verdicts', 'progress-curve', 'progress-strategies'],
 };
@@ -192,7 +192,7 @@ test('on a phone a goal or agenda row wraps whole words instead of squeezing its
   assert.match(section, /<strong style=\{\{ whiteSpace: 'nowrap' \}\}>\{title\}<\/strong>/);
   assert.match(section, /<span style=\{\{ display: 'flex', flexWrap: 'wrap', columnGap: 8, alignItems: 'baseline', flex: 1, minWidth: 0 \}\}>/, 'a long subtitle goes under the title, not beside it');
   const memory = source('src/components/CerebMemory.tsx');
-  assert.match(memory, /<td style=\{\{ \.\.\.mono, overflowWrap: 'anywhere' \}\}>\{txt\(row\.key\)\}<\/td>/, 'a long identity key never covers the button beside it');
+  assert.match(memory, /<td style=\{\{ overflowWrap: 'anywhere' \}\}>\{keyText\(txt\(row\.key\)\)\}<\/td>/, 'a long identity key never covers the button beside it');
 });
 
 test('a mechanism this page does not know keeps the words of the gateway, and none is lost', async () => {
@@ -214,7 +214,7 @@ test('a mechanism this page does not know keeps the words of the gateway, and no
 test('the points to watch send the operator where each one is settled', () => {
   const screen = source('src/screens/Cereb.tsx');
   assert.match(screen, /navigate\('cereb', undefined, \{ tab: 'aujourdhui', focus: 'safety' \}\)/);
-  assert.match(screen, /#\/tasks\?view=schedule&focus=held/);
+  assert.match(screen, /item\.target === 'planning'\) chooseTab\('aujourdhui'\)/, 'the proposals are answered on Aujourd\'hui');
   assert.match(screen, /watchItems\(/);
   assert.match(screen, /stackStatus\(/);
   assert.match(source('src/components/SettingsCereb.tsx'), /#\/cereb\?tab=aujourdhui&focus=safety/);
@@ -227,7 +227,12 @@ test('what waits for the operator is where the link lands, with its answers', ()
   const schedule = source('src/components/CerebSchedule.tsx');
   assert.match(schedule, /query\.get\('focus'\) === 'held'/);
   assert.ok(schedule.indexOf('id="cereb-held"') < schedule.indexOf('id="cereb-jobs"'), 'the proposals come before the background work');
-  for (const decision of ['applique', 'encourager', 'ecarter']) assert.ok(schedule.includes(`answer(goal, '${decision}')`), decision);
+  const held = source('src/components/CerebHeld.tsx');
+  for (const decision of ['applique', 'encourager', 'ecarter']) assert.ok(held.includes(`answer(goal, '${decision}')`), decision);
+  // One component on both pages: what waits for the person comes first on each.
+  for (const page of ['src/components/CerebToday.tsx', 'src/components/CerebSchedule.tsx']) assert.match(source(page), /<CerebHeld goals=\{held\} after=/, page);
+  const today = source('src/components/CerebToday.tsx');
+  assert.ok(today.indexOf('id="today-held"') < today.indexOf('id="today-goals"'));
 });
 
 test('a refused call opens, says why and what can be decided, and a tool to allow is chosen, never typed', () => {
@@ -249,11 +254,11 @@ test('the schedule shows what Cereb will do next, before the periodic work, and 
   const schedule = source('src/components/CerebSchedule.tsx');
   assert.match(schedule, /planned\.map\(/);
   assert.ok(schedule.indexOf('id="cereb-plan"') < schedule.indexOf('id="cereb-jobs"'), 'the plan comes before the background work');
-  assert.ok(schedule.indexOf('id="cereb-plan"') < schedule.indexOf('id="cereb-held"'), 'the schedule opens on the plan');
+  assert.ok(schedule.indexOf('id="cereb-held"') < schedule.indexOf('id="cereb-plan"'), 'what waits for the person comes before what Cereb does alone');
   assert.match(source('src/screens/Tasks.tsx'), /ready && !visible\.length && !query && owner !== 'person' \? null/, 'no empty card above the plan');
   assert.doesNotMatch(schedule, /turns a goal into a task/, 'no goal ever became a Strata task');
   const board = source('src/lib/use-board.ts');
-  for (const field of ['planned', 'recent']) assert.ok(board.includes(`agenda?.${field} ?? []`), field);
+  for (const field of ['planned', 'recent']) assert.ok(board.includes(`agenda?.${field} ?? shared.${field}`), `${field}: a reading that failed keeps the last one`);
   assert.match(source('src/components/CerebAdmin.tsx'), /trial\.rest/, 'a mechanism at rest says until when');
 });
 

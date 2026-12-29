@@ -61,8 +61,8 @@ export const card: CSSProperties = {
     padding: '10px 12px',
     minWidth: 0,
 };
-export const dim: CSSProperties = { fontSize: 12, opacity: 0.72 };
-export const mono: CSSProperties = { fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', fontSize: 11, whiteSpace: 'pre-wrap', wordBreak: 'break-word' };
+export const dim: CSSProperties = { fontSize: 13, opacity: 0.72 };
+export const mono: CSSProperties = { fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-word' };
 
 /** The kit's pill tones, from the screen's one status palette. */
 export type PillTone = 'plain' | 'accent' | 'ok' | 'info' | 'warn' | 'danger';
@@ -203,12 +203,25 @@ export const VERDICT_TEXT: Record<string, string> = {
 };
 /** The five questions in the operator's words; the report keeps ASCII keys. */
 export const QUESTION_TEXT: Record<string, string> = {
-    intelligence: 'Mon agent est-il plus intelligent ?',
-    taches: 'Mon agent résout-il davantage de tâches ?',
-    autonomie: 'Mon agent est-il plus autonome ?',
-    outils: 'Mon agent utilise-t-il mieux ses outils ?',
-    materiel: 'Mon agent est-il plus efficace matériellement ?',
+    intelligence: 'Répond-il plus juste ?',
+    taches: 'Mène-t-il plus de tâches au bout ?',
+    autonomie: 'Se débrouille-t-il mieux seul ?',
+    outils: 'Utilise-t-il mieux ses outils ?',
+    materiel: 'Est-il plus rapide sur ce poste ?',
 };
+
+/** Cereb's own version (gateway /api/versions), asked until it answers: undefined for a host without a gateway. */
+export function useCerebVersion(): string | undefined {
+    const [version, setVersion] = useState<string>();
+    useEffect(() => {
+        if (version) return undefined;
+        const ask = () => void getJson('/api/versions').then((view) => { if (typeof view.cereb === 'string') setVersion(view.cereb); }).catch(() => undefined);
+        ask();
+        const timer = window.setInterval(ask, 60000);
+        return () => window.clearInterval(timer);
+    }, [version]);
+    return version;
+}
 
 /** A gateway (or host) route read while the row is mounted, again every `every` ms; `reload` re-reads it now. */
 export function useRoute(path: string, every: number, from: (path: string) => Promise<Json> = getJson): [Json | null, () => void] {
@@ -258,19 +271,27 @@ export function useAction(after: () => void): { busy: boolean; notice: string; a
  * (gateway /api/goals/decide). One gesture, no reason asked; the row says at once what was heard.
  */
 export function Encourage({ id, encouraged, after }: { id: string; encouraged?: boolean; after: () => void }) {
-    const { busy, notice, act } = useAction(after);
     const [said, setSaid] = useState('');
+    const { busy, notice, act } = useAction(() => undefined);
+    useEffect(() => { if (said === 'encourager') after(); }, [said]);
+    // Set aside, the row stays until the next reading: a slip of the hand is taken back with the other button.
+    const heard = said || (encouraged ? 'encourager' : '');
     const answer = async (decision: 'encourager' | 'ecarter') => {
         if (await act(decision === 'encourager' ? 'encouragement' : 'abandon', '/api/goals/decide', { id, decision })) setSaid(decision);
     };
     return (
         <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-            <Btn size="sm" variant="secondary" disabled={busy || said !== ''} title="Cereb continue dans cette voie, en priorité" onClick={() => void answer('encourager')}>Encourager</Btn>
-            <Btn size="sm" variant="ghost" disabled={busy || said !== ''} title="Cereb laisse ceci de côté et en propose moins de ce genre" onClick={() => void answer('ecarter')}>Décourager</Btn>
-            {said === 'encourager' || (encouraged && !said) ? <Pill tone="ok" badge>encouragé</Pill> : said ? <Pill tone="plain" badge>laissé de côté</Pill> : null}
+            <Btn size="sm" variant="secondary" disabled={busy || heard === 'encourager'} title="Cereb continue dans cette voie, en priorité" onClick={() => void answer('encourager')}>Encourager</Btn>
+            <Btn size="sm" variant="ghost" disabled={busy || heard === 'ecarter'} title="Cereb laisse ceci de côté et en propose moins de ce genre" onClick={() => void answer('ecarter')}>Décourager</Btn>
+            {heard === 'encourager' ? <Pill tone="ok" badge>encouragé</Pill> : heard ? <Pill tone="plain" badge>laissé de côté</Pill> : null}
             {said ? null : <Notice text={notice} />}
         </span>
     );
+}
+
+/** A stored text cut before its end says so: the older ones were cut in the middle of a word. */
+export function ended(text: string): string {
+    return text.length < 150 || /[.!?…»)\]`"'\u2019]$/.test(text) ? text : `${text}…`;
 }
 
 export function Notice({ text }: { text: string }) {

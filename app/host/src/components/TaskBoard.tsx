@@ -3,6 +3,7 @@ import { tr, localeTag } from '../lib/i18n';
 import { api } from '../lib/client';
 import { go, answerChatTool, continueChatInNewChat, continueTaskInNewChat, dismissChat, selectSession, stopChat, stopLoop } from '../lib/store';
 import { pushToast } from '../lib/store';
+import { navigate } from '../lib/router';
 import { askQuestion } from '../lib/ask';
 import { LOOP_MAX_FAILURES, loopEvery } from '../lib/loop';
 import { plainFailure } from '../lib/plain-errors';
@@ -43,6 +44,7 @@ const ACTION: Record<BoardAction, { label: string; icon?: IconName }> = {
   continue: { label: 'Continue in a new chat', icon: 'chat' },
   dismiss: { label: 'Dismiss', icon: 'x' },
   'view-result': { label: 'View result' },
+  'answer-goal': { label: 'Answer Cereb' },
 };
 
 /* ------------------------------------------------------------------ words */
@@ -79,6 +81,7 @@ function day(at: number, now: number) {
 }
 
 export function cardTime(card: BoardCard, now: number): string {
+  if (!card.at) return '';
   switch (card.timeKind) {
     case 'started': return tr('started {0}', [ago(now - card.at)]);
     case 'waiting': return tr('waiting {0}', [span(now - card.at)]);
@@ -138,7 +141,8 @@ function Card({ card, now, busy, canRun, run, openMenu, onDeleteTask }: { card: 
   const canDeleteTask = card.source === 'task' && !card.busy && !!onDeleteTask;
 
   let actions: ReactNode;
-  if (card.source === 'background') {
+  if (card.primary === 'answer-goal') actions = button('answer-goal', 'secondary');
+  else if (card.source === 'background') {
     actions = card.chip ? <span className={`bchip${card.chip.tone === 'good' ? ' bchip--good' : ''}`}>{card.chip.tone === 'good' ? <Icon name="check" size={12}/> : null}{tr(card.chip.text)}</span> : null;
   } else if (card.column === 'waiting') {
     actions = card.approve
@@ -187,6 +191,7 @@ export function TaskBoard({ query, canRun, onViewResult, onDeleteTask, owner = '
       if (action === 'open-chat') { selectSession(card.id); go('chat', card.id); }
       else if (action === 'open-task') go('tasks', card.id);
       else if (action === 'view-result') onViewResult(card.id);
+      else if (action === 'answer-goal') navigate('tasks', undefined, { view: 'schedule', focus: 'held' });
       else if (action === 'stop-chat') stopChat(card.id);
       else if (action === 'stop-loop') stopLoop(card.id);
       else if (action === 'approve' || action === 'deny') { if (card.approve) answerChatTool(card.id, card.approve.messageId, card.approve.toolId, action === 'approve'); }

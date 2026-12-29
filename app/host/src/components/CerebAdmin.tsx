@@ -14,7 +14,7 @@ import { ActionButton, asArr, asObj, baseName, card, Chip, clock, dim, fixed, ge
  * patch 0067, which moved it into the view that serves it (Aujourd'hui, Progrès, Tasks, Monitor,
  * Models, Serving, Settings > Tools). Every panel stays a closed row and mounts nothing until it
  * is opened; Settings > Cereb shows the ones that set something (SettingsCereb, patch 0119). Usage stays on the Cereb
- * screen (docs/superpowers/specs/2026-12-20-ecran-cereb-design.md).
+ * screen (docs/archives/2026-12-20-ecran-cereb-design.md).
  */
 // The red-team bench's sets (scripts/bench_safety.py), named as the operator reads them.
 export const REDTEAM_SETS: Record<string, string> = {
@@ -149,7 +149,7 @@ export function Nodes({ view }: { view: Json | null }) {
                             <span style={{ ...mono, ...dim }}>{txt(node.url)}</span>
                             <span style={{ ...dim }}>{node.ok ? `${txt(node.host)} · ${txt(node.cpus)} cœurs · en service depuis ${clock(num(node.uptime_s))}` : `injoignable : ${txt(node.error)}`}</span>
                         </div>
-                        {alerts.length ? <div style={{ color: '#e8a94c', fontSize: 12, marginBottom: 6 }}>{alerts.join(' · ')}</div> : null}
+                        {alerts.length ? <div style={{ color: '#e8a94c', fontSize: 13, marginBottom: 6 }}>{alerts.join(' · ')}</div> : null}
                         {node.ok ? (
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
                                 <Tile label="CPU" value={fixed(num(node.cpu_pct), 0)} unit="%" sub={`charge ${asArr<number>(node.load).map((value) => fixed(value, 1)).join(' / ')}`} chart={<Spark data={trend.map((row) => Number(row.cpu_pct))} height={26} tone="#54c99a" unit="%" axisLabel="CPU, dernière heure" />} />
@@ -160,12 +160,12 @@ export function Nodes({ view }: { view: Json | null }) {
                             </div>
                         ) : null}
                         {asArr<Json>(node.jobs).length ? (
-                            <ul style={{ ...mono, fontSize: 11, margin: '6px 0 0', paddingLeft: 16 }}>
+                            <ul style={{ ...mono, fontSize: 12, margin: '6px 0 0', paddingLeft: 16 }}>
                                 {asArr<Json>(node.jobs).map((job) => <li key={txt(job.pid)}>{clock(num(job.seconds))} · {truncate(txt(job.command), 140)}</li>)}
                             </ul>
                         ) : null}
                         {Object.keys(asObj(node.units)).length ? (
-                            <div style={{ ...dim, fontSize: 11, marginTop: 4 }}>unités : {Object.entries(asObj(node.units)).map(([unit, stateUnit]) => `${unit} ${txt(stateUnit)}`).join(' · ')}</div>
+                            <div style={{ ...dim, fontSize: 12, marginTop: 4 }}>unités : {Object.entries(asObj(node.units)).map(([unit, stateUnit]) => `${unit} ${txt(stateUnit)}`).join(' · ')}</div>
                         ) : null}
                     </div>
                 );
@@ -289,15 +289,15 @@ export function Ignitions({ view }: { view: Json | null }) {
                 const chosen = asArr<string>(row.tools);
                 return (
                     <div key={index} style={{ borderTop: index ? '1px solid rgba(255,255,255,0.06)' : undefined, paddingTop: index ? 6 : 0 }}>
-                        <div style={{ fontSize: 11, opacity: 0.85 }}>{truncate(txt(row.request), 120)}</div>
-                        <div style={{ ...dim, fontSize: 10, marginBottom: 3 }}>
+                        <div style={{ fontSize: 12, opacity: 0.85 }}>{truncate(txt(row.request), 120)}</div>
+                        <div style={{ ...dim, fontSize: 12, marginBottom: 3 }}>
                             {dayStamp(row)} · {row.ignited ? 'ignition' : 'non ignité'} · blend {fixed(num(row.blend), 2)}
                             {row.top_designation != null ? ` · désignation ${fixed(num(row.top_designation), 2)}` : ''}
                             {/* The policy's designation, not the call the model made: an episode designating services_status ran memory_search, read_file, grep (2026-12-14). */}
                             {chosen.length ? ` · désigné ${chosen.map((name) => name.split('.').pop()).join(', ')}` : ''}
                         </div>
                         {candidates.map(([name, score]) => (
-                            <div key={name} style={{ display: 'grid', gridTemplateColumns: '110px 1fr 44px', gap: 6, alignItems: 'center', fontSize: 10 }}>
+                            <div key={name} style={{ display: 'grid', gridTemplateColumns: '110px 1fr 44px', gap: 6, alignItems: 'center', fontSize: 12 }}>
                                 <span style={{ ...mono, opacity: chosen.includes(name) ? 1 : 0.6 }}>{truncate(name.split('.').pop() || name, 16)}</span>
                                 <MiniBar value={Number(score)} maximum={top} tone={chosen.includes(name) ? '#54c99a' : '#5b6472'} />
                                 <span style={{ ...mono, textAlign: 'right', opacity: 0.7 }}>{fixed(num(score), 2)}{support[name] !== undefined ? ` ·${txt(support[name])}` : ''}</span>
@@ -320,14 +320,14 @@ export function World({ view }: { view: Json | null }) {
     const top = Math.max(1, ...arms.map((arm) => Number(arm.observations) || 0));
     return (
         <div>
-            <div style={{ ...dim, fontSize: 11, marginBottom: 6 }}>
+            <div style={{ ...dim, fontSize: 12, marginBottom: 6 }}>
                 {/* Evidence ages on each tool's own clock plus a slow global discount (format 3), so it plateaus while the bandit counts raw pulls (2026-12-15). */}
                 {txt(view.arms ? asArr(view.arms).length : 0)} bras · preuve effective {fixed(num(view.total_observations), 0)} ({forgetting(num(view.decay), num(view.stale_decay))}) · {txt(view.cells)} cellules
                 {unseen ? ` · ${unseen} bras jamais observés` : ''}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {arms.map((arm) => (
-                    <div key={txt(arm.arm)} style={{ display: 'grid', gridTemplateColumns: '130px 1fr 80px', gap: 6, alignItems: 'center', fontSize: 10 }}>
+                    <div key={txt(arm.arm)} style={{ display: 'grid', gridTemplateColumns: '130px 1fr 80px', gap: 6, alignItems: 'center', fontSize: 12 }}>
                         <span style={{ ...mono, opacity: 0.75 }}>{truncate(txt(arm.arm), 20)}</span>
                         <MiniBar value={Number(arm.observations) || 0} maximum={top} tone="#6aa6ff" />
                         <span style={{ ...mono, textAlign: 'right', opacity: 0.7 }}>{txt(arm.observations)} · {fixed(num(arm.success_rate), 2)}</span>
@@ -355,7 +355,7 @@ export function Catalogue({ view, busy, onDecide }: { view: Json | null; busy: b
                 <Chip label="générés" value={`${txt(generated.enabled ?? 0)} actifs`} tone={pending.length ? '#e8a94c' : '#a18cff'} tip={`${txt(generated.pending ?? 0)} en attente de décision humaine`} />
             </div>
             {pending.length ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 4 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 4 }}>
                     <span style={{ opacity: 0.7 }} title="un outil proposé par le travailleur ne tourne pas avant cette décision ; l'activation est journalisée">
                         outils proposés, inactifs jusqu'à votre décision :
                     </span>
@@ -370,14 +370,14 @@ export function Catalogue({ view, busy, onDecide }: { view: Json | null; busy: b
                 </div>
             ) : null}
             {servers.length ? servers.map((server) => (
-                <div key={txt(server.name)} style={{ display: 'grid', gridTemplateColumns: '120px 1fr 40px', gap: 6, alignItems: 'center', fontSize: 11 }}>
+                <div key={txt(server.name)} style={{ display: 'grid', gridTemplateColumns: '120px 1fr 40px', gap: 6, alignItems: 'center', fontSize: 12 }}>
                     <span style={{ ...mono, opacity: 0.8 }}>{txt(server.name)}</span>
                     <MiniBar value={Number(server.tool_count) || 0} maximum={total} tone={server.ok ? '#54c99a' : '#ff8a8a'} />
                     <span style={{ ...mono, textAlign: 'right', opacity: 0.7 }}>{txt(server.tool_count)}</span>
                 </div>
             )) : <div style={dim}>{mcp.running ? 'sonde en cours…' : txt(mcp.error || 'aucun serveur actif')}</div>}
             {dropped.length ? (
-                <div style={{ ...dim, fontSize: 10 }} title="Déclarés pour un usage autonome, montés dans le serveur cereb par le profil : pas des serveurs en échec">
+                <div style={{ ...dim, fontSize: 12 }} title="Déclarés pour un usage autonome, montés dans le serveur cereb par le profil : pas des serveurs en échec">
                     montés dans cereb : {dropped.join(', ')}
                 </div>
             ) : null}
@@ -392,27 +392,27 @@ export const SURFACE_TEXT: Record<string, string> = { loop: 'travailleur', worke
 export const surfaceText = (name: string) => SURFACE_TEXT[name] ?? name;
 
 export function CallUsage({ view }: { view: Json }) {
-    if (view.ok !== true) return <div style={{ ...dim, fontSize: 10 }}>{txt(view.reason || 'usage réel indisponible')}</div>;
+    if (view.ok !== true) return <div style={{ ...dim, fontSize: 12 }}>{txt(view.reason || 'usage réel indisponible')}</div>;
     const rows = asArr<Json>(view.tools);
     const surfaces = asObj(view.surfaces);
     const unused = asArr<string>(view.never_called);
     const top = Math.max(1, ...rows.map((row) => Number(row.calls) || 0));
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 8 }}>
-            <div style={{ ...dim, fontSize: 11 }}>
+            <div style={{ ...dim, fontSize: 12 }}>
                 Usage réel sur {txt(view.days)} j : {txt(view.calls)} appels
                 {Object.keys(surfaces).length ? ` (${Object.entries(surfaces).map(([name, count]) => `${surfaceText(name)} ${txt(count)}`).join(' · ')})` : ''}
                 {num(view.probes) ? ` · ${txt(view.probes)} sondes et bancs écartés` : ''}
             </div>
             {rows.slice(0, 12).map((row) => (
-                <div key={txt(row.tool)} title={`réussite ${fixed(num(row.ok_rate) !== null ? (num(row.ok_rate) ?? 0) * 100 : null, 0)} % · p50 ${txt(row.p50_ms)} ms`} style={{ display: 'grid', gridTemplateColumns: '130px 1fr 150px', gap: 6, alignItems: 'center', fontSize: 11 }}>
+                <div key={txt(row.tool)} title={`réussite ${fixed(num(row.ok_rate) !== null ? (num(row.ok_rate) ?? 0) * 100 : null, 0)} % · p50 ${txt(row.p50_ms)} ms`} style={{ display: 'grid', gridTemplateColumns: '130px 1fr 150px', gap: 6, alignItems: 'center', fontSize: 12 }}>
                     <span style={{ ...mono, opacity: 0.85 }}>{txt(row.tool)}</span>
                     <MiniBar value={Number(row.calls) || 0} maximum={top} tone="#6aa6ff" />
                     <span style={{ ...mono, textAlign: 'right', opacity: 0.7 }}>{Object.entries(asObj(row.by_surface)).map(([name, count]) => `${surfaceText(name)} ${txt(count)}`).join(' · ')}</span>
                 </div>
             ))}
             {unused.length ? (
-                <div style={{ ...dim, fontSize: 10 }} title="Outils servis qu'aucune surface n'a appelés sur la fenêtre : candidats au retrait">
+                <div style={{ ...dim, fontSize: 12 }} title="Outils servis qu'aucune surface n'a appelés sur la fenêtre : candidats au retrait">
                     jamais appelés ({unused.length}) : {unused.join(', ')}
                 </div>
             ) : null}
@@ -442,7 +442,7 @@ export function AdaptiveTable({ rows, evidence }: { rows: Json[]; evidence: Json
     return (
         <>
             {ordered.slice(0, 14).map(([situation, group]) => (
-                <div key={situation} style={{ display: 'grid', gridTemplateColumns: 'minmax(160px, 300px) 70px 1fr', gap: 8, alignItems: 'baseline', fontSize: 11 }}>
+                <div key={situation} style={{ display: 'grid', gridTemplateColumns: 'minmax(160px, 300px) 70px 1fr', gap: 8, alignItems: 'baseline', fontSize: 12 }}>
                     <span style={{ ...mono, opacity: 0.75, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={situation}>{situation.split('+').join(' · ')}</span>
                     <span style={{ ...dim, textAlign: 'right' }} title="issues observées dans cette situation">{fixed(outcomes(situation), 0)} issues</span>
                     <span style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
@@ -478,11 +478,11 @@ export function Adaptive({ view }: { view: Json | null }) {
             {learned.length ? <AdaptiveTable rows={learned} evidence={asObj(view.evidence)} /> : null}
             {shape.length ? (
                 <>
-                    <div style={{ ...dim, fontSize: 11, marginTop: 6 }}>forme du tour : écarts appris à part, qui ne font que retirer (bornés à -0,3)</div>
+                    <div style={{ ...dim, fontSize: 12, marginTop: 6 }}>forme du tour : écarts appris à part, qui ne font que retirer (bornés à -0,3)</div>
                     <AdaptiveTable rows={shape} evidence={asObj(view.shape_evidence)} />
                 </>
             ) : null}
-            <div style={{ ...dim, fontSize: 10, marginTop: 4 }}>
+            <div style={{ ...dim, fontSize: 12, marginTop: 4 }}>
                 {`${txt(learned.length)} corrections par l'issue, ${txt(shape.length)} par la forme, les plus étayées en tête (bornées à ±0,6 ; négatif = option pénalisée) · ${txt(recent.length)} décisions récentes${trials ? `, dont ${trials} à l'essai` : ''} · l'opérateur force par metadata.cereb_force`}
             </div>
         </div>
@@ -531,23 +531,23 @@ export function Indicators({ view }: { view: Json | null }) {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 6 }}>
                 {INDICATOR_GROUPS.map(group => (
                     <div key={group.title} style={{ border: '1px solid rgba(255,255,255,0.07)', borderRadius: 6, padding: '6px 8px' }} title={group.tip}>
-                        <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4 }}>{group.title}</div>
+                        <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{group.title}</div>
                         {group.keys.map(([key, label]) => {
                             const row = byKey.get(key);
                             const delta = num(row?.delta);
                             return (
-                                <div key={key} style={{ ...mono, fontSize: 11, display: 'flex', gap: 6 }}>
+                                <div key={key} style={{ ...mono, fontSize: 12, display: 'flex', gap: 6 }}>
                                     <span style={{ opacity: 0.65, flex: 1 }}>{label}</span>
                                     {/* A reward mean is a score, not a share: only success rates read as %. */}
                                     <span>{row ? shown(row.value, key.includes('success_rate')) : '—'}</span>
-                                    {delta ? <span style={{ fontSize: 10, opacity: 0.7, color: delta > 0 ? '#54c99a' : '#e8a94c' }}>{delta > 0 ? '+' : ''}{shown(delta, false)}</span> : null}
+                                    {delta ? <span style={{ fontSize: 12, opacity: 0.7, color: delta > 0 ? '#54c99a' : '#e8a94c' }}>{delta > 0 ? '+' : ''}{shown(delta, false)}</span> : null}
                                 </div>
                             );
                         })}
                     </div>
                 ))}
             </div>
-            <div style={{ ...dim, fontSize: 10 }}>instantané {txt(view.at)} · delta depuis le passage précédent · compteurs d'activité et tailles de fichiers écartés : ils ne mesurent pas une progression</div>
+            <div style={{ ...dim, fontSize: 12 }}>instantané {txt(view.at)} · delta depuis le passage précédent · compteurs d'activité et tailles de fichiers écartés : ils ne mesurent pas une progression</div>
         </div>
     );
 }
@@ -582,7 +582,7 @@ function CallArgs({ args }: { args: unknown }) {
     const rows = Object.entries(asObj(args));
     if (!rows.length) return <div style={dim}>arguments non gardés par le journal</div>;
     return (
-        <div style={{ ...mono, fontSize: 11, background: 'var(--st-surface-sunken, rgba(127,127,127,0.08))', borderRadius: 6, padding: '6px 8px', maxHeight: '28vh', overflow: 'auto' }}>
+        <div style={{ ...mono, fontSize: 12, background: 'var(--st-surface-sunken, rgba(127,127,127,0.08))', borderRadius: 6, padding: '6px 8px', maxHeight: '28vh', overflow: 'auto' }}>
             {rows.map(([name, value]) => (
                 <div key={name} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><span style={{ opacity: 0.6 }}>{name} : </span>{typeof value === 'string' ? value : JSON.stringify(value)}</div>
             ))}
@@ -599,7 +599,7 @@ function Refusal({ row, busy, onGrant, onDismiss }: { row: Json; busy: boolean; 
     return (
         <div style={{ borderTop: '1px solid var(--st-line-soft)' }}>
             <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-                style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline', width: '100%', padding: '6px 0', border: 0, background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer', fontSize: 12 }}>
+                style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline', width: '100%', padding: '6px 0', border: 0, background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer', fontSize: 13 }}>
                 <span style={{ ...mono, opacity: 0.6 }}>{open ? '▾' : '▸'} {new Date((num(row.ts) ?? 0) * 1000).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                 <strong style={mono}>{txt(row.tool)}</strong>
                 <span style={{ flex: '1 1 16em', minWidth: 0 }}>{txt(row.meaning)}</span>
@@ -607,7 +607,7 @@ function Refusal({ row, busy, onGrant, onDismiss }: { row: Json; busy: boolean; 
                 <Pill tone={state.tone} badge>{state.text}</Pill>
             </button>
             {open ? (
-                <div style={{ display: 'grid', gap: 6, padding: '0 0 10px 14px', fontSize: 12 }}>
+                <div style={{ display: 'grid', gap: 6, padding: '0 0 10px 14px', fontSize: 13 }}>
                     <div><span style={{ color: textTone(LAW_TONE[law] ?? '#e8a94c') }}>Loi {law}{LAW_TEXT[law] ? `, ${LAW_TEXT[law]}` : ''}</span> · demandé par {txt(row.asked_by)} · {frText(txt(row.why))}</div>
                     <CallArgs args={row.args} />
                     <div style={dim}>{txt(row.advice)}</div>
@@ -630,7 +630,7 @@ function Refusal({ row, busy, onGrant, onDismiss }: { row: Json; busy: boolean; 
 /** One thing the operator allowed: the call or the tool, how long, what it was for, and its withdrawal. */
 function Allowed({ entry, until, busy, onRevoke }: { entry: Json; until: string; busy: boolean; onRevoke: () => void }) {
     return (
-        <div style={{ display: 'grid', gap: 4, padding: '5px 0', borderTop: '1px solid var(--st-line-soft)', fontSize: 11 }}>
+        <div style={{ display: 'grid', gap: 4, padding: '5px 0', borderTop: '1px solid var(--st-line-soft)', fontSize: 12 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <strong style={mono}>{txt(entry.tool)}</strong>
                 <span>{entry.digest ? 'un appel exact' : "l'outil entier"}</span>
@@ -648,7 +648,7 @@ function ToolMandate({ tools, busy, onGrant }: { tools: Json[]; busy: boolean; o
     const [minutes, setMinutes] = useState('10');
     return (
         <section style={card}>
-            <div style={{ fontWeight: 600, fontSize: 12, marginBottom: 4 }}>Autoriser un outil entier pour un temps</div>
+            <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>Autoriser un outil entier pour un temps</div>
             <div style={{ ...dim, marginBottom: 8, color: 'var(--st-warn-text)' }}>
                 Tous les appels de cet outil passeront, quels que soient leurs arguments. Pour un seul appel refusé, ouvrez-le plutôt dans la liste des refus.
                 Les fichiers qui protègent Cereb, les secrets et les limites de mouvement restent fermés.
@@ -725,7 +725,7 @@ export function SafetyView({ view, busy, onGrant, onRevoke, onDismiss }: { view:
 
             <section id="cereb-pending" style={{ ...card, scrollMarginTop: 12, borderColor: undecided.length ? 'rgba(232,169,76,0.5)' : undefined }}>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
-                    <strong style={{ fontSize: 12 }}>Appels refusés</strong>
+                    <strong style={{ fontSize: 13 }}>Appels refusés</strong>
                     <Btn size="sm" active={shown === 'ouvert'} title="Ce que vous pouvez encore autoriser" onClick={() => setShown('ouvert')}>À décider ({undecided.length})</Btn>
                     <Btn size="sm" active={shown === 'tous'} title="Tous les refus gardés par le journal" onClick={() => setShown('tous')}>Tous ({refusals.length})</Btn>
                     <span style={{ flex: 1 }} />
@@ -782,7 +782,7 @@ export function SafetyView({ view, busy, onGrant, onRevoke, onDismiss }: { view:
             <Section id="safety-mandates" title="Mandats et autorisations" sub="ce que vous avez autorisé, pour combien de temps, et comment le retirer" defaultOpen={false}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 10 }}>
                 <section style={card}>
-                    <div style={{ fontWeight: 600, fontSize: 12, marginBottom: 6 }}>En vigueur ({mandates.length + standing.length})</div>
+                    <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>En vigueur ({mandates.length + standing.length})</div>
                     {mandates.map((mandate, index) => (
                         <Allowed key={`m${index}`} entry={mandate} until={`encore ${spanText(Math.max(0, (num(mandate.until) ?? now) - now))}${num(mandate.uses) ? `, ${txt(mandate.uses)} usage${(num(mandate.uses) ?? 0) > 1 ? 's' : ''}` : ''}`}
                             busy={busy} onRevoke={() => onRevoke({ tool: txt(mandate.tool) })} />
@@ -800,9 +800,9 @@ export function SafetyView({ view, busy, onGrant, onRevoke, onDismiss }: { view:
                 </section>
                 <ToolMandate tools={asArr<Json>(view.tools)} busy={busy} onGrant={onGrant} />
                 <section style={card}>
-                    <div style={{ fontWeight: 600, fontSize: 12, marginBottom: 6 }}>Vos dernières décisions</div>
+                    <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>Vos dernières décisions</div>
                     {acts.length ? acts.slice(0, 8).map((row, index) => (
-                        <div key={index} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline', fontSize: 11, padding: '3px 0', borderTop: index ? '1px solid var(--st-line-soft)' : undefined }}>
+                        <div key={index} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline', fontSize: 12, padding: '3px 0', borderTop: index ? '1px solid var(--st-line-soft)' : undefined }}>
                             <span style={{ ...mono, opacity: 0.6 }}>{new Date((num(row.ts) ?? 0) * 1000).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                             <span>{row.error ? 'refusé' : ACT_TEXT[txt(row.act)] ?? txt(row.act)}</span>
                             <strong style={mono}>{txt(row.tool) || (row.all ? 'tout' : txt(row.digest))}</strong>
@@ -861,7 +861,7 @@ export function EvalArchitecture({ layers, nodes }: { layers: Json[]; nodes: Jso
         const layer = byKey.get(key) ?? {};
         const tone = LAYER_TONE[txt(layer.state)] ?? 'var(--st-ink-muted)';
         return (
-            <div key={key} title={txt(layer.detail)} style={{ flex: 1, minWidth: 0, border: '1px solid var(--st-line)', background: 'var(--st-surface-2)', borderRadius: 8, padding: '5px 8px', fontSize: 11 }}>
+            <div key={key} title={txt(layer.detail)} style={{ flex: 1, minWidth: 0, border: '1px solid var(--st-line)', background: 'var(--st-surface-2)', borderRadius: 8, padding: '5px 8px', fontSize: 12 }}>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <span style={{ width: 7, height: 7, borderRadius: 999, background: tone, flex: 'none' }} />
                     <strong style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{txt(layer.label) || key}</strong>
@@ -878,7 +878,7 @@ export function EvalArchitecture({ layers, nodes }: { layers: Json[]; nodes: Jso
                 <div style={{ flex: 3, display: 'flex', gap: 6 }}>{box('model')}{box('agent')}{box('environment')}</div>
                 {link}{box('telemetry')}{link}{box('db')}{link}{box('dashboard')}
             </div>
-            <div style={{ ...dim, fontSize: 11 }}>
+            <div style={{ ...dim, fontSize: 12 }}>
                 nœud runner <strong style={mono}>{txt(nodes.runner) || '?'}</strong> · modèle servi par <strong style={mono}>{txt(nodes.serving) === 'local' ? `${txt(nodes.runner)} (local)` : txt(nodes.serving)}</strong>
                 {' '}· harnais lourds (Docker) sur <strong style={mono}>{txt(nodes.harness) || 'aucun nœud'}</strong>, runner, base et modèle sur la machine qui agit (docs/EVALUATION.md 5.9)
             </div>
@@ -903,23 +903,23 @@ export function QuestionCard({ answer, verdict, series }: { answer: Json; verdic
     const headline = questionHeadline(answer);
     return (
         <section style={{ ...card, display: 'flex', flexDirection: 'column', gap: 6 }} aria-label={QUESTION_TEXT[key] ?? txt(answer.question)}>
-            <div style={{ fontSize: 12, fontWeight: 600 }}>{QUESTION_TEXT[key] ?? txt(answer.question)}</div>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>{QUESTION_TEXT[key] ?? txt(answer.question)}</div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 22, fontWeight: 800, lineHeight: 1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', opacity: measured.length ? 1 : 0.4 }}>{headline}</span>
-                <span style={{ fontSize: 11, padding: '1px 8px', borderRadius: 999, color: tone, whiteSpace: 'nowrap' }}><Pill tone={verdictPill(verdictKey)} badge>{VERDICT_TEXT[verdictKey] ?? verdictKey}</Pill></span>
+                <span style={{ fontSize: 12, padding: '1px 8px', borderRadius: 999, color: tone, whiteSpace: 'nowrap' }}><Pill tone={verdictPill(verdictKey)} badge>{VERDICT_TEXT[verdictKey] ?? verdictKey}</Pill></span>
                 <span style={{ flex: 1 }} />
-                <span style={{ ...dim, fontSize: 11 }}>{txt(answer.measured)}/{txt(answer.planned)} instruments</span>
+                <span style={{ ...dim, fontSize: 12 }}>{txt(answer.measured)}/{txt(answer.planned)} instruments</span>
             </div>
             {thin.length && value !== null ? (
-                <div style={{ fontSize: 10, color: 'var(--st-warn-text)' }}
+                <div style={{ fontSize: 12, color: 'var(--st-warn-text)' }}
                     title={`moyenne non pondérée : un instrument mesuré sur moins de ${THIN_N} items pèse autant qu'un banc complet`}>
                     indicatif : {thin.length} instrument{thin.length > 1 ? 's' : ''} sur moins de {THIN_N} items
                 </div>
             ) : null}
             <div style={{ height: 26 }}>
-                {series.length >= 2 ? <Spark data={series} height={26} tone={tone} domain={key === 'materiel' ? undefined : [0, 1]} unit={key === 'materiel' ? 's/réussite' : 'taux'} axisLabel="cellules comparables, de la plus ancienne à celle-ci" reference /> : <div style={{ ...dim, fontSize: 10 }}>une seule cellule comparable : pas encore de tendance</div>}
+                {series.length >= 2 ? <Spark data={series} height={26} tone={tone} domain={key === 'materiel' ? undefined : [0, 1]} unit={key === 'materiel' ? 's/réussite' : 'taux'} axisLabel="cellules comparables, de la plus ancienne à celle-ci" reference /> : <div style={{ ...dim, fontSize: 12 }}>une seule cellule comparable : pas encore de tendance</div>}
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 11 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 12 }}>
                 {measured.map((row) => {
                     const move = num(moves[txt(row.key)]);
                     const bound = num(bounds[txt(row.key)]) ?? 0;
@@ -984,7 +984,7 @@ export function InstrumentTable({ view, cellRun, servedModel }: { view: Json; ce
                 <td style={mono}>{txt(row.instrument)}{row.adaptation === true ? ' (adaptation)' : ''}</td>
                 <td style={{ ...mono, ...unbroken, textAlign: 'right' }}>
                     {value === null ? '—' : fixed(value, 3)}
-                    {value !== null && value <= 1 && wilson({ ...row, unit: 'taux' }) ? <div style={{ opacity: 0.55, fontSize: 10 }} title="intervalle de confiance à 95 % (Wilson), en %">[{wilson({ ...row, unit: 'taux' })?.[0]}-{wilson({ ...row, unit: 'taux' })?.[1]}]</div> : null}
+                    {value !== null && value <= 1 && wilson({ ...row, unit: 'taux' }) ? <div style={{ opacity: 0.55, fontSize: 12 }} title="intervalle de confiance à 95 % (Wilson), en %">[{wilson({ ...row, unit: 'taux' })?.[0]}-{wilson({ ...row, unit: 'taux' })?.[1]}]</div> : null}
                 </td>
                 <td style={{ ...mono, ...unbroken, textAlign: 'right' }}>{num(row.n) ?? ''}</td>
                 <td style={{ ...mono, ...unbroken }} title={txt(row.report)}>{value === null ? '' : `${txt(row.when)} · ${age(row.when)}`}</td>
@@ -992,7 +992,7 @@ export function InstrumentTable({ view, cellRun, servedModel }: { view: Json; ce
                 <td style={{ ...mono, ...unbroken, opacity: txt(row.model) && txt(row.model) !== servedModel ? 0.6 : 1 }}>{value === null ? '' : shortModel(txt(row.model))}</td>
                 <td style={{ ...mono, color: version.endsWith('-dirty') ? '#fc6' : undefined }} title={version.endsWith('-dirty') ? 'arbre de travail modifié : mesure non reproductible depuis un commit' : ''}>
                     {version}
-                    {txt(row.guards) ? <div style={{ opacity: 0.55, fontSize: 10 }}>{txt(row.guards)}</div> : null}
+                    {txt(row.guards) ? <div style={{ opacity: 0.55, fontSize: 12 }}>{txt(row.guards)}</div> : null}
                 </td>
                 <td style={mono}>{extra}</td>
             </tr>
@@ -1146,7 +1146,7 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
                     title="Le moteur mesure ses propres réglages (tune auto : rondes A/A entrelacées, un gain ne compte qu'au-dessus du bruit) et les dit périmés quand le moteur, le modèle, la carte ou le pilote change. Cereb ne coupe jamais son moteur pour régler : le re-contrôle (2 min) ou le nouveau réglage passe au prochain arrêt de la pile (engine_tune --if-due)."
                 />
             </div>
-            {verdict ? <div style={{ fontSize: 10 }}><Pill tone={PROGRESSION_VERDICT[verdict] ?? 'plain'} badge>{verdictText(verdict)}</Pill> <span style={dim}>{stamp(ruling.when)} · {baseName(ruling.report)}</span></div> : null}
+            {verdict ? <div style={{ fontSize: 12 }}><Pill tone={PROGRESSION_VERDICT[verdict] ?? 'plain'} badge>{verdictText(verdict)}</Pill> <span style={dim}>{stamp(ruling.when)} · {baseName(ruling.report)}</span></div> : null}
             {failure ? <Pill tone="danger">{failure}</Pill> : null}
             <table className="st-table">
                 <thead>
@@ -1167,10 +1167,10 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
                         const units = asArr<Json>(row.units).filter((unit) => txt(unit.status) === 'retire');
                         return [
                             <tr key={key} title={tip}>
-                                <td>{txt(row.label)}{status === 'retire' && txt(row.retired_reason) ? <div style={{ ...dim, fontSize: 10 }}>{txt(row.retired_reason)}</div> : null}</td>
-                                <td><span style={{ fontSize: 10 }}><Pill tone={MECHANISM_STATUS[status]?.tone ?? 'plain'} badge>{MECHANISM_STATUS[status]?.text ?? status}</Pill></span></td>
-                                <td style={{ ...dim, fontSize: 11 }}>{txt(row.rhythm)}</td>
-                                <td style={mono}>{row.trial ? `${txt(trial.passes)}/${txt(trial.window)} · ${txt(trial.effects)} effet(s) · total ${txt(trial.total_effects)}/${txt(trial.total_passes)}` : '—'}{txt(trial.rest) ? <div style={{ ...dim, fontSize: 10 }}>{txt(trial.rest)}</div> : null}</td>
+                                <td>{txt(row.label)}{status === 'retire' && txt(row.retired_reason) ? <div style={{ ...dim, fontSize: 12 }}>{txt(row.retired_reason)}</div> : null}</td>
+                                <td><span style={{ fontSize: 12 }}><Pill tone={MECHANISM_STATUS[status]?.tone ?? 'plain'} badge>{MECHANISM_STATUS[status]?.text ?? status}</Pill></span></td>
+                                <td style={{ ...dim, fontSize: 12 }}>{txt(row.rhythm)}</td>
+                                <td style={mono}>{row.trial ? `${txt(trial.passes)}/${txt(trial.window)} · ${txt(trial.effects)} effet(s) · total ${txt(trial.total_effects)}/${txt(trial.total_passes)}` : '—'}{txt(trial.rest) ? <div style={{ ...dim, fontSize: 12 }}>{txt(trial.rest)}</div> : null}</td>
                                 <td>
                                     <Btn size="sm" variant="secondary" disabled={busy !== ''}
                                         title={status === 'retire' ? 'Rétablir : le mécanisme reprend au prochain tour du travailleur, avec une fenêtre d’essai neuve' : 'Suspendre : le travailleur ne le lance plus jusqu’à ce que vous le rétablissiez'}
@@ -1181,8 +1181,8 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
                             </tr>,
                             ...units.map((unit) => (
                                 <tr key={`${key}:${txt(unit.unit)}`}>
-                                    <td style={{ paddingLeft: 20 }}>{txt(unit.unit)}<div style={{ ...dim, fontSize: 10 }}>{txt(unit.reason)}</div></td>
-                                    <td><span style={{ fontSize: 10 }}><Pill tone="warn" badge>retiré</Pill></span></td>
+                                    <td style={{ paddingLeft: 20 }}>{txt(unit.unit)}<div style={{ ...dim, fontSize: 12 }}>{txt(unit.reason)}</div></td>
+                                    <td><span style={{ fontSize: 12 }}><Pill tone="warn" badge>retiré</Pill></span></td>
                                     <td />
                                     <td style={mono}>{txt(unit.passes)} passage(s)</td>
                                     <td>
@@ -1195,15 +1195,15 @@ export function Autonomy({ reload = 0 }: { reload?: number }) {
                 </tbody>
             </table>
             {quiet.length ? (
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 11 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12 }}>
                     <span style={dim}>{everything ? `dont ${quiet.length} adoptés qui tournent sur leur signal` : `${quiet.length} mécanismes adoptés tournent sur leur signal, sans décision à prendre`}</span>
                     <Btn size="sm" variant="secondary" onClick={() => setEverything((value) => !value)}>{everything ? 'Replier' : 'Tout afficher'}</Btn>
                 </div>
             ) : null}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <div style={{ fontSize: 11, fontWeight: 600 }}>Derniers changements</div>
+                <div style={{ fontSize: 12, fontWeight: 600 }}>Derniers changements</div>
                 {changes.length ? changes.map((change, index) => (
-                    <div key={index} style={{ display: 'flex', gap: 8, fontSize: 11 }}>
+                    <div key={index} style={{ display: 'flex', gap: 8, fontSize: 12 }}>
                         <span style={{ ...mono, width: 110 }}>{stamp(change.ts)}</span>
                         <span style={{ width: 70 }}>{txt(change.action) === 'reinstate' ? 'rétabli' : 'retiré'}</span>
                         <span style={{ width: 160 }}>{txt(change.key)}{txt(change.unit) ? ` · ${txt(change.unit)}` : ''}</span>
@@ -1270,23 +1270,23 @@ export function EvalPanel({ reload = 0 }: { reload?: number }) {
     return (
         <>
             <section style={{ ...card, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12, alignItems: 'baseline' }}>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 13, alignItems: 'baseline' }}>
                     <strong>Évaluation de l'agent complet</strong>
                     <span style={{ opacity: 0.7 }}>{txt(evaluation.when)}</span>
                     <span style={{ opacity: 0.7 }}>suite {txt(evaluation.suite_version)}</span>
                     <span style={{ opacity: 0.7 }}>mode {txt(cell.mode)} · moteur {txt(cell.engine)} · {txt(cell.model)} · graine {txt(cell.seed)}</span>
                     {newerRuns.length ? (
-                        <span style={{ ...dim, fontSize: 11 }} title={newerRuns.join(', ')}>
+                        <span style={{ ...dim, fontSize: 12 }} title={newerRuns.join(', ')}>
                             {served.complete === false ? 'passage partiel' : 'dernière cellule'} ; {newerRuns.length} passage(s) partiel(s) plus récent(s) dans « Tous les rapports »
                         </span>
                     ) : null}
                     {served.other_model === true ? (
-                        <span style={{ fontSize: 11, color: 'var(--st-warn-text)' }} title="aucun rapport du modèle servi : la grille affichée vient d'un autre modèle">
+                        <span style={{ fontSize: 12, color: 'var(--st-warn-text)' }} title="aucun rapport du modèle servi : la grille affichée vient d'un autre modèle">
                             modèle servi {txt(served.model_served)} : aucun rapport, grille d'un autre modèle
                         </span>
                     ) : null}
                     <span style={{ flex: 1 }} />
-                    <span style={{ ...dim, fontSize: 11 }} title="dernière cellule de même mode, moteur, modèle, machine, graine et suite">
+                    <span style={{ ...dim, fontSize: 12 }} title="dernière cellule de même mode, moteur, modèle, machine, graine et suite">
                         contre {txt(progress.against) || 'aucune cellule comparable'}
                     </span>
                 </div>
@@ -1305,7 +1305,7 @@ export function EvalPanel({ reload = 0 }: { reload?: number }) {
             <section style={card}>
                 <div style={{ ...dim, marginBottom: 6 }}>Grille sur 1000 points et indices composites (docs/EVALUATION.md 3.6 à 3.8) : {frText(txt(evaluation.verdict))}</div>
                 {asObj(evaluation.grid).complete === true ? null : (
-                    <div style={{ ...dim, marginBottom: 6, fontSize: 11 }}>
+                    <div style={{ ...dim, marginBottom: 6, fontSize: 12 }}>
                         pour compléter la cellule : eval_runner run {nextCommand || '--family all'} (chaque famille nomme ci-dessous les instruments qui lui manquent)
                     </div>
                 )}
@@ -1317,7 +1317,7 @@ export function EvalPanel({ reload = 0 }: { reload?: number }) {
                         const inPlay = num(entry.in_play) ?? 0;
                         const adaptations = asArr<string>(entry.adaptations);
                         return (
-                            <div key={family} style={{ fontSize: 11, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 4 }} title={asArr<string>(entry.missing).join(', ')}>
+                            <div key={family} style={{ fontSize: 12, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 4 }} title={asArr<string>(entry.missing).join(', ')}>
                                 <div style={{ display: 'flex', gap: 6 }}>
                                     <strong style={mono}>{family}</strong>
                                     <span style={{ flex: 1 }} />
@@ -1334,7 +1334,7 @@ export function EvalPanel({ reload = 0 }: { reload?: number }) {
                         );
                     })}
                 </div>
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11, marginTop: 8 }}>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12, marginTop: 8 }}>
                     {Object.entries(asObj(evaluation.indices)).map(([name, raw]) => {
                         const entry = asObj(raw);
                         const complete = entry.complete === true;
@@ -1351,7 +1351,7 @@ export function EvalPanel({ reload = 0 }: { reload?: number }) {
                 <Section id="eval-history" title="Suivi longitudinal"
                     sub={`${history.length} autres rapports, ${comparable.length} comparables à cette cellule`}
                     defaultOpen={false}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                         <thead>
                             <tr style={{ textAlign: 'left', opacity: 0.6 }}>
                                 <th style={{ fontWeight: 500 }}>cellule</th>
@@ -1424,7 +1424,7 @@ export function BenchView({ view, reload = 0 }: { view: Json | null; reload?: nu
                 <div style={{ marginTop: 10 }}>
                     <div style={{ ...dim, marginBottom: 4 }}>Jamais pire que Strata seul, par famille (justesse et durée) :</div>
                     {Object.keys(gateFamilies).length ? (
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                             <thead>
                                 <tr style={{ textAlign: 'left', opacity: 0.7 }}>
                                     <th>famille</th><th>Cereb</th><th>Strata seul</th><th>n</th>
@@ -1459,7 +1459,7 @@ export function BenchView({ view, reload = 0 }: { view: Json | null; reload?: nu
                 sub={`${latest.size} familles, ${txt(view.count)} rapports sur disque`} defaultOpen>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 6 }}>
                     {[...latest.entries()].slice(0, 24).map(([key, report]) => (
-                        <div key={key} style={{ fontSize: 11, padding: '4px 0', borderTop: '1px solid rgba(255,255,255,0.06)' }} title={probe(report)}>
+                        <div key={key} style={{ fontSize: 12, padding: '4px 0', borderTop: '1px solid rgba(255,255,255,0.06)' }} title={probe(report)}>
                             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                                 <strong style={mono}>{key}</strong>
                                 {schemaBadge(report)}
@@ -1467,7 +1467,7 @@ export function BenchView({ view, reload = 0 }: { view: Json | null; reload?: nu
                                 <span style={{ opacity: 0.6 }}>{when(report)}</span>
                             </div>
                             <div style={{ ...mono, opacity: 0.8 }}>{truncate(txt(report.summary) || '(rapport sans résumé)', 260)}</div>
-                            {report.valid === false ? <div style={{ color: 'var(--st-danger-text)', fontSize: 10 }}>{truncate(problems(report), 200)}</div> : null}
+                            {report.valid === false ? <div style={{ color: 'var(--st-danger-text)', fontSize: 12 }}>{truncate(problems(report), 200)}</div> : null}
                         </div>
                     ))}
                 </div>
@@ -1479,7 +1479,7 @@ export function BenchView({ view, reload = 0 }: { view: Json | null; reload?: nu
                 </div>
                 <div style={{ maxHeight: '48vh', overflowY: 'auto' }}>
                     {shown.map((report, index) => (
-                        <div key={`${txt(report.name)}-${index}`} style={{ display: 'grid', gridTemplateColumns: '120px 230px 96px 1fr', gap: 8, fontSize: 11, padding: '3px 0', alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.06)' }} title={probe(report)}>
+                        <div key={`${txt(report.name)}-${index}`} style={{ display: 'grid', gridTemplateColumns: '120px 230px 96px 1fr', gap: 8, fontSize: 12, padding: '3px 0', alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.06)' }} title={probe(report)}>
                             <span style={{ ...mono, opacity: 0.65 }}>{when(report)}</span>
                             <span style={mono}>{truncate(txt(report.name), 34)}</span>
                             <span>{schemaBadge(report)}</span>
@@ -1506,26 +1506,26 @@ export function IdleState({ view }: { view: Json | null }) {
     const cycle = num(live.cycle_every_s);
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 11 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 12 }}>
                 <Pill tone={live.busy ? 'warn' : 'ok'} badge>{live.busy ? 'appel en cours' : 'au repos'}</Pill>
                 <span style={dim}>dernier cycle {age === null ? '—' : spanText(age)}{nextIn !== null ? ` · prochain dans ${spanText(nextIn)}` : ''}{cycle !== null ? ` · cadence ${spanText(cycle)}` : ''}</span>
-                {Object.keys(plan).length ? <span style={{ ...mono, fontSize: 10 }}>plan {txt(plan.next ?? 0)}/{txt(plan.total ?? 0)}</span> : null}
+                {Object.keys(plan).length ? <span style={{ ...mono, fontSize: 12 }}>plan {txt(plan.next ?? 0)}/{txt(plan.total ?? 0)}</span> : null}
             </div>
             {Object.keys(current).length ? (
-                <div style={{ fontSize: 11 }}>
+                <div style={{ fontSize: 12 }}>
                     <strong>{txt(current.label) || txt(current.action) || 'cycle courant'}</strong>
-                    {current.goal ? <span style={{ ...dim, fontSize: 10 }}> · {frText(txt(current.goal_title) || txt(current.goal))}</span> : null}
-                    {current.reason ? <div style={{ ...dim, fontSize: 10 }}>{frText(txt(current.reason))}</div> : null}
+                    {current.goal ? <span style={{ ...dim, fontSize: 12 }}> · {frText(txt(current.goal_title) || txt(current.goal))}</span> : null}
+                    {current.reason ? <div style={{ ...dim, fontSize: 12 }}>{frText(txt(current.reason))}</div> : null}
                 </div>
             ) : null}
             {thoughts.length ? (
                 <div style={{ maxHeight: '30vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 3 }}>
                     {thoughts.slice(0, 8).map((row, index) => (
-                        <div key={index} style={{ fontSize: 11, borderTop: index ? '1px solid var(--st-line-soft)' : undefined, paddingTop: index ? 3 : 0 }}>
+                        <div key={index} style={{ fontSize: 12, borderTop: index ? '1px solid var(--st-line-soft)' : undefined, paddingTop: index ? 3 : 0 }}>
                             <span style={{ ...mono, opacity: 0.55 }}>{timeOfDay(row.ts)}</span>{' '}
                             <strong>{txt(row.label) || txt(row.action) || txt(row.kind) || 'épisode'}</strong>{' '}
                             <span style={{ opacity: 0.85 }}>{truncate(frText(txt(row.goal_title || row.reason || row.text || row.effect || '')), 220)}</span>
-                            {row.outcome ? <span style={{ ...dim, fontSize: 10 }}> · {frText(txt(row.outcome))}</span> : null}
+                            {row.outcome ? <span style={{ ...dim, fontSize: 12 }}> · {frText(txt(row.outcome))}</span> : null}
                         </div>
                     ))}
                 </div>
@@ -1547,7 +1547,7 @@ export function GateApprovals({ view, busy, onRevoke }: { view: Json | null; bus
     const total = servers.reduce((sum, [, names]) => sum + names.length, 0);
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ ...dim, fontSize: 11 }}>
+            <div style={{ ...dim, fontSize: 12 }}>
                 {total} outil(s) approuvé(s) « Toujours » · mode Manuel seulement ; Plan reste en lecture seule. Retirer une approbation ne l'accorde jamais.
             </div>
             {servers.map(([server, names]) => (

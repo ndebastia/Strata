@@ -408,6 +408,12 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
   .pdf-controls { bottom: 12px; }
 }
 
+/* Cereb (patch 0127): with its selector the Tasks controls are about 760 px wide and covered the title of a window of 1280; they take a row under it, as on a phone below. */
+@media (min-width: 768px) and (max-width: 1360px) {
+  .main__head:has(.tasks-actions) { height: auto; flex-wrap: wrap; row-gap: 10px; }
+  .main__head:has(.tasks-actions) .main__actions { flex: 1 1 100%; min-width: 0; }
+}
+
 /* Small Astra review: keep mobile controls and their details together. */
 @media (max-width: 767px) {
   .main__head, .main__head.main__head--plain { height: auto; }

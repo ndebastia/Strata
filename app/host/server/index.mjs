@@ -2291,15 +2291,6 @@ async function api(req, res, path, method, url) {
   }
 
   // The folder a chat works in, and opening its files by path (notes-split-agent8.md).
-  if (path === '/api/cereb/worker' && method === 'GET') {
-    // Cereb (patch 0035): the worker's feed for the Tasks board, beside 0030's views (left untouched).
-    try {
-      const answer = await fetch(cerebGateway() + '/api/idle?take=60', { signal: AbortSignal.timeout(8000) });
-      return json(res, answer.status, await answer.json());
-    } catch (e) {
-      return error(res, 503, 'Cereb gateway did not answer: ' + String(e?.message ?? e));
-    }
-  }
   if (path.startsWith('/api/cereb/') && method === 'GET') {
     // Cereb (patch 0030): Tasks reads its own origin, the gateway owns the goals and the loop's agenda.
     const views = {
@@ -3063,6 +3054,8 @@ async function routeInference(req, res, path, method, via) {
     if(method==='POST'&&['/v1/chat/completions','/v1/messages','/v1/responses'].includes(path)){if(store.get().serving?.pauseServing)return error(res,503,'New API requests are paused.');if(path==='/v1/responses'&&!native.state().capabilities.responses)return error(res,501,'Update the native Strata installation to use the Responses API.');return nativeGateway({req,res,path,body:await readBody(req,maxBody),control:native,serving,mcpAllowed:model=>serving.mcpToolsAllowed(req,via,model)});}
   }
   /* Cereb patch 0036: without a native instance, the API is still Cereb's: relayed as it came, streamed back. */
+  /* Cereb patch 0127: and so are its models: the list was empty while the chat answered. */
+  if(process.env.CEREB_GATEWAY_URL&&method==='GET'&&path==='/v1/models'){try{const answer=await fetch(`${process.env.CEREB_GATEWAY_URL}/models`,{signal:AbortSignal.timeout(5000)});return json(res,answer.status,await answer.json());}catch(e){return error(res,502,`Cereb gateway unreachable: ${e.message}`);}}
   if(process.env.CEREB_GATEWAY_URL&&method==='POST'&&['/v1/chat/completions','/v1/messages','/v1/responses'].includes(path)){if(store.get().serving?.pauseServing)return error(res,503,'New API requests are paused.');const body=await readBody(req,12*1024*1024),controller=new AbortController();res.on('close',()=>{if(!res.writableEnded)controller.abort();});let response;try{response=await fetch(`${process.env.CEREB_GATEWAY_URL}${path.slice(3)}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:controller.signal});}catch(e){return error(res,502,`Cereb gateway unreachable: ${e.message}`);}res.writeHead(response.status,{'content-type':response.headers.get('content-type')??'application/json','cache-control':'no-cache','x-accel-buffering':'no'});try{for await(const chunk of response.body??[])res.write(chunk);}catch{}return res.end();}
   if(path==='/v1/responses'&&method==='POST')return error(res,503,'Load a native Strata model to use the Responses API.');
 

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from './client';
 import { isRemote, operatorAfar } from './cereb-remote';
 import { boardCards, boardNeedCount, type BackgroundJob, type BoardPending, type BoardResult } from './board';
-import type { PlannedWork, RecentWork, WorkerEpisode } from './board';
+import type { AskingGoal, PlannedWork, RecentWork } from './board';
+import { askingGoals, type HeldGoal } from './cereb-goals';
 import { liveChatIds, loopChatIds, useStore } from './store';
 import type { Task } from './tasks';
 
@@ -11,16 +12,14 @@ import type { Task } from './tasks';
  * many parts of the page use them), turned into cards together with the chats in this browser.
  */
 // Cereb (patch 0030): `background` is the loop's agenda; `backgroundKnown` false while the gateway does not answer.
-interface Shared { tasks: Task[]; pending: BoardPending[] | null; background: BackgroundJob[]; backgroundKnown: boolean; planned: PlannedWork[]; recent: RecentWork[]; ready: boolean; error: string }
-let shared: Shared = { tasks: [], pending: null, background: [], backgroundKnown: false, planned: [], recent: [], ready: false, error: '' };
-// Cereb (patch 0035): the worker's last episode, read with the board; null while the gateway does not answer.
-let worker: WorkerEpisode | null = null;
+interface Shared { tasks: Task[]; pending: BoardPending[] | null; background: BackgroundJob[]; backgroundKnown: boolean; planned: PlannedWork[]; recent: RecentWork[]; asking: AskingGoal[]; ready: boolean; error: string }
+let shared: Shared = { tasks: [], pending: null, background: [], backgroundKnown: false, planned: [], recent: [], asking: [], ready: false, error: '' };
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | null = null;
 let inFlight = false;
 const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
-/** Cereb patch 0051: what the board reads from afar, the approvals that wait; tasks, agenda and worker are the poste's. */
+/** Cereb patch 0051: what the board reads from afar, the approvals that wait; tasks and agenda are the poste's. */
 async function refreshPending() {
   const waiting = await api.get<{ chats: { chatId: string; folder: string | null; pending: { callId: string; at: number }[] }[] }>('/api/agent/pending').catch(() => null);
   shared = { ...shared, pending: waiting ? waiting.chats.map(c => ({ chatId: c.chatId, folder: c.folder, callIds: c.pending.map(p => p.callId), at: Math.min(...c.pending.map(p => p.at)) })) : null, ready: true, error: '' };
@@ -33,19 +32,20 @@ async function refresh() {
   if (isRemote() && !operatorAfar()) return refreshPending();
   inFlight = true;
   try {
-    const idle = api.get<{ thoughts?: IdleThought[] }>('/api/cereb/worker').catch(() => null);
-    const [tasks, waiting, agenda] = await Promise.all([
+    const [tasks, waiting, agenda, goals] = await Promise.all([
       api.get<{ tasks: Task[] }>('/api/tasks'),
       api.get<{ chats: { chatId: string; folder: string | null; pending: { callId: string; at: number }[] }[] }>('/api/agent/pending').catch(() => null),
       api.get<{ rows: BackgroundJob[]; planned?: PlannedWork[]; recent?: RecentWork[] }>('/api/cereb/agenda').catch(() => null),
+      api.get<{ goals: HeldGoal[] }>('/api/cereb/goals').catch(() => null),
     ]);
-    worker = workerEpisode((await idle)?.thoughts);
     shared = {
       tasks: tasks.tasks,
       // Unknown (the host did not answer) is not the same as "nothing waits": the chats' own cards are trusted then.
       pending: waiting ? waiting.chats.map(c => ({ chatId: c.chatId, folder: c.folder, callIds: c.pending.map(p => p.callId), at: Math.min(...c.pending.map(p => p.at)) })) : null,
-      background: agenda?.rows ?? [], backgroundKnown: !!agenda,
-      planned: agenda?.planned ?? [], recent: agenda?.recent ?? [],
+      // A reading that failed keeps the last one: a slow answer emptied the page and called the gateway silent.
+      background: agenda?.rows ?? shared.background, backgroundKnown: !!agenda || shared.backgroundKnown,
+      planned: agenda?.planned ?? shared.planned, recent: agenda?.recent ?? shared.recent,
+      asking: goals ? askingGoals(goals.goals) : shared.asking,
       ready: true, error: '',
     };
   } catch (e) {
@@ -97,14 +97,6 @@ export function useBoardNeed(): number {
   );
 }
 
-type IdleThought = { ts?: number; action?: string; goal?: string | null; outcome?: string | null; effect?: string | null };
-
-/** Cereb (patch 0035): the newest goal episode of the worker's feed, or null. */
-function workerEpisode(thoughts: IdleThought[] | undefined): WorkerEpisode | null {
-  const last = (thoughts ?? []).find(t => t.action === 'goal' && t.goal);
-  return last ? { at: (last.ts ?? 0) * 1000, goal: String(last.goal), outcome: String(last.outcome ?? ''), effect: String(last.effect ?? '') } : null;
-}
-
 export function useBoard(): { board: BoardResult; ready: boolean; error: string; tasks: Task[]; background: BackgroundJob[]; backgroundKnown: boolean; planned: PlannedWork[] } {
   const [, tick] = useState(0);
   useEffect(() => subscribe(() => tick(n => n + 1)), []);
@@ -113,7 +105,7 @@ export function useBoard(): { board: BoardResult; ready: boolean; error: string;
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
   useEffect(() => { const t = setInterval(() => setMinute(Math.floor(Date.now() / 60_000)), 30_000); return () => clearInterval(t); }, []);
   const board = useMemo(
-    () => boardCards({ worker, tasks: shared.tasks, sessions, liveChats: liveChatIds(), loopChats: loopChatIds(), pending: shared.pending, activeSession, now: Date.now(), background: shared.background, recent: shared.recent }),
+    () => boardCards({ tasks: shared.tasks, sessions, liveChats: liveChatIds(), loopChats: loopChatIds(), pending: shared.pending, activeSession, now: Date.now(), background: shared.background, recent: shared.recent, asking: shared.asking }),
     // `live` (how many chats are mid-turn) changes whenever a turn starts or ends; the shared snapshot changes by object identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [shared, sessions, activeSession, live, minute],

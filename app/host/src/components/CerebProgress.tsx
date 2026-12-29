@@ -15,13 +15,13 @@ import { CerebBenchesSection, CerebLearningSection, CerebMechanismsSection } fro
 export function CerebProgress() {
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Section id="progress-verdicts" title="Les cinq questions" sub="dernière cellule comparable : ce que le rapport d'évaluation répond" defaultOpen>
+            <Section id="progress-verdicts" title="Cereb s'améliore-t-il ?" sub="la dernière évaluation complète, comparée à la précédente" defaultOpen>
                 <EvalVerdicts />
             </Section>
-            <Section id="progress-curve" title="Progression par l'expérience" sub="apprenant contre bras gelé, tâches jamais vues" defaultOpen>
+            <Section id="progress-curve" title="Apprend-il de son expérience ?" sub="le Cereb qui apprend contre une copie figée, sur des tâches qu'aucun des deux n'a vues" defaultOpen>
                 <CurveRow />
             </Section>
-            <Section id="progress-strategies" title="Stratégies apprises" sub="la banque de stratégies que le juge de progression allume ou éteint ; jamais des réponses" defaultOpen={false}>
+            <Section id="progress-strategies" title="Stratégies apprises" sub="des façons de faire retenues, jamais des réponses ; mises en service seulement si la mesure les confirme" defaultOpen={false}>
                 <StrategiesRow />
             </Section>
             {isDaily() ? null : (
@@ -46,7 +46,7 @@ function StrategiesRow() {
 }
 
 /** The two arms of the progression bench (docs/PROGRESSION.md): the learner against the frozen copy. */
-const PROGRESSION_ARMS: [string, string, string][] = [['apprenant', 'apprenant', '#54c99a'], ['gele', 'gelé', '#7d8698']];
+const PROGRESSION_ARMS: [string, string, string][] = [['apprenant', 'apprenant', '#54c99a'], ['gele', 'copie figée', '#7d8698']];
 
 /**
  * Reading of the last epoch, never a verdict: the slots where only one arm is right
@@ -62,16 +62,16 @@ function ProgressionDetail({ epoch }: { epoch: Json | undefined }) {
     };
     if (num(paired.mcnemar_p) === null && !families.length) return null;
     return (
-        <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', fontSize: 11 }}>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', fontSize: 12 }}>
             {num(paired.mcnemar_p) !== null ? (
                 <span title="Créneaux où un seul bras a raison (apprenant seul / gelé seul) et p du test de McNemar exact bilatéral : une lecture, la porte d'adoption reste la borne de Wilson">
-                    {`discordances ${txt(paired.learner_only)}/${txt(paired.frozen_only)}, ${pShown(num(paired.mcnemar_p))}`}
+                    {`${txt(paired.learner_only)} réussies par lui seul, ${txt(paired.frozen_only)} par la copie seule (${pShown(num(paired.mcnemar_p))})`}
                 </span>
             ) : null}
             {families.length ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'auto auto auto', columnGap: 12, rowGap: 2 }}>
-                    <span style={dim}>famille</span><span style={dim}>apprenant</span><span style={dim}>gelé</span>
-                    {families.map(([family, arms]) => (
+                    <span style={dim}>famille</span><span style={dim}>apprenant</span><span style={dim}>copie figée</span>
+                    {families.filter(([, arms]) => Object.values(asObj(arms)).some((pair) => asArr<number>(pair)[1])).map(([family, arms]) => (
                         <Fragment key={family}>
                             <span>{frText(family)}</span>
                             <span>{share(asObj(arms).apprenant)}</span>
@@ -114,10 +114,10 @@ function ProgressionCurve({ view }: { view: Json | null }) {
                 {contaminated.length ? <Pill tone="danger" dot>{`contamination : époque ${contaminated.map((epoch) => txt(epoch.epoch)).join(', ')}`}</Pill> : null}
                 {PROGRESSION_ARMS.map(([key, label, tone]) => {
                     const arm = asObj(asObj(last?.arms)[key]);
-                    return <span key={key} style={{ ...dim, fontSize: 11 }}><span style={{ color: tone }}>●</span> {label} {num(arm.rate) !== null ? `${Math.round((num(arm.rate) ?? 0) * 100)} % (${txt(arm.eval_correct)}/${txt(arm.eval_n)})` : '—'}</span>;
+                    return <span key={key} style={{ ...dim, fontSize: 12 }}><span style={{ color: tone }}>●</span> {label} {num(arm.rate) !== null ? `${Math.round((num(arm.rate) ?? 0) * 100)} % (${txt(arm.eval_correct)}/${txt(arm.eval_n)})` : '—'}</span>;
                 })}
                 <span style={{ flex: 1 }} />
-                <span style={{ ...dim, fontSize: 10 }}>{txt(view.protocol)} · graine {txt(view.seed)} · ×{txt(view.repeat)} · {asArr<string>(view.families).join(', ')}</span>
+                <span style={{ ...dim, fontSize: 12 }}>{txt(view.protocol)} · graine {txt(view.seed)} · ×{txt(view.repeat)} · {asArr<string>(view.families).join(', ')}</span>
             </div>
             {epochs.length ? (
                 <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="justesse d'évaluation par époque, apprenant et gelé" style={{ width: '100%', maxWidth: width, height: 'auto' }}>
@@ -151,7 +151,7 @@ function ProgressionCurve({ view }: { view: Json | null }) {
                 </svg>
             ) : <div style={dim}>rapport sans époque</div>}
             <ProgressionDetail epoch={last} />
-            <div style={{ ...dim, fontSize: 10 }}>rapport {txt(view.report)} · justesse sur une moitié jamais vue ; adopter = borne basse de l'apprenant au-dessus du gelé à la dernière époque</div>
+            <div style={{ ...dim, fontSize: 12 }}>rapport {txt(view.report)} · justesse sur une moitié jamais vue ; adopter = borne basse de l'apprenant au-dessus du gelé à la dernière époque</div>
         </div>
     );
 }
@@ -172,7 +172,7 @@ function EvalVerdicts({ reload = 0 }: { reload?: number }) {
     }, [reload]);
     if (!evaluation) return <div style={dim}>chargement…</div>;
     if (evaluation.ok === false || evaluation.empty) {
-        return <div style={dim}>aucune cellule comparable : python -m launchers.bench.eval_runner run --family all</div>;
+        return <div style={dim}>aucune évaluation complète encore : python -m launchers.bench.eval_runner run --family all</div>;
     }
     const cell = asObj(evaluation.cell);
     const verdicts = asObj(asObj(evaluation.progress).verdicts);
@@ -184,19 +184,19 @@ function EvalVerdicts({ reload = 0 }: { reload?: number }) {
                 const verdictKey = txt(asObj(verdicts[key]).verdict) || 'non mesure';
                 const thin = num(answer.value) !== null ? thinInstruments(answer) : [];
                 return (
-                    <div key={key} style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 11 }}>
+                    <div key={key} style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 12 }}>
                         <span style={{ flex: 1 }}>{QUESTION_TEXT[key] ?? txt(answer.question)}</span>
                         {thin.length ? (
-                            <span style={{ fontSize: 10, color: 'var(--st-warn-text)' }} title={`moyenne non pondérée : ${thin.length} instrument(s) sur moins de ${THIN_N} items pèsent autant qu'un banc complet`}>indicatif</span>
+                            <span style={{ fontSize: 12, color: 'var(--st-warn-text)' }} title={`moyenne non pondérée : ${thin.length} instrument(s) sur moins de ${THIN_N} items pèsent autant qu'un banc complet`}>indicatif</span>
                         ) : null}
                         <span style={mono}>{questionHeadline(answer)}</span>
-                        <span style={{ fontSize: 10 }}><Pill tone={verdictPill(verdictKey)} badge>{VERDICT_TEXT[verdictKey] ?? verdictKey}</Pill></span>
+                        <span style={{ fontSize: 12 }}><Pill tone={verdictPill(verdictKey)} badge>{VERDICT_TEXT[verdictKey] ?? verdictKey}</Pill></span>
                         <span style={{ ...dim, width: 56, textAlign: 'right' }}>{txt(answer.measured)}/{txt(answer.planned)}</span>
                     </div>
                 );
             })}
-            <div style={{ ...dim, fontSize: 10 }} title={txt(evaluation.verdict)}>
-                cellule {txt(cell.cereb_version) || '?'} · {txt(evaluation.when) || 'date inconnue'}
+            <div style={{ ...dim, fontSize: 12 }} title={txt(evaluation.verdict)}>
+                Cereb {txt(cell.cereb_version) || '?'}, mesuré le {txt(evaluation.when) || 'date inconnue'}
                 {' · '}{evaluation.publishable === true ? 'publiable' : 'non publiable (campagne incomplète ou arbre modifié)'}
                 {isDaily() ? '' : ' · instruments et grille : section Bancs et évaluation ci-dessous'}
             </div>
@@ -214,7 +214,7 @@ function Strategies({ view }: { view: Json | null }) {
     if (!entries.length) return <div style={dim}>aucune stratégie enregistrée pour le moment.</div>;
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <div style={{ ...dim, fontSize: 11 }}>{entries.length} entrée(s) dans {txt(view.bank) || 'la banque'} · classées par utilité (retirées en bas)</div>
+            <div style={{ ...dim, fontSize: 12 }}>{entries.length} entrée(s) dans {txt(view.bank) || 'la banque'} · classées par utilité (retirées en bas)</div>
             <table className="st-table">
                 <thead><tr><th>utilité</th><th>texte</th><th>source</th><th className="num">usages</th><th>état</th></tr></thead>
                 <tbody>
