@@ -25,7 +25,7 @@ export function useCerebPush() {
 }
 
 /** Settings > General > Notify me on this device: off until a tap asks for the permission. */
-export function CerebPushSetting({ on, busy, toggle }: { on: boolean; busy: boolean; toggle: () => Promise<void> }) {
+export function CerebPushSetting({ on, busy, toggle }: Readonly<{ on: boolean; busy: boolean; toggle: () => Promise<void> }>) {
     return <button className="st-toggle" role="switch" aria-checked={on} aria-label="Me prévenir sur cet appareil"
         disabled={busy} onClick={() => void toggle()}/>;
 }

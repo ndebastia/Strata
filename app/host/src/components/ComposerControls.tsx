@@ -15,7 +15,7 @@ import { attachedText, moveNewDraft } from '../lib/cereb-attachments';
 import { artifactFromUrl, type PreviewArtifact } from '../lib/artifacts';
 import type { ChatMode, Session } from '../lib/types';
 import { attachChatPhoto } from '../lib/chat-photos';
-import { uploadChatFile, FILE_ACCEPT, MAX_ATTACH_BYTES } from '../lib/chat-attach-file';
+import { uploadChatFile, FILE_ACCEPT, MAX_ATTACH_BYTES, MAX_ATTACH_HERE_BYTES } from '../lib/chat-attach-file';
 import { useNative } from '../lib/native';
 import { QWEN4_EFFORT_MENU, QWEN4_DEFAULT_EFFORT_MENU, isQwen4Model } from '../lib/qwen4';
 import { GLIMMER_EFFORT_MENU, GLIMMER_DEFAULT_EFFORT_MENU } from '../lib/glimmer-catalog';
@@ -44,7 +44,7 @@ const qwen4Efforts = QWEN4_EFFORT_MENU;
 const THINKING_BUDGETS: [number, string][] = [[0, 'No limit'], [2048, '2K'], [8192, '8K'], [32768, '32K']];
 const textTypes = /\.(txt|md|markdown|csv|tsx?|jsx?|py|json|css|rs|go|sh|html?|ya?ml|toml|xml|log)$/i;
 /** Cereb patch 0056: documents saved to the chat's folder and read there by Cereb's read_document. */
-const DOCUMENT = /\.(pdf|docx?|docm|xlsx?|xlsm|pptx?|pptm|odt|ods|odp|rtf|epub|eml|zip|tsv)$/i;
+const DOCUMENT = /\.(pdf|docx?|docm|xlsx?|xlsm|pptx?|pptm|odt|ods|odp|rtf|epub|mobi|azw3?|cb[zr7t]|eml|zip|tsv)$/i;
 const photoTypes = /\.(png|jpe?g|webp|gif|svg|bmp|heic|heif)$/i;
 const isPhoto = (file: File) => file.type.startsWith('image/') || photoTypes.test(file.name);
 const photoErrors = new Set([
@@ -166,8 +166,9 @@ export function ComposerControls({ session, onPreview, onAttach, onAttachFile, o
                 // Cereb patch 0056: any document, or a text too big to inline, joins the chat as a PDF does; a new chat is made for it.
                 if (!directory && (DOCUMENT.test(file.name) || (textTypes.test(file.name) && file.size > 256 * 1024))) {
                     // Cereb (patch 0108): too big, it was only previewed and nothing said that the assistant did not have it.
-                    if (file.size > MAX_ATTACH_BYTES) {
-                        notices.add(tr('“{0}” is over {1} MB: it was not added.', [file.name, MAX_ATTACH_BYTES / 1024 / 1024]));
+                    const most = isRemote() ? MAX_ATTACH_BYTES : MAX_ATTACH_HERE_BYTES;
+                    if (file.size > most) {
+                        notices.add(tr('“{0}” is over {1} MB: it was not added.', [file.name, most / 1024 / 1024]));
                         continue;
                     }
                     // A PDF goes to the chat's folder and is named in the next message; "Open a file" still previews it.

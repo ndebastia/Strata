@@ -1,5 +1,7 @@
-/** The largest file a message takes, as the host's upload does (server/chat-uploads.mjs: MAX_UPLOAD_BYTES). */
+/** The largest file a message takes from afar: the entry relays 64 MB at most. */
 export const MAX_ATTACH_BYTES = 60 * 1024 * 1024;
+/** The same on the machine itself, as the host's upload does (server/chat-uploads.mjs: MAX_UPLOAD_BYTES). */
+export const MAX_ATTACH_HERE_BYTES = 256 * 1024 * 1024;
 
 /** A file that is not a picture or plain text (a PDF) is saved by the host in the chat's folder and named in the next message, so the assistant can open it (#3838). */
 export async function uploadChatFile(file: File, sessionId: string, fetchFn: typeof fetch = fetch): Promise<{ name: string }> {
@@ -11,4 +13,4 @@ export async function uploadChatFile(file: File, sessionId: string, fetchFn: typ
 }
 
 /** Types the Linux file dialog needs next to the extensions (WebKitGTK reads only the type part of `accept`). */
-export const FILE_ACCEPT = 'image/*,application/pdf,text/*,application/json,application/xml,.pdf,.txt,.md,.markdown,.csv,.ts,.tsx,.js,.jsx,.py,.json,.css,.rs,.go,.sh,.html,.htm,.yaml,.yml,.toml,.xml,.log,.tsv,.docx,.doc,.docm,.xlsx,.xls,.xlsm,.pptx,.ppt,.pptm,.odt,.ods,.odp,.rtf,.epub,.eml,.zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,application/rtf,application/epub+zip,message/rfc822,application/zip';
+export const FILE_ACCEPT = 'image/*,application/pdf,text/*,application/json,application/xml,.pdf,.txt,.md,.markdown,.csv,.ts,.tsx,.js,.jsx,.py,.json,.css,.rs,.go,.sh,.html,.htm,.yaml,.yml,.toml,.xml,.log,.tsv,.docx,.doc,.docm,.xlsx,.xls,.xlsm,.pptx,.ppt,.pptm,.odt,.ods,.odp,.rtf,.epub,.mobi,.azw,.azw3,.cbz,.cbr,.cb7,.cbt,.eml,.zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,application/rtf,application/epub+zip,message/rfc822,application/zip';

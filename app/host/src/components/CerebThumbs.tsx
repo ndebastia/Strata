@@ -9,7 +9,7 @@ const HAND = 'M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3Zm0 0 4-8a2.5 2.5 0 0 1 
  * Cereb patch 0059: a thumb up or down under an answer, from any surface; it teaches the turn's settings.
  * An answer whose decisions are not known (an older chat) keeps its thumb too: it names what to study again.
  */
-export function AnswerThumbs({ message, sessionId }: { message: ChatMessage; sessionId: string | null }) {
+export function AnswerThumbs({ message, sessionId }: Readonly<{ message: ChatMessage; sessionId: string | null }>) {
     const [failed, setFailed] = useState(false);
     const [choosing, setChoosing] = useState(false);
     const decisions = message.decisions ?? [];
@@ -36,9 +36,9 @@ export function AnswerThumbs({ message, sessionId }: { message: ChatMessage; ses
     return <>
         {hand(1, 'Bonne réponse')}
         {hand(-1, 'Mauvaise réponse')}
-        {choosing ? <span role="group" aria-label="Ce qui n'allait pas" className="cereb-reasons">
+        {choosing ? <fieldset aria-label="Ce qui n'allait pas" className="cereb-reasons">
             {REASONS.map(([reason, label]) => <button key={reason} type="button" className="st-btn st-btn--sm" onClick={() => void give({ vote: -1, reason })}>{label}</button>)}
-        </span> : null}
-        <span role="status" className="xs muted">{failed ? "Le pouce n'a pas pu être enregistré." : given && !choosing ? 'Merci.' : ''}</span>
+        </fieldset> : null}
+        <output className="xs muted">{failed ? "Le pouce n'a pas pu être enregistré." : given && !choosing ? 'Merci.' : ''}</output>
     </>;
 }

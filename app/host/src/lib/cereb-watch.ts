@@ -13,6 +13,8 @@ export interface StackStatus { tone: Tone; text: string; details: string[] }
 export interface WatchItem { key: string; text: string; target: WatchTarget }
 
 const asObj = (value: unknown): Json => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {});
+/** What a field says; an object or an absent field says nothing. */
+const words = (value: unknown): string => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
 const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 const plural = (n: number, one: string, many: string): string => `${n.toLocaleString('fr-FR')} ${n > 1 ? many : one}`;
 
@@ -28,8 +30,8 @@ interface Outage { name: string; alone: string; read: string; more?: string }
 
 /** A check the health pass holds in outage (`state.health.down`): its name, its sentence alone, what it read. */
 function outage(row: Json): Outage {
-    const check = String(row.check ?? '');
-    const detail = String(row.detail ?? '');
+    const check = words(row.check);
+    const detail = words(row.detail);
     const disk = /^disque:(\w:)$/.exec(check);
     if (disk) {
         const written = /^(\d+) Go/.exec(detail);
@@ -95,7 +97,7 @@ const EMBED_ERROR_OVER_S = 120;
 export function watchItems(state: Json | null, safety: Json | null, goals: Json | null, now: number = Date.now() / 1000): WatchItem[] {
     const items: WatchItem[] = [];
     const waiting = pending(safety);
-    if (safety && safety.ok === false && !safety.unreachable) {
+    if (safety?.ok === false && !safety.unreachable) {
         items.push({ key: 'safety-journal', text: 'journal de sûreté illisible', target: 'safety' });
     } else if (waiting) {
         items.push({ key: 'safety', text: refusals(waiting), target: 'safety' });
@@ -106,7 +108,7 @@ export function watchItems(state: Json | null, safety: Json | null, goals: Json 
     }
     const errors = asObj(asObj(state?.memory).semantic_error);
     if (count(errors.count) && now - count(errors.when) < (asObj(state?.memory).embed_online === true ? EMBED_ERROR_OVER_S : EMBED_ERROR_FRESH_S)) {
-        items.push({ key: 'memory', text: `${plural(count(errors.count), "erreur d'embedding", "erreurs d'embedding")} : ${String(errors.message ?? '')}`, target: 'memory' });
+        items.push({ key: 'memory', text: `${plural(count(errors.count), "erreur d'embedding", "erreurs d'embedding")} : ${words(errors.message)}`, target: 'memory' });
     }
     return items;
 }

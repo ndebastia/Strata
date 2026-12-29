@@ -7,7 +7,7 @@ type Welcome = { who?: string; topics?: Topic[] };
 
 const TOUR: readonly (readonly [string, string])[] = [
     ['Demander', 'Écrivez comme à une personne. Cereb cherche, compare et cite ses sources.'],
-    ['Joindre', 'Ajoutez une photo ou un document au message : Cereb le lit.'],
+    ['Joindre', 'Ajoutez une photo, un document, un livre ou une bande dessinée au message : Cereb le lit.'],
     ['Parler', 'Dictez votre message, ou ouvrez un appel et parlez.'],
     ['Juger', 'Le pouce sous une réponse apprend à Cereb ce qui vous convient.'],
     ['Se souvenir', 'Cereb retient ce qui compte pour vous. Écrivez « oublie » suivi du sujet pour l’effacer.'],
@@ -20,11 +20,11 @@ const OPERATOR_TOUR: readonly (readonly [string, string])[] = [
  * Cereb patch 0060: an empty chat opens on four subjects to click and a short tour, not on usage counts.
  * The gateway picks the subjects: the operator's follow what Cereb studies, a relative's are plain starts.
  */
-export function CerebWelcome({ loaded, onPickPrompt }: { loaded: boolean; onPickPrompt: (prompt: string) => void }) {
+export function CerebWelcome({ loaded, onPickPrompt }: Readonly<{ loaded: boolean; onPickPrompt: (prompt: string) => void }>) {
     const [welcome, setWelcome] = useState<Welcome | null>(null);
     useEffect(() => {
         let alive = true;
-        fetch(gatewayUrl('/api/welcome'), { cache: 'no-store' })
+        void fetch(gatewayUrl('/api/welcome'), { cache: 'no-store' })
             .then((answer) => (answer.ok ? answer.json() : null)).catch(() => null)
             .then((view: Welcome | null) => { if (alive) setWelcome(view ?? {}); });
         return () => { alive = false; };

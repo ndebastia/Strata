@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { isMobile } from '../lib/cereb-remote';
 import { chooseMic, chosenMic } from '../lib/cereb-voice';
 
-const ALIASES = ['default', 'communications'];
+const ALIASES = new Set(['default', 'communications']);
 
 /**
  * The microphone the dictation and the call open on this device (operator, 2026-12-20): a headset
@@ -17,7 +17,7 @@ export function CerebMicChoice() {
         if (isMobile() || !media) return undefined;
         const list = () => {
             media.enumerateDevices()
-                .then((all) => setMics(all.filter((device) => device.kind === 'audioinput' && device.deviceId && !ALIASES.includes(device.deviceId))))
+                .then((all) => setMics(all.filter((device) => device.kind === 'audioinput' && device.deviceId && !ALIASES.has(device.deviceId))))
                 .catch(() => setMics([]));
         };
         list();

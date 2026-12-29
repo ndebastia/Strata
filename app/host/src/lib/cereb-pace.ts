@@ -9,6 +9,8 @@ export type Json = Record<string, unknown>;
 export interface PaceTile { value: string; tone: string; sub: string; title: string }
 
 const asObj = (value: unknown): Json => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {});
+/** What a field says; an object or an absent field says nothing. */
+const words = (value: unknown): string => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
 const figure = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 const gib = (mib: number | null): string => (mib === null ? '?' : (mib / 1024).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 
@@ -24,11 +26,11 @@ export const PACE_TITLE = "Les travaux que Cereb lance de lui-même sur le moteu
 /** The tile's words: the level now, then the share of today that was held and the free memory against the cache's floor. */
 export function paceTile(pace: unknown): PaceTile {
     const view = asObj(pace);
-    const level = String(view.level ?? '');
+    const level = words(view.level);
     const today = asObj(asObj(view.days).today);
     const reading = asObj(view.reading);
     const held = level === 'retenu';
-    const value = view.suspended === true ? 'suspendu' : held ? CAUSE[String(view.cause ?? '')] ?? 'retenu' : level === 'plein' ? 'plein' : 'inconnu';
+    const value = view.suspended === true ? 'suspendu' : held ? CAUSE[words(view.cause)] ?? 'retenu' : level === 'plein' ? 'plein' : 'inconnu';
     const tone = level === 'plein' && view.suspended !== true ? '#54c99a' : '#e8a94c';
     const share = figure(today.share);
     const holds = figure(today.holds) ?? 0;
