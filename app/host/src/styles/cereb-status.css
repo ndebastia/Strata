@@ -54,3 +54,7 @@ html .settings-dialog .field { flex-wrap: wrap; }
 html .settings-dialog .field > .field__main { flex: 1 1 240px; }
 html .settings-dialog .field > .field__control { max-width: 100%; }
 html .settings-dialog .field > .field__control:has(> [role='switch']:only-child) { width: auto; }
+/* The skills header wraps when its buttons do not fit: the page's own width decides, not the window's (the side bar may be open). */
+html .main__head:has(.skills-header-search) { height: auto; min-height: var(--st-header-h); flex-wrap: wrap; gap: 10px; }
+html .main__head:has(.skills-header-search) > .main__titles { flex: none; }
+html .main__head:has(.skills-header-search) > .main__actions { flex: 1; flex-wrap: wrap; justify-content: flex-end; }

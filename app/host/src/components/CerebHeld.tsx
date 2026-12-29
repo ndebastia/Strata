@@ -29,7 +29,7 @@ export function CerebHeld({ goals, after }: { goals: readonly HeldGoal[]; after:
           <p className="small" style={{ overflowWrap: 'anywhere' }}>{frText(ended(goal.proposal ?? ''))}</p>
           {goal.applied ? <p className="small muted">Appliqué : la prochaine mesure le jugera.</p>
             : <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-              <input className="st-input" style={{ flex: '1 1 260px', minWidth: 0 }} maxLength={400} value={reasons[goal.id] ?? ''} onChange={e => setReasons({ ...reasons, [goal.id]: e.target.value })}
+              <input className="st-input" style={{ flex: '1 1 100%', minWidth: 0 }} maxLength={400} value={reasons[goal.id] ?? ''} onChange={e => setReasons({ ...reasons, [goal.id]: e.target.value })}
                 placeholder="Un mot pour Cereb, si vous voulez" aria-label={`Un mot pour Cereb : ${goal.title}`}/>
               <Btn size="sm" disabled={sending !== ''} title="Vous avez fait le changement : le but se ferme ou se rouvre à sa prochaine mesure." onClick={() => void answer(goal, 'applique')}>Je l’ai appliqué</Btn>
               <Btn size="sm" variant="secondary" disabled={sending !== ''} title="La proposition ne suffit pas : Cereb reprend ce but." onClick={() => void answer(goal, 'encourager')}>Encourager</Btn>

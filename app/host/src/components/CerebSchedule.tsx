@@ -7,7 +7,7 @@ import { useLocation } from '../lib/router';
 import { isDaily } from '../lib/cereb-remote';
 import { Encourage } from './CerebKit';
 import { CerebHeld } from './CerebHeld';
-import { heldGoals, type HeldGoal } from '../lib/cereb-goals';
+import { askingGoals, heldGoals, type HeldGoal } from '../lib/cereb-goals';
 import { frText } from './Cognition';
 import { CerebWorkerSection } from './CerebAdmin';
 import { Icon } from './ui';
@@ -46,12 +46,12 @@ export function CerebSchedule({ owner }: { owner: 'all' | BoardOwner }) {
   useEffect(() => { if (wanted && goals) heldRef.current?.scrollIntoView({ block: 'start' }); }, [wanted, goals === null]);
   if (!showJobs && !showGoals) return null;
   // A goal whose remedy is the person's (a commit, a bench rerun): Cereb's proposal, read here rather than in its memory (gateway goals_view.held).
-  const held = heldGoals(goals?.goals);
+  const held = heldGoals(goals?.goals), asking = askingGoals(held).length;
   const silent = <p className="small muted">{ready ? tr('The gateway did not answer.') : tr('Loading tasks\u2026')}</p>;
 
   return <div className="stack cereb-schedule">
     {showGoals && held.length ? <section className="stack stack--sm" aria-labelledby="cereb-held" ref={heldRef} style={{ scrollMarginTop: 80 }}>
-      <h2 className="h4" id="cereb-held">{tr('Cereb’s proposals waiting for you')}</h2>
+      <h2 className="h4" id="cereb-held">{asking ? tr('Cereb’s proposals waiting for you') : tr('Your answers, waiting for their measure')}</h2>
       <p className="small muted">{tr('Cereb named a cause and a remedy it may not apply itself; the goal reopens when its measure is read anew.')}</p>
       <CerebHeld goals={held} after={load}/>
     </section> : null}
