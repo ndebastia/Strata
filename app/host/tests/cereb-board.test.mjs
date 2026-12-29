@@ -15,7 +15,7 @@ const episode = (over = {}) => ({ at: S - 600, goal: 'interet:genealogie:1', tit
 test('what Cereb finished today is on the board, the latest pass of each goal, whatever its outcome', () => {
   const b = boardCards(input({ recent: [episode(), episode({ at: S - 7200, effect: 'ancien' }), episode({ goal: 'banc:1', title: 'Banc', outcome: 'echec', effect: '', sources: 0 })] }));
   assert.deepEqual(b.columns.done.map(c => [c.title, c.owner, c.source, c.chip.text, c.chip.tone]), [
-    ['Genealogie', 'cereb', 'background', 'Finished', 'good'], ['Banc', 'cereb', 'background', 'Failed', 'plain']]);
+    ['Genealogie', 'cereb', 'background', 'Finished', 'good'], ['Banc', 'cereb', 'background', 'No result', 'plain']]);
   const [study, bench] = b.columns.done;
   assert.equal(study.line, 'trois actes compares');
   assert.deepEqual(study.meta, { text: '{0} sources', params: [3] });

@@ -149,5 +149,7 @@
  "cereb158": "Las solicitudes aparecen aquí cuando una aplicación llama a la dirección de arriba. La conversación tiene su propio registro, en Monitor.",
  "cereb159": "Cereb se actualiza con su propio programa, que conserva sus añadidos. La comprobación de abajo solo indica lo que han publicado su base y su motor.",
  "cereb160": "Sus respuestas, a la espera de su medición",
- "cereb161": "Nueva versión: recargar"
+ "cereb161": "Nueva versión: recargar",
+ "cereb162": "Sin resultado",
+ "cereb163": "Aplazada"
 }

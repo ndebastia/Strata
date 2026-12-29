@@ -149,5 +149,7 @@
  "cereb158": "Requests appear here when an application calls the address above. The conversation has its own log, in Monitor.",
  "cereb159": "Cereb is updated by its own program, which keeps its additions. The check below only says what its base and its engine have published.",
  "cereb160": "Your answers, waiting for their measure",
- "cereb161": "New version: reload"
+ "cereb161": "New version: reload",
+ "cereb162": "No result",
+ "cereb163": "Postponed"
 }

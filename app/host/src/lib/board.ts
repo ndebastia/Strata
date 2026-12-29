@@ -221,6 +221,9 @@ function lastAssistant(s: Session) {
   return undefined;
 }
 
+/** Cereb: how a pass of its own work ended. One that found nothing is no fault for the person to handle. */
+const PASS_CHIPS: Record<string, { text: string; tone: 'good' | 'plain' }> = { fait: { text: 'Finished', tone: 'good' }, echec: { text: 'No result', tone: 'plain' } };
+
 /** Dismissed: the person dismissed it at or after the moment of the thing shown. */
 const dismissed = (ackedAt: string | null | undefined, since: number) => !!ackedAt && time(ackedAt) >= since;
 
@@ -339,7 +342,7 @@ export function boardCards(input: BoardInput): BoardResult {
     if (shown.has(pass.goal)) continue;
     shown.add(pass.goal);
     columns.done.push({ key: `background:goal:${pass.goal}`, source: 'background', owner: 'cereb', id: pass.goal, title: pass.title, column: 'done', at: pass.at * 1000, timeKind: 'plain', line: pass.effect || undefined,
-      ...(pass.sources ? { meta: { text: pass.sources > 1 ? '{0} sources' : '{0} source', params: [pass.sources] } } : {}), chip: pass.outcome === 'fait' ? { text: 'Finished', tone: 'good' } : { text: 'Failed', tone: 'plain' }, primary: 'view-result', menu: [] });
+      ...(pass.sources ? { meta: { text: pass.sources > 1 ? '{0} sources' : '{0} source', params: [pass.sources] } } : {}), chip: PASS_CHIPS[pass.outcome] ?? { text: 'Postponed', tone: 'plain' }, primary: 'view-result', menu: [] });
   }
   for (const list of Object.values(columns)) list.sort((a, b) => b.at - a.at);
   upcoming.sort((a, b) => a.at - b.at);
