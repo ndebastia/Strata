@@ -2,6 +2,7 @@
 so every caller and test still reaches them as `serve.server.<name>`."""
 from __future__ import annotations
 
+import _thread
 import hmac
 import json
 import math
@@ -58,6 +59,15 @@ class Server(ThreadingHTTPServer):
     def handle_error(self, request, client_address):
         if not isinstance(sys.exc_info()[1], ConnectionError):   # a client that hangs up needs no stack trace
             super().handle_error(request, client_address)
+
+    def process_request(self, request, client_address):
+        # Thread.start waits for the new thread to say it began.  With Windows out of virtual memory the thread died of a
+        # MemoryError before saying it, and the accept loop waited for ever: the port stayed open and answered nobody after
+        # the engine had ended.  A raw thread is not waited for: this one request is lost, the next one is served.
+        try:
+            _thread.start_new_thread(self.process_request_thread, (request, client_address))
+        except (RuntimeError, MemoryError):
+            self.shutdown_request(request)
 
     def server_close(self):
         # the hardware sampler serve() started for this server stops with it (test isolation: every Service a test
