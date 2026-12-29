@@ -294,6 +294,11 @@ export function ended(text: string): string {
     return text.length < 150 || /[.!?…»)\]`"'\u2019]$/.test(text) ? text : `${text}…`;
 }
 
+/** A stored text with what it holds between backticks set as code. */
+export function coded(text: string): ReactNode {
+    return text.split(/`([^`]+)`/).map((part, index) => index % 2 ? <code key={index} className="md-code">{part}</code> : part);
+}
+
 export function Notice({ text }: { text: string }) {
     return text ? <p className="small muted" style={{ margin: '6px 0 0' }}>{text}</p> : null;
 }

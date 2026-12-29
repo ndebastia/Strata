@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { frText } from './Cognition';
-import { ended, postJson } from './CerebKit';
+import { coded, ended, postJson } from './CerebKit';
 import { Btn, ErrorNotice, Icon } from './ui';
 import type { HeldGoal } from '../lib/cereb-goals';
 
@@ -26,7 +26,7 @@ export function CerebHeld({ goals, after }: { goals: readonly HeldGoal[]; after:
         <span className="task-icon" data-state={goal.applied ? 'active' : 'paused'}><Icon name="brain" size={20}/></span>
         <div className="task-copy">
           <div className="task-row__head"><h3 className="h4">{frText(goal.title)}</h3></div>
-          <p className="small" style={{ overflowWrap: 'anywhere' }}>{frText(ended(goal.proposal ?? ''))}</p>
+          <p className="small" style={{ overflowWrap: 'anywhere' }}>{coded(frText(ended(goal.proposal ?? '')))}</p>
           {goal.applied ? <p className="small muted">Appliqué : la prochaine mesure le jugera.</p>
             : <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
               <input className="st-input" style={{ flex: '1 1 100%', minWidth: 0 }} maxLength={400} value={reasons[goal.id] ?? ''} onChange={e => setReasons({ ...reasons, [goal.id]: e.target.value })}

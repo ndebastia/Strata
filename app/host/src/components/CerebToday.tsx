@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { CognitionPanel, frText, Section } from './Cognition';
 import { Pill } from './ui';
-import { asArr, asObj, Chip, dim, Encourage, type Json, num, spanText, timeOfDay, txt, useRoute } from './CerebKit';
+import { asArr, asObj, Chip, coded, dim, Encourage, type Json, num, spanText, timeOfDay, txt, useRoute } from './CerebKit';
 import { isDaily } from '../lib/cereb-remote';
 import { useLocation } from '../lib/router';
 import { CerebSafetySections } from './CerebAdmin';
@@ -81,7 +81,7 @@ function Goal({ goal, after }: { goal: Json; after: () => void }) {
                     <div style={dim}>{frText(txt(goal.kind))}{txt(goal.target) ? ` · mesure ${measure(goal.current)}, visé ${measure(goal.target)}` : ''}</div>
                     {goal.why ? <div>Pourquoi : {frText(txt(goal.why))}</div> : null}
                     {plan.length ? <ol style={{ margin: 0, paddingLeft: 18 }}>{plan.map((step, index) => <li key={index}>{frText(txt(step))}</li>)}</ol> : null}
-                    {last.action ? <div>Dernier essai : {frText(txt(last.effect) || txt(last.action))}{last.outcome ? ` (${frText(txt(last.outcome))})` : ''}</div> : <div style={dim}>pas encore essayé</div>}
+                    {last.action ? <div>Dernier essai : {coded(frText(txt(last.effect) || txt(last.action)))}{last.outcome ? ` (${frText(txt(last.outcome))})` : ''}</div> : <div style={dim}>pas encore essayé</div>}
                 </div>
             ) : null}
         </div>
