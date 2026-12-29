@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/client';
 import { localeTag, tr } from '../lib/i18n';
 import type { BackgroundJob, BoardOwner } from '../lib/board';
-import { useBoard } from '../lib/use-board';
+import { refreshBoard, useBoard } from '../lib/use-board';
 import { useLocation } from '../lib/router';
 import { isDaily } from '../lib/cereb-remote';
-import { postJson } from './CerebKit';
+import { Encourage, postJson } from './CerebKit';
 import { frText } from './Cognition';
 import { CerebWorkerSection } from './CerebAdmin';
 import { Btn, ErrorNotice, Icon } from './ui';
@@ -45,7 +45,7 @@ export function CerebSchedule({ owner }: { owner: 'all' | BoardOwner }) {
   useEffect(() => { if (showGoals) void load(); }, [showGoals, load]);
   // "See" on the Cereb screen promised the proposals: land on them, once they are drawn.
   useEffect(() => { if (wanted && goals) heldRef.current?.scrollIntoView({ block: 'start' }); }, [wanted, goals === null]);
-  const answer = async (goal: Goal, decision: 'applique' | 'relancer' | 'ecarter') => {
+  const answer = async (goal: Goal, decision: 'applique' | 'encourager' | 'ecarter') => {
     setSending(goal.id); setFailure('');
     try { await postJson('/api/goals/decide', { id: goal.id, decision, reason: reasons[goal.id] ?? '' }); await load(); }
     catch (e) { setFailure(e instanceof Error ? e.message : String(e)); }
@@ -64,7 +64,8 @@ export function CerebSchedule({ owner }: { owner: 'all' | BoardOwner }) {
           <span className="task-icon" data-state={isDue(row.at) ? 'active' : 'paused'}><Icon name={row.kind === 'nuit' ? 'clock' : 'brain'} size={20}/></span>
           <div className="task-copy">
             <div className="task-row__head"><h3 className="h4">{frText(row.title)}</h3><span className="task-cadence-badge">{tr(KIND[row.kind] ?? 'Goal')}</span></div>
-            <p className="small muted">{[isDue(row.at) ? tr('Due now') : moment(row.at), row.detail].filter(Boolean).join(' \u00b7 ')}</p>
+            <p className="small muted">{[isDue(row.at) ? tr('Due now') : moment(row.at), frText(row.detail)].filter(Boolean).join(' \u00b7 ')}</p>
+            {row.answers_to && !isDaily() ? <div style={{ marginTop: 6 }}><Encourage id={row.answers_to} after={refreshBoard}/></div> : null}
           </div>
         </article>)}
       </div>}
@@ -78,14 +79,14 @@ export function CerebSchedule({ owner }: { owner: 'all' | BoardOwner }) {
           <span className="task-icon" data-state={goal.applied ? 'active' : 'paused'}><Icon name="brain" size={20}/></span>
           <div className="task-copy">
             <div className="task-row__head"><h3 className="h4">{frText(goal.title)}</h3><span className="task-cadence-badge">Cereb</span></div>
-            <p className="small">{goal.proposal}</p>
+            <p className="small">{frText(goal.proposal ?? '')}</p>
             {goal.applied ? <p className="small muted">{tr('Applied: the next reading of {0} will judge it.', [goal.source || '?'])}</p>
               : <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
                 <input className="st-input" style={{ flex: '1 1 100%' }} maxLength={400} value={reasons[goal.id] ?? ''} onChange={e => setReasons({ ...reasons, [goal.id]: e.target.value })}
-                  placeholder={tr('Your reason: Cereb reads it before trying again; needed to drop a goal')} aria-label={tr('Your reason')}/>
+                  placeholder={tr('A word for Cereb, if you like: it reads it before trying again')} aria-label={tr('Your reason')}/>
                 <Btn size="sm" disabled={sending !== ''} title={tr('You made the change yourself: the goal closes or reopens at its next reading.')} onClick={() => void answer(goal, 'applique')}>{tr('I applied it')}</Btn>
-                <Btn size="sm" variant="secondary" disabled={sending !== ''} title={tr('The proposal is not enough: Cereb works on the goal again.')} onClick={() => void answer(goal, 'relancer')}>{tr('Let Cereb try again')}</Btn>
-                <Btn size="sm" variant="ghost" disabled={sending !== '' || !(reasons[goal.id] ?? '').trim()} title={tr('Not worth it: the goal is dropped.')} onClick={() => void answer(goal, 'ecarter')}>{tr('Drop this goal')}</Btn>
+                <Btn size="sm" variant="secondary" disabled={sending !== ''} title={tr('The proposal is not enough: Cereb works on the goal again.')} onClick={() => void answer(goal, 'encourager')}>{tr('Encourage')}</Btn>
+                <Btn size="sm" variant="ghost" disabled={sending !== ''} title={tr('Not worth it: the goal is dropped.')} onClick={() => void answer(goal, 'ecarter')}>{tr('Discourage')}</Btn>
               </div>}
           </div>
         </article>)}
@@ -100,7 +101,7 @@ export function CerebSchedule({ owner }: { owner: 'all' | BoardOwner }) {
           return <article key={job.action} className="task-row">
             <span className="task-icon" data-state={unfinished ? 'paused' : job.due && !job.blocked_by_window ? 'running' : 'active'}><Icon name="refresh" size={20}/></span>
             <div className="task-copy">
-              <div className="task-row__head"><h3 className="h4">{job.label}</h3><span className="task-cadence-badge">{tr('Background')}</span></div>
+              <div className="task-row__head"><h3 className="h4">{frText(job.label)}</h3><span className="task-cadence-badge">{tr('Background')}</span></div>
               <p className="small muted">{job.last_when ? tr('Last run {0}', [job.last_when]) : tr('Never run')} · {job.blocked_by_window ? tr('Waits for the night ({0} h) or your absence', [job.window]) : job.due ? tr('Due now') : tr('Next in {0}', [inWords(job.due_in_s)])}</p>
               {unfinished ? <p className="small" style={{ color: 'var(--st-warn-text)' }}>{unfinished.reason === 'preemptee'
                 ? tr('Not finished: preempted {0} times since {1}', [unfinished.count, unfinished.since_when ?? '?'])

@@ -184,10 +184,10 @@ test('each view of use opens three sections at most, under new ids', () => {
 
 test('on a phone a goal or agenda row wraps whole words instead of squeezing its labels', () => {
   const today = source('src/components/CerebToday.tsx');
-  assert.equal([...today.matchAll(/flexWrap: 'wrap', gap: 8, alignItems: 'baseline', fontSize: 11/g)].length, 1, 'goal rows wrap');
+  assert.equal([...today.matchAll(/flexWrap: 'wrap', gap: 8, alignItems: 'baseline'/g)].length, 2, 'goal rows and idea rows wrap');
   assert.match(today, /gridTemplateColumns: 'fit-content\(50%\) minmax\(0, 1fr\)'/, 'a long job name takes its own column, never the text beside it');
   assert.equal([...today.matchAll(/const KEEP = \{ flexShrink: 0, whiteSpace: 'nowrap' \} as const;/g)].length, 1);
-  assert.equal([...today.matchAll(/style=\{KEEP\}|\.\.\.KEEP\b/g)].length, 3, 'pill, kind and last action keep their width');
+  assert.equal([...today.matchAll(/style=\{KEEP\}|\.\.\.KEEP\b/g)].length, 1, 'the pill keeps its width');
   const section = source('src/components/Cognition.tsx');
   assert.match(section, /<strong style=\{\{ whiteSpace: 'nowrap' \}\}>\{title\}<\/strong>/);
   assert.match(section, /<span style=\{\{ display: 'flex', flexWrap: 'wrap', columnGap: 8, alignItems: 'baseline', flex: 1, minWidth: 0 \}\}>/, 'a long subtitle goes under the title, not beside it');
@@ -227,7 +227,22 @@ test('what waits for the operator is where the link lands, with its answers', ()
   const schedule = source('src/components/CerebSchedule.tsx');
   assert.match(schedule, /query\.get\('focus'\) === 'held'/);
   assert.ok(schedule.indexOf('id="cereb-held"') < schedule.indexOf('id="cereb-jobs"'), 'the proposals come before the background work');
-  for (const decision of ['applique', 'relancer', 'ecarter']) assert.ok(schedule.includes(`answer(goal, '${decision}')`), decision);
+  for (const decision of ['applique', 'encourager', 'ecarter']) assert.ok(schedule.includes(`answer(goal, '${decision}')`), decision);
+});
+
+test('a refused call opens, says why and what can be decided, and a tool to allow is chosen, never typed', () => {
+  const admin = source('src/components/CerebAdmin.tsx');
+  assert.match(admin, /view\.refusals/, 'the whole journal of refusals, not only what waits');
+  for (const field of ['row.meaning', 'row.why', 'row.args', 'row.advice', 'row.asked_by']) assert.ok(admin.includes(field), field);
+  assert.match(admin, /const decidable = row\.state === 'ouvert' \|\| row\.state === 'classe';/, 'a closed refusal offers no button');
+  assert.match(admin, /asArr<Json>\(view\.tools\)/);
+  assert.doesNotMatch(admin, /placeholder="outil \(ex\. run_shell\)"/);
+});
+
+test('every goal, idea and subject of study can be encouraged or discouraged', () => {
+  for (const [file, id] of [['CerebToday.tsx', 'goal.id'], ['CerebToday.tsx', 'idea.id'], ['CerebSchedule.tsx', 'row.answers_to']]) {
+    assert.match(source(`src/components/${file}`), new RegExp(`<Encourage id=\\{(txt\\()?${id.replace('.', '\\.')}`), `${file} ${id}`);
+  }
 });
 
 test('the schedule shows what Cereb will do next, before the periodic work, and promises no task', () => {

@@ -253,6 +253,26 @@ export function useAction(after: () => void): { busy: boolean; notice: string; a
     return { busy, notice, act };
 }
 
+/**
+ * What the person thinks of something Cereb pursues or wants to: a goal, an idea, a subject of study
+ * (gateway /api/goals/decide). One gesture, no reason asked; the row says at once what was heard.
+ */
+export function Encourage({ id, encouraged, after }: { id: string; encouraged?: boolean; after: () => void }) {
+    const { busy, notice, act } = useAction(after);
+    const [said, setSaid] = useState('');
+    const answer = async (decision: 'encourager' | 'ecarter') => {
+        if (await act(decision === 'encourager' ? 'encouragement' : 'abandon', '/api/goals/decide', { id, decision })) setSaid(decision);
+    };
+    return (
+        <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Btn size="sm" variant="secondary" disabled={busy || said !== ''} title="Cereb continue dans cette voie, en priorité" onClick={() => void answer('encourager')}>Encourager</Btn>
+            <Btn size="sm" variant="ghost" disabled={busy || said !== ''} title="Cereb laisse ceci de côté et en propose moins de ce genre" onClick={() => void answer('ecarter')}>Décourager</Btn>
+            {said === 'encourager' || (encouraged && !said) ? <Pill tone="ok" badge>encouragé</Pill> : said ? <Pill tone="plain" badge>laissé de côté</Pill> : null}
+            {said ? null : <Notice text={notice} />}
+        </span>
+    );
+}
+
 export function Notice({ text }: { text: string }) {
     return text ? <p className="small muted" style={{ margin: '6px 0 0' }}>{text}</p> : null;
 }

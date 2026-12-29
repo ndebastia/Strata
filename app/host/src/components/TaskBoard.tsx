@@ -16,6 +16,7 @@ const closedAfar = (card: BoardCard, action: BoardAction) =>
   isDaily() && (action === 'stop-task' || action === 'run-again' || (action === 'dismiss' && card.source === 'task'));
 import { Btn, Icon, IconBtn, type IconName } from './ui';
 import { FloatingMenu } from './FloatingMenu';
+import { frText } from './Cognition';
 
 /**
  * The task board: what is running, what waits for a yes, what found a problem and what finished, in four columns. The cards come from
@@ -158,9 +159,9 @@ function Card({ card, now, busy, canRun, run, openMenu, onDeleteTask }: { card: 
 
   return <article className="bcard" aria-labelledby={titleId} data-source={card.source}>
     <div className="bcard__top"><span className="bsrc">{source}{card.owner === 'cereb' || card.owner === 'background' ? <span className="bchip">{card.owner === 'cereb' ? 'Cereb' : tr('Background')}</span> : null}</span><span className="btime">{cardTime(card, now)}</span></div>
-    <h3 className="bcard__title" id={titleId}>{card.title}</h3>
+    <h3 className="bcard__title" id={titleId}>{card.source === 'background' ? frText(card.title) : card.title}</h3>
     {where}
-    {card.line ? <p className="bcard__line">{card.line}</p> : null}
+    {card.line ? <p className="bcard__line">{card.source === 'background' ? frText(card.line) : card.line}</p> : null}
     {card.reason ? <div className={`bcard__why bcard__why--${card.reason.tone}`}><Icon name={card.reason.tone === 'bad' ? 'error' : card.reason.tone === 'warn' ? 'warning' : 'shield'} size={16}/><ReasonText reason={card.reason}/></div> : null}
     {card.busy ? <div className="bcard__bar bcard__bar--busy" aria-hidden="true"><i/></div> : null}
     <div className="bcard__actions">{actions}</div>

@@ -10,7 +10,7 @@ const root = resolve(import.meta.dirname, '..');
 
 async function load() {
   const bundle = await build({
-    stdin: { contents: `export { mergeEvents, eventText, originTone, ORIGINS } from './src/components/Cognition.tsx';`, resolveDir: root },
+    stdin: { contents: `export { mergeEvents, eventText, foldRepeats, originTone, ORIGINS } from './src/components/Cognition.tsx';`, resolveDir: root },
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     plugins: [{ name: 'ui-kit-stub', setup(b) {
       b.onResolve({ filter: /components\/ui$/ }, () => ({ path: 'ui', namespace: 'test-stub' }));
@@ -78,4 +78,10 @@ test('the stream lives on the Cereb screen only, never in a conversation', async
   assert.doesNotMatch(screen, /bandeau|bande du chat/, 'Activity must not send the operator to a band the chat no longer has');
   const chat = await readFile(resolve(root, 'src/screens/Chat.tsx'), 'utf8');
   assert.doesNotMatch(chat, /CerebVision|CognitionPanel|TurnFlow/);
+});
+
+test('neighbours that say the same thing are one line with its count, a live one never', async () => {
+  const { foldRepeats } = await load();
+  const rows = [event(5, 'pensee', 'x', { live: true }), event(4, 'pensee', 'x'), event(3, 'outil', 'cycles reportes'), event(2, 'outil', 'cycles reportes'), event(1, 'tour', 'q')];
+  assert.deepEqual(foldRepeats(rows).map(({ row, times }) => [row.seq, times]), [[5, 1], [4, 1], [3, 2], [1, 1]]);
 });

@@ -64,12 +64,12 @@
  "cereb63": "Travaille seul et s’arrête pour demander quand une action semble risquée",
  "cereb64": "Appliqué\u00a0: la prochaine mesure de {0} le jugera.",
  "cereb65": "Je l’ai appliqué",
- "cereb66": "Relancer Cereb",
- "cereb67": "Écarter ce but",
+ "cereb66": "Encourager",
+ "cereb67": "Décourager",
  "cereb68": "Vous avez fait la correction\u00a0: le but se ferme ou rouvre à sa prochaine mesure.",
  "cereb69": "La proposition ne suffit pas\u00a0: Cereb reprend ce but.",
  "cereb70": "N’en vaut pas la peine\u00a0: le but est abandonné.",
- "cereb71": "Votre raison : Cereb la lit avant de réessayer ; nécessaire pour écarter un but",
+ "cereb71": "Un mot pour Cereb, si vous voulez : il le lit avant de réessayer",
  "cereb72": "Votre raison",
  "cereb73": "Le modèle en lit {0}. Cereb garde le reste en entier et rappelle les passages dont une question a besoin.",
  "cereb74": "En service : {0}",
@@ -150,5 +150,6 @@
  "cereb152": "PDF joint : {0}",
  "cereb153": "Document joint : {0}",
  "cereb154": "{0} (copie)",
- "cereb155": "tok/s en lecture"
+ "cereb155": "tok/s en lecture",
+ "cereb156": "{0} source"
 }

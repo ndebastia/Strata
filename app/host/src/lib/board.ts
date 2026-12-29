@@ -23,7 +23,7 @@ export interface BackgroundJob { action: string; label: string; last_run: number
 export interface WorkerEpisode { at: number; goal: string; outcome: string; effect: string }
 
 /** Cereb (patch 0030): one thing Cereb will do (gateway /api/agenda `planned`): a study, a goal at its next try, a night run. `at` in seconds. */
-export interface PlannedWork { kind: string; at: number; title: string; detail: string; goal: string }
+export interface PlannedWork { kind: string; at: number; title: string; detail: string; goal: string; /** The name its Encourage and Discourage answer to; none for a night run. */ answers_to?: string }
 /** Cereb (patch 0030): one pass on a goal that ended in the last day (gateway /api/agenda `recent`), the latest first. `at` in seconds. */
 export interface RecentWork { at: number; goal: string; title: string; outcome: string; effect: string; sources: number }
 
@@ -344,7 +344,7 @@ export function boardCards(input: BoardInput): BoardResult {
     if (shown.has(pass.goal)) continue;
     shown.add(pass.goal);
     columns.done.push({ key: `background:goal:${pass.goal}`, source: 'background', owner: 'cereb', id: pass.goal, title: pass.title, column: 'done', at: pass.at * 1000, timeKind: 'plain', line: pass.effect || undefined,
-      ...(pass.sources ? { meta: { text: '{0} sources', params: [pass.sources] } } : {}), chip: pass.outcome === 'fait' ? { text: 'Finished', tone: 'good' } : { text: 'Failed', tone: 'plain' }, primary: 'view-result', menu: [] });
+      ...(pass.sources ? { meta: { text: pass.sources > 1 ? '{0} sources' : '{0} source', params: [pass.sources] } } : {}), chip: pass.outcome === 'fait' ? { text: 'Finished', tone: 'good' } : { text: 'Failed', tone: 'plain' }, primary: 'view-result', menu: [] });
   }
   for (const list of Object.values(columns)) list.sort((a, b) => b.at - a.at);
   upcoming.sort((a, b) => a.at - b.at);

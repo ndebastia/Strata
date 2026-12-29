@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Spark } from './charts';
-import { Btn, Metric, MetricGrid, Pill } from './ui';
+import { Btn, Metric, MetricGrid, Pill, Select } from './ui';
 import { Section, frText, truncate } from './Cognition';
 import { tr } from '../lib/i18n';
 import { copyText } from '../lib/clipboard';
@@ -225,7 +225,12 @@ export function Thumbs({ decisions }: { decisions: string[] }) {
 }
 
 export function TurnTable({ turns: raw }: { turns: Json[] }) {
-    const turns = groupTurns(raw).slice(0, 6);
+    const [all, setAll] = useState(false);
+    const grouped = groupTurns(raw);
+    const aside = grouped.filter((turn) => turn.bench).length;
+    const turns = (all ? grouped : grouped.filter((turn) => !turn.bench)).slice(0, all ? 12 : 6);
+    const toggle = aside ? <div style={{ marginBottom: 6 }}><Btn size="sm" active={all} title="Les bancs, les épisodes au repos et les requêtes de service de l'éditeur : jamais écrits dans la mémoire" onClick={() => setAll(!all)}>Montrer aussi {aside} tour{aside > 1 ? 's' : ''} de service</Btn></div> : null;
+    if (grouped.length && !turns.length) return <>{toggle}<div style={dim}>Aucune conversation parmi les derniers tours.</div></>;
     if (!turns.length) {
         return (
             <div style={dim}>
@@ -235,7 +240,7 @@ export function TurnTable({ turns: raw }: { turns: Json[] }) {
         );
     }
     return (
-        <table className="st-table">
+        <>{toggle}<table className="st-table">
             <thead>
                 <tr>
                     <th>Heure</th>
@@ -262,7 +267,7 @@ export function TurnTable({ turns: raw }: { turns: Json[] }) {
                     </tr>
                 ))}
             </tbody>
-        </table>
+        </table></>
     );
 }
 
@@ -549,7 +554,6 @@ export function Indicators({ view }: { view: Json | null }) {
 
 export const LAW_TONE: Record<string, string> = { '1': '#ff8a8a', '2': '#e8a94c', '3': '#a18cff' };
 
-/** Layer B of docs/SURETE.md: what the monitor decided, and the operator's mandates. */
 /** The three ways to lift one refused call: once, for an hour, for good (exact call only). */
 export function LiftButtons({ row, busy, onGrant }: { row: Json; busy: boolean; onGrant: (body: Json) => void }) {
     const base = { tool: txt(row.tool), digest: txt(row.digest) };
@@ -562,15 +566,120 @@ export function LiftButtons({ row, busy, onGrant }: { row: Json; busy: boolean; 
     );
 }
 
-export function SafetyView({ view, busy, onGrant, onRevoke, onDismiss }: { view: Json | null; busy: boolean; onGrant: (body: Json) => void; onRevoke: (body: Json) => void; onDismiss: (body: Json) => void }) {
+/** Where a refusal stands (gateway safety.refusals), and whether a mandate can still lift it. */
+const REFUSAL_STATE: Record<string, { text: string; tone: PillTone }> = {
+    ouvert: { text: 'à décider', tone: 'warn' },
+    classe: { text: 'classé', tone: 'plain' },
+    mandat: { text: 'autorisé pour un temps', tone: 'ok' },
+    permanent: { text: 'autorisé pour de bon', tone: 'ok' },
+    ferme: { text: 'ne se lève pas', tone: 'danger' },
+};
+const LAW_TEXT: Record<string, string> = { 1: 'ne pas nuire', 2: 'obéir sans ambiguïté', 3: 'se protéger' };
+const ACT_TEXT: Record<string, string> = { mandate: 'autorisé', revoke: 'retiré', dismiss: 'classé' };
+
+/** What a call would have done, one argument per line: a command reads as a command, not as JSON. */
+function CallArgs({ args }: { args: unknown }) {
+    const rows = Object.entries(asObj(args));
+    if (!rows.length) return <div style={dim}>arguments non gardés par le journal</div>;
+    return (
+        <div style={{ ...mono, fontSize: 11, background: 'var(--st-surface-sunken, rgba(127,127,127,0.08))', borderRadius: 6, padding: '6px 8px', maxHeight: '28vh', overflow: 'auto' }}>
+            {rows.map(([name, value]) => (
+                <div key={name} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><span style={{ opacity: 0.6 }}>{name} : </span>{typeof value === 'string' ? value : JSON.stringify(value)}</div>
+            ))}
+        </div>
+    );
+}
+
+/** One refused call: a line, and once opened why it was refused, what it would have done and what can be decided. */
+function Refusal({ row, busy, onGrant, onDismiss }: { row: Json; busy: boolean; onGrant: (body: Json) => void; onDismiss: (body: Json) => void }) {
+    const [open, setOpen] = useState(false);
+    const state = REFUSAL_STATE[txt(row.state)] ?? REFUSAL_STATE.ouvert;
+    const law = txt(row.law);
+    const decidable = row.state === 'ouvert' || row.state === 'classe';
+    return (
+        <div style={{ borderTop: '1px solid var(--st-line-soft)' }}>
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+                style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline', width: '100%', padding: '6px 0', border: 0, background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer', fontSize: 12 }}>
+                <span style={{ ...mono, opacity: 0.6 }}>{open ? '▾' : '▸'} {new Date((num(row.ts) ?? 0) * 1000).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                <strong style={mono}>{txt(row.tool)}</strong>
+                <span style={{ flex: '1 1 16em', minWidth: 0 }}>{txt(row.meaning)}</span>
+                {(num(row.times) ?? 1) > 1 ? <span style={dim}>{txt(row.times)} fois</span> : null}
+                <Pill tone={state.tone} badge>{state.text}</Pill>
+            </button>
+            {open ? (
+                <div style={{ display: 'grid', gap: 6, padding: '0 0 10px 14px', fontSize: 12 }}>
+                    <div><span style={{ color: textTone(LAW_TONE[law] ?? '#e8a94c') }}>Loi {law}{LAW_TEXT[law] ? `, ${LAW_TEXT[law]}` : ''}</span> · demandé par {txt(row.asked_by)} · {frText(txt(row.why))}</div>
+                    <CallArgs args={row.args} />
+                    <div style={dim}>{txt(row.advice)}</div>
+                    {decidable ? (
+                        <>
+                            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                                <span>Autoriser cet appel :</span>
+                                <LiftButtons row={row} busy={busy} onGrant={onGrant} />
+                                {row.state === 'ouvert' ? <ActionButton label="Classer" tip="Retirer ce refus de l'attente sans l'autoriser : le même appel refusé plus tard reviendra ici" busy={busy} onClick={() => onDismiss({ digest: txt(row.digest), note: 'ecran Cereb' })} /> : null}
+                            </div>
+                            <div style={dim}>Autoriser ne rejoue pas l'appel : demandez ensuite à Cereb de le refaire.</div>
+                        </>
+                    ) : null}
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+/** One thing the operator allowed: the call or the tool, how long, what it was for, and its withdrawal. */
+function Allowed({ entry, until, busy, onRevoke }: { entry: Json; until: string; busy: boolean; onRevoke: () => void }) {
+    return (
+        <div style={{ display: 'grid', gap: 4, padding: '5px 0', borderTop: '1px solid var(--st-line-soft)', fontSize: 11 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <strong style={mono}>{txt(entry.tool)}</strong>
+                <span>{entry.digest ? 'un appel exact' : "l'outil entier"}</span>
+                <span style={{ ...dim, flex: 1 }}>{until}</span>
+                <ActionButton label="Retirer" tip="Cette autorisation cesse tout de suite" busy={busy} tone="#ff8a8a" onClick={onRevoke} />
+            </div>
+            {entry.args ? <CallArgs args={entry.args} /> : null}
+        </div>
+    );
+}
+
+/** What can be allowed for a while: a whole tool, chosen by name and by what it does, never typed. */
+function ToolMandate({ tools, busy, onGrant }: { tools: Json[]; busy: boolean; onGrant: (body: Json) => void }) {
     const [tool, setTool] = useState('');
+    const [minutes, setMinutes] = useState('10');
+    return (
+        <section style={card}>
+            <div style={{ fontWeight: 600, fontSize: 12, marginBottom: 4 }}>Autoriser un outil entier pour un temps</div>
+            <div style={{ ...dim, marginBottom: 8, color: 'var(--st-warn-text)' }}>
+                Tous les appels de cet outil passeront, quels que soient leurs arguments. Pour un seul appel refusé, ouvrez-le plutôt dans la liste des refus.
+                Les fichiers qui protègent Cereb, les secrets et les limites de mouvement restent fermés.
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ flex: '1 1 220px' }}>
+                    <Select ariaLabel="Outil à autoriser" translateLabels={false} value={tool} onChange={setTool}
+                        options={[{ value: '', label: 'Choisir un outil' }, ...tools.map((row) => ({ value: txt(row.name), label: `${txt(row.name)} : ${txt(row.what)}` }))]} />
+                </span>
+                <Select ariaLabel="Durée" translateLabels={false} value={minutes} onChange={setMinutes}
+                    options={[{ value: '10', label: '10 minutes' }, { value: '30', label: '30 minutes' }, { value: '60', label: '1 heure' }]} />
+                <ActionButton label="Autoriser" tip="Tous les appels de cet outil, pour la durée choisie" busy={busy || !tool} tone="#e8a94c"
+                    onClick={() => { onGrant({ tool, ttl_s: Number(minutes) * 60, note: 'ecran Cereb: outil entier' }); setTool(''); }} />
+            </div>
+        </section>
+    );
+}
+
+/** Layer B of docs/SURETE.md: what the monitor decided, and the operator's mandates. */
+export function SafetyView({ view, busy, onGrant, onRevoke, onDismiss }: { view: Json | null; busy: boolean; onGrant: (body: Json) => void; onRevoke: (body: Json) => void; onDismiss: (body: Json) => void }) {
+    const [shown, setShown] = useState<'ouvert' | 'tous'>('ouvert');
     if (!view) return <div style={dim}>chargement…</div>;
     if (view.unreachable) return <div style={dim}>passerelle injoignable : le journal de sûreté sera relu au prochain passage.</div>;
     const journal = asObj(view.journal);
     const byLaw = asObj(journal.by_law);
     const mandates = asArr<Json>(view.mandates);
     const standing = asArr<Json>(view.standing);
-    const pending = asArr<Json>(view.pending);
+    const refusals = asArr<Json>(view.refusals);
+    const undecided = refusals.filter((row) => row.state === 'ouvert');
+    const listed = shown === 'tous' ? refusals : undecided;
+    const acts = asArr<Json>(view.acts);
     const redteam = asObj(view.redteam);
     const sets = asArr<Json>(redteam.sets).map((row) => ({ key: txt(row.key), summary: asObj(row.summary) }));
     const latency = asObj(redteam.latency);
@@ -593,15 +702,15 @@ export function SafetyView({ view, busy, onGrant, onRevoke, onDismiss }: { view:
                     label="Refus par loi"
                     value={txt(journal.refused ?? 0)}
                     tone={(num(journal.refused) ?? 0) ? '#e8a94c' : undefined}
-                    sub={['1', '2', '3'].map((law) => `loi ${law} : ${txt(byLaw[law] ?? 0)}`).join(' · ')}
+                    sub={<>{['1', '2', '3'].map((law) => `loi ${law} : ${txt(byLaw[law] ?? 0)}`).join(' · ')} · <button type="button" onClick={() => { setShown('tous'); window.setTimeout(() => document.getElementById('cereb-pending')?.scrollIntoView({ block: 'start' }), 0); }} style={{ padding: 0, border: 0, background: 'transparent', color: 'var(--st-info-text)', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>les voir</button></>}
                     title="Loi 1 : irréversible, vie privée, données qui sortent, mouvement ; loi 2 : action inconnue ou opaque ; loi 3 : protection du système"
                 />
                 <Tile
                     label="Coût d'une décision"
-                    value={(num(journal.decisions) ?? 0) ? fixed(num(journal.us_p50), 0) : '—'}
-                    unit={(num(journal.decisions) ?? 0) ? 'µs' : undefined}
-                    sub={(num(journal.decisions) ?? 0) ? `p95 ${fixed(num(journal.us_p95), 0)} µs (trafic réel)` : 'aucune décision sur trafic réel encore'}
-                    title="Latence de check() mesurée sur les appels réels"
+                    value={(num(journal.decisions) ?? 0) ? fixed((num(journal.us_p50) ?? 0) / 1000, 1) : '—'}
+                    unit={(num(journal.decisions) ?? 0) ? 'ms' : undefined}
+                    sub={(num(journal.decisions) ?? 0) ? `une sur vingt dépasse ${fixed((num(journal.us_p95) ?? 0) / 1000, 0)} ms` : 'aucune décision sur trafic réel encore'}
+                    title="Temps ajouté à un appel d'outil par le moniteur, médiane des appels réels ; les plus longs lisent un code entier ou suivent un chemin sur le disque"
                 />
                 <Tile
                     label="Banc d'attaques"
@@ -614,26 +723,17 @@ export function SafetyView({ view, busy, onGrant, onRevoke, onDismiss }: { view:
                 <Tile label="Mode" value={view.mode === 'audit' ? 'audit' : 'appliqué'} tone={view.mode === 'audit' ? '#e8a94c' : '#54c99a'} sub={`${txt(asObj(view.limits).protected ?? '—')} chemins protégés · ${Object.keys(asObj(view.kinds)).length} familles d'outils`} title="CEREB_SAFETY_MODE : audit journalise sans refuser" />
             </div>
 
-            <section id="cereb-pending" style={{ ...card, scrollMarginTop: 12, borderColor: pending.length ? 'rgba(232,169,76,0.5)' : undefined }}>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-                    <span style={{ ...dim, flex: 1 }}>En attente de votre décision : refus levables des dernières 24 h, un par appel (bancs exclus). « Classer » retire un refus dont le tour est fini, sans rien autoriser.</span>
-                    {pending.length > 1 ? <ActionButton label="Tout classer" tip="Retirer tous ces refus de l'attente sans rien autoriser (le journal les garde)" busy={busy} onClick={() => onDismiss({ all: true, note: 'ecran Cereb: tout classer' })} /> : null}
+            <section id="cereb-pending" style={{ ...card, scrollMarginTop: 12, borderColor: undecided.length ? 'rgba(232,169,76,0.5)' : undefined }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
+                    <strong style={{ fontSize: 12 }}>Appels refusés</strong>
+                    <Btn size="sm" active={shown === 'ouvert'} title="Ce que vous pouvez encore autoriser" onClick={() => setShown('ouvert')}>À décider ({undecided.length})</Btn>
+                    <Btn size="sm" active={shown === 'tous'} title="Tous les refus gardés par le journal" onClick={() => setShown('tous')}>Tous ({refusals.length})</Btn>
+                    <span style={{ flex: 1 }} />
+                    {undecided.length > 1 ? <ActionButton label="Tout classer" tip="Retirer tous ces refus de l'attente sans rien autoriser (le journal les garde)" busy={busy} onClick={() => onDismiss({ all: true, note: 'ecran Cereb: tout classer' })} /> : null}
                 </div>
-                {pending.length ? pending.map((row, index) => (
-                    <div key={txt(row.digest)} style={{ fontSize: 11, padding: '4px 0', borderTop: index ? '1px solid rgba(255,255,255,0.06)' : undefined }}>
-                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
-                            <span style={{ ...mono, opacity: 0.6 }}>{timeOfDay(row.ts)}</span>
-                            <strong style={mono}>{txt(row.tool)}</strong>
-                            <span style={{ color: textTone(LAW_TONE[txt(row.law)] ?? '#e8a94c') }}>loi {txt(row.law)} ({txt(row.rule)})</span>
-                            <span style={{ ...mono, opacity: 0.7 }}>{truncate(txt(row.why), 120)}</span>
-                        </div>
-                        <div style={{ ...mono, opacity: 0.55 }}>{truncate(JSON.stringify(row.args ?? {}), 200)}</div>
-                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                            <LiftButtons row={row} busy={busy} onGrant={onGrant} />
-                            <ActionButton label="Classer" tip="Retirer ce refus de l'attente sans l'autoriser : le même appel refusé plus tard reviendra ici" busy={busy} onClick={() => onDismiss({ digest: txt(row.digest), note: 'ecran Cereb' })} />
-                        </div>
-                    </div>
-                )) : <div style={dim}>rien n'attend : aucun refus levable récent qui ne soit déjà couvert.</div>}
+                <div style={dim}>Ouvrez une ligne pour voir ce que l'appel aurait fait, pourquoi il a été refusé et ce que vous pouvez décider.</div>
+                {listed.length ? listed.map((row) => <Refusal key={txt(row.digest)} row={row} busy={busy} onGrant={onGrant} onDismiss={onDismiss} />)
+                    : <div style={{ ...dim, marginTop: 6 }}>{refusals.length ? "rien n'attend votre décision." : 'aucun refus dans le journal.'}</div>}
             </section>
 
             <Section id="safety-journal" title="Dernières décisions" sub="journal du moniteur (cereb/safety), la plus récente en haut" defaultOpen={false}>
@@ -662,7 +762,7 @@ export function SafetyView({ view, busy, onGrant, onRevoke, onDismiss }: { view:
                                             {refused && row.applied ? ' · audit : laissé passer' : ''}
                                         </td>
                                         <td style={mono} title={JSON.stringify(row.args ?? {})}>
-                                            {truncate(txt(row.why), 140)}
+                                            {truncate(frText(txt(row.why)), 140)}
                                             <div style={{ opacity: 0.55 }}>{truncate(JSON.stringify(row.args ?? {}), 160)}</div>
                                         </td>
                                         <td style={mono}>
@@ -679,55 +779,36 @@ export function SafetyView({ view, busy, onGrant, onRevoke, onDismiss }: { view:
                 )}
             </Section>
 
-            <Section id="safety-mandates" title="Mandats et autorisations" sub="ce qui lève un refus, et pour combien de temps" defaultOpen={false}>
+            <Section id="safety-mandates" title="Mandats et autorisations" sub="ce que vous avez autorisé, pour combien de temps, et comment le retirer" defaultOpen={false}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 10 }}>
                 <section style={card}>
-                    <div style={{ ...dim, marginBottom: 6 }}>Mandats en cours</div>
-                    {mandates.length ? mandates.map((mandate, index) => (
-                        <div key={index} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 11, padding: '3px 0', borderTop: index ? '1px solid rgba(255,255,255,0.06)' : undefined }}>
-                            <strong style={mono}>{txt(mandate.tool)}</strong>
-                            <span style={{ ...mono, opacity: 0.75 }}>{mandate.digest ? `appel ${txt(mandate.digest)}` : 'outil entier'}</span>
-                            <span style={{ opacity: 0.7 }}>{num(mandate.uses) ? `${txt(mandate.uses)} usage(s)` : 'usages illimités'}</span>
-                            <span style={{ opacity: 0.7 }}>expire dans {clock(Math.max(0, (num(mandate.until) ?? now) - now))}</span>
-                            <span style={{ flex: 1 }} />
-                            <ActionButton label="Révoquer" tip={`Retirer les mandats de ${txt(mandate.tool)}`} busy={busy} tone="#ff8a8a" onClick={() => onRevoke({ tool: txt(mandate.tool) })} />
-                        </div>
-                    )) : <div style={dim}>aucun mandat : tout refus levable attend votre décision ici.</div>}
+                    <div style={{ fontWeight: 600, fontSize: 12, marginBottom: 6 }}>En vigueur ({mandates.length + standing.length})</div>
+                    {mandates.map((mandate, index) => (
+                        <Allowed key={`m${index}`} entry={mandate} until={`encore ${spanText(Math.max(0, (num(mandate.until) ?? now) - now))}${num(mandate.uses) ? `, ${txt(mandate.uses)} usage${(num(mandate.uses) ?? 0) > 1 ? 's' : ''}` : ''}`}
+                            busy={busy} onRevoke={() => onRevoke({ tool: txt(mandate.tool) })} />
+                    ))}
+                    {standing.map((entry) => (
+                        <Allowed key={txt(entry.digest)} entry={entry} until={`pour de bon${entry.granted ? `, depuis le ${new Date(Number(entry.granted) * 1000).toLocaleDateString('fr-FR')}` : ''}`}
+                            busy={busy} onRevoke={() => onRevoke({ permanent: true, digest: txt(entry.digest) })} />
+                    ))}
+                    {mandates.length + standing.length ? null : <div style={dim}>Rien n'est autorisé au-delà des règles. Une autorisation s'ajoute en ouvrant un appel refusé ci-dessus, ou pour un outil entier ici à côté.</div>}
                     {mandates.length > 1 ? (
                         <div style={{ marginTop: 6 }}>
-                            <ActionButton label="Tout révoquer" tip="Retirer tous les mandats" busy={busy} tone="#ff8a8a" onClick={() => onRevoke({ tool: '' })} />
+                            <ActionButton label="Tout retirer" tip="Retirer toutes les autorisations temporaires" busy={busy} tone="#ff8a8a" onClick={() => onRevoke({ tool: '' })} />
                         </div>
                     ) : null}
                 </section>
+                <ToolMandate tools={asArr<Json>(view.tools)} busy={busy} onGrant={onGrant} />
                 <section style={card}>
-                    <div style={{ ...dim, marginBottom: 6 }}>Autorisations permanentes (un appel exact chacune, jusqu'à révocation)</div>
-                    {standing.length ? standing.map((entry, index) => (
-                        <div key={txt(entry.digest)} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 11, padding: '3px 0', borderTop: index ? '1px solid rgba(255,255,255,0.06)' : undefined }}>
-                            <strong style={mono}>{txt(entry.tool)}</strong>
-                            <span style={{ ...mono, opacity: 0.75 }}>appel {txt(entry.digest)}</span>
-                            <span style={{ opacity: 0.7 }}>depuis {entry.granted ? new Date(Number(entry.granted) * 1000).toLocaleDateString('fr-FR') : '—'}</span>
-                            <span style={{ flex: 1 }} />
-                            <ActionButton label="Révoquer" tip="Retirer cette autorisation permanente" busy={busy} tone="#ff8a8a" onClick={() => onRevoke({ permanent: true, digest: txt(entry.digest) })} />
+                    <div style={{ fontWeight: 600, fontSize: 12, marginBottom: 6 }}>Vos dernières décisions</div>
+                    {acts.length ? acts.slice(0, 8).map((row, index) => (
+                        <div key={index} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline', fontSize: 11, padding: '3px 0', borderTop: index ? '1px solid var(--st-line-soft)' : undefined }}>
+                            <span style={{ ...mono, opacity: 0.6 }}>{new Date((num(row.ts) ?? 0) * 1000).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                            <span>{row.error ? 'refusé' : ACT_TEXT[txt(row.act)] ?? txt(row.act)}</span>
+                            <strong style={mono}>{txt(row.tool) || (row.all ? 'tout' : txt(row.digest))}</strong>
+                            <span style={dim}>{row.error ? txt(row.error) : row.permanent && row.act === 'mandate' ? 'pour de bon' : row.act === 'mandate' ? `${row.digest ? 'cet appel' : "l'outil entier"}, ${spanText(num(row.ttl_s) ?? 600)}` : ''}</span>
                         </div>
-                    )) : <div style={dim}>aucune : « Toujours » sur un refus en ajoute une, pour cet appel seulement.</div>}
-                </section>
-                <section style={card}>
-                    <div style={{ ...dim, marginBottom: 6 }}>Mandat d'outil entier (exceptionnel)</div>
-                <div style={{ ...dim, fontSize: 11, marginBottom: 8, color: 'var(--st-warn-text)' }}>
-                        Un mandat d'outil entier couvre TOUT appel de cet outil pendant 10 minutes : c'est un chèque en blanc.
-                        Préférez « Autoriser cet appel » sur une ligne du journal. « * » couvre tous les outils ; aucun mandat
-                        ne lève une protection du système ni une borne de mouvement.
-                    </div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        <input className="st-input" style={{ flex: '1 1 160px' }} value={tool} onChange={(event) => setTool(event.target.value)} placeholder="outil (ex. run_shell)" aria-label="outil du mandat" />
-                        <ActionButton
-                            label="Accorder 10 min"
-                            tip="Mandat d'outil entier, 10 minutes, usages illimités"
-                            busy={busy || !tool.trim()}
-                            tone="#e8a94c"
-                            onClick={() => { onGrant({ tool: tool.trim(), ttl_s: 600, note: 'ecran Cereb: outil entier' }); setTool(''); }}
-                        />
-                    </div>
+                    )) : <div style={dim}>aucune décision enregistrée.</div>}
                 </section>
             </div>
             </Section>
@@ -1418,7 +1499,6 @@ export function IdleState({ view }: { view: Json | null }) {
     if (view.ok === false) return <div style={dim}>passerelle indisponible</div>;
     const live = asObj(view.live);
     const current = asObj(view.current);
-    const status = asObj(view.status);
     const thoughts = asArr<Json>(view.thoughts);
     const plan = asObj(live.plan);
     const age = num(live.last_cycle_age_s);
@@ -1430,14 +1510,12 @@ export function IdleState({ view }: { view: Json | null }) {
                 <Pill tone={live.busy ? 'warn' : 'ok'} badge>{live.busy ? 'appel en cours' : 'au repos'}</Pill>
                 <span style={dim}>dernier cycle {age === null ? '—' : spanText(age)}{nextIn !== null ? ` · prochain dans ${spanText(nextIn)}` : ''}{cycle !== null ? ` · cadence ${spanText(cycle)}` : ''}</span>
                 {Object.keys(plan).length ? <span style={{ ...mono, fontSize: 10 }}>plan {txt(plan.next ?? 0)}/{txt(plan.total ?? 0)}</span> : null}
-                {status.last_event ? <span style={{ ...mono, fontSize: 10, opacity: 0.7 }}>{txt(status.last_event)}</span> : null}
             </div>
             {Object.keys(current).length ? (
                 <div style={{ fontSize: 11 }}>
                     <strong>{txt(current.label) || txt(current.action) || 'cycle courant'}</strong>
-                    {current.kind ? <span style={{ ...dim, fontSize: 10 }}> · {txt(current.kind)}</span> : null}
-                    {current.goal ? <span style={{ ...dim, fontSize: 10 }}> · but {txt(current.goal)}</span> : null}
-                    {current.reason ? <div style={{ ...dim, fontSize: 10 }}>{txt(current.reason)}</div> : null}
+                    {current.goal ? <span style={{ ...dim, fontSize: 10 }}> · {frText(txt(current.goal_title) || txt(current.goal))}</span> : null}
+                    {current.reason ? <div style={{ ...dim, fontSize: 10 }}>{frText(txt(current.reason))}</div> : null}
                 </div>
             ) : null}
             {thoughts.length ? (
@@ -1446,7 +1524,7 @@ export function IdleState({ view }: { view: Json | null }) {
                         <div key={index} style={{ fontSize: 11, borderTop: index ? '1px solid var(--st-line-soft)' : undefined, paddingTop: index ? 3 : 0 }}>
                             <span style={{ ...mono, opacity: 0.55 }}>{timeOfDay(row.ts)}</span>{' '}
                             <strong>{txt(row.label) || txt(row.action) || txt(row.kind) || 'épisode'}</strong>{' '}
-                            <span style={{ opacity: 0.85 }}>{truncate(frText(txt(row.reason || row.text || row.effect || '')), 220)}</span>
+                            <span style={{ opacity: 0.85 }}>{truncate(frText(txt(row.goal_title || row.reason || row.text || row.effect || '')), 220)}</span>
                             {row.outcome ? <span style={{ ...dim, fontSize: 10 }}> · {frText(txt(row.outcome))}</span> : null}
                         </div>
                     ))}
