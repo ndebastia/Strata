@@ -187,7 +187,6 @@ LOOP_TAIL_CHARS = 2048           # chars at the end of the reasoning also checke
 LOOP_TAIL_PERIOD = 64            # a period at most this long in that tail reads as a fully repeated window
 
 
-ANSWER_SETTLED = 64              # answer_sampling: the tokens of an answer that show it is one, not the line before a tool call
 LOOP_CLOSE_WORDS = 600           # reasoning_loop_close: the recent words looked at ...
 LOOP_CLOSE_COVERAGE = 0.7        # ... and the share of them inside passages seen three times that closes the thinking
 
