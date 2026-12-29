@@ -1,6 +1,7 @@
 import { tr } from '../lib/i18n';
 /** Settings panels share the existing preference controls. */
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLocation } from '../lib/router';
 import { Btn, Field, Icon, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
 import { SettingsModels } from '../components/SettingsModels';
@@ -35,6 +36,12 @@ export function SettingsScreen() {
     const [shell, saveShell] = useShellState();
     const push = useCerebPush();
     const androidApp = useAndroidApp();
+    // Cereb patch 0143: an address that names a section opens it.
+    const named = useLocation().query.get('section');
+    useEffect(() => {
+        const panel = PANELS.find(p => panelId(p.name).toLowerCase() === named?.toLowerCase());
+        if (panel) setSettingsSection(panel.name);
+    }, [named]);
     const chosen = prefs.settingsSection === 'Engine' ? 'About' : prefs.settingsSection;
     const active = PANELS.some(p => p.name === chosen) ? chosen : PANELS[0].name;
     const scrollRef = useRef<HTMLDivElement>(null);

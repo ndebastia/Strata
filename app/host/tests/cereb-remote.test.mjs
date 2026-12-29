@@ -108,6 +108,9 @@ test('the administration draws no conversation, and the daily page no administra
   try {
     for (const hash of ['', '#/', '#/chat/abc', '#/settings']) assert.equal(parseLocation(hash).route, 'cereb', hash);
     assert.deepEqual([parseLocation('#/monitor').route, parseLocation('#/settings').query.get('settings')], ['monitor', '1']);
+    const named = parseLocation('#/settings/cereb');
+    assert.deepEqual([named.param, named.query.get('settings'), named.query.get('section')], [null, '1', 'cereb'], 'a section of Settings is not a chat');
+    assert.equal(parseLocation('#/cereb/memoire').param, 'memoire');
   } finally {
     delete globalThis.location;
   }

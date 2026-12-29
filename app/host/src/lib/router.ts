@@ -37,9 +37,11 @@ export function parseLocation(hash: string): Location {
   const route: Route = offersScreen(known) ? known : homeScreen();
   const query = new URLSearchParams(queryPart ?? '');
   if (route === 'settings') query.set('settings', '1');
+  // Cereb patch 0143: `#/settings/cereb` names a section of Settings, not a chat of the screen under it.
+  if (route === 'settings' && segments[1]) query.set('section', segments[1]);
   return {
     route: route === 'settings' ? homeScreen() : route,
-    param: segments[1] ?? null,
+    param: route === 'settings' ? null : segments[1] ?? null,
     query,
   };
 }
@@ -99,6 +101,7 @@ export function navigate(route: Route, param?: string, query?: Record<string, st
 export function closeSettings() {
   const location = parseLocation(window.location.hash);
   location.query.delete('settings');
+  location.query.delete('section');
   navigateHash(locationHref(location), false);
 }
 

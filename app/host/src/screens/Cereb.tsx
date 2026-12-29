@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Screen } from '../components/layout';
 import { Btn, ErrorNotice, Pill, Seg } from '../components/ui';
 import { isDaily, isEntry } from '../lib/cereb-remote';
-import { navigate, useLocation } from '../lib/router';
+import { type Location, navigate, useLocation } from '../lib/router';
 import { stackStatus, type Tone, type WatchItem, watchItems } from '../lib/cereb-watch';
 import { asObj, card, getJsonRetry, type Json, Notice, useAction, useRoute } from '../components/CerebKit';
 import { openCerebSettings } from '../components/SettingsCereb';
@@ -33,9 +33,9 @@ type TabKey = (typeof TABS)[number][0];
 
 const TAB_KEYS: readonly string[] = TABS.map(([key]) => key);
 
-/** The view named by `?tab=`, or `aujourdhui` when absent, retired (`apercu`, `apprentissage`, `systeme`) or unknown. */
-function tabOf(query: URLSearchParams, fallback: TabKey): TabKey {
-    const wanted = query.get('tab');
+/** The view named by `?tab=` or by the address (`#/cereb/memoire`), or `aujourdhui` when absent, retired (`apercu`, `apprentissage`, `systeme`) or unknown. */
+function tabOf({ query, param }: Pick<Location, 'query' | 'param'>, fallback: TabKey): TabKey {
+    const wanted = query.get('tab') ?? param;
     return wanted && TAB_KEYS.includes(wanted) ? (wanted as TabKey) : fallback;
 }
 
@@ -46,7 +46,7 @@ const reached = (view: Json | null): Json | null => (view && view.unreachable ? 
 
 export function CerebScreen() {
     const location = useLocation();
-    const [tab, setTabState] = useState<TabKey>(() => tabOf(location.query, 'aujourdhui'));
+    const [tab, setTabState] = useState<TabKey>(() => tabOf(location, 'aujourdhui'));
     const [stateView, reloadState] = useRoute('/api/state', 5000);
     const [safety] = useRoute('/api/safety', 30000, getJsonRetry);
     const [goalsView] = useRoute('/api/goals', 30000);
@@ -54,7 +54,7 @@ export function CerebScreen() {
 
     // The hash names the view (`#/cereb?tab=memoire`), so a link from Strata or the command palette lands here.
     useEffect(() => {
-        const wanted = tabOf(location.query, 'aujourdhui');
+        const wanted = tabOf(location, 'aujourdhui');
         if (wanted !== tab) setTabState(wanted);
     }, [location, tab]);
 
