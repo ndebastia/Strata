@@ -10,6 +10,7 @@ import { NativeProgress } from './NativeModels';
 import { EngineUpdateDialog } from './EngineUpdateDialog';
 import { currentUpdateFailure, jobErrorText, updateFinishedAfter } from '../lib/native-job-diagnostics';
 import { appVersionLabel, namedEngine, releaseVersionBadge } from '../lib/app-version';
+import { useCerebVersion } from './CerebKit';
 import { fetchUpdateCheck, publishUpdateCheck, useInstalledVersions, useLastUpdateCheck } from '../lib/update-check';
 import { startSeamlessUpdate } from '../lib/start-update';
 import { plainFailureText } from '../lib/plain-errors';
@@ -28,6 +29,8 @@ export function SettingsUpdates() {
     const [starting, setStarting] = useState(false);
     const appVersion = releaseVersionBadge(appVersionLabel(useStore(s => s.setup?.app.version), native?.version));
     const engineVersion = useStore(s => s.engine?.engine.version);
+    // Cereb patch 0130: this copy of Strata carries Cereb's own changes, so its updater must not replace it.
+    const cereb = useCerebVersion();
     const [checking, setChecking] = useState(false);
     // Opening Settings shows the last check kept on this computer. The network is touched only when "Check for updates" is pressed.
     const versions = useInstalledVersions();
@@ -88,8 +91,8 @@ export function SettingsUpdates() {
         const labels: Record<SoftwareUpdate['status'], string> = { available: 'Update available', current: 'Up to date', unavailable: 'Check unavailable', error: 'Check failed', 'no-releases': 'No release yet' };
         return <div className="settings-version" data-update={update?.status}>
       <Icon name={name === 'Strata' ? 'layers' : 'engine'} size={20}/>
-      <span><strong>{tr(name)}</strong><small>{tr(version ?? 'Version unavailable')}</small>{tr(!checking && update ? <small className="settings-version__message">{tr(update.message)}</small> : null)}{tr(!checking && name === 'Strata' && update?.installPathWarning ? <small className="settings-version__message" role="status">{update.installPathWarning}</small> : null)}{tr(!checking && name === 'Strata' && update?.details ? <details className="native-settings-diagnostic"><summary className="small">{tr("Details")}</summary><p className="small muted">{update.details}</p></details> : null)}</span>
-      {tr(!checking && update?.status === 'available' ? (native?.available ? <Btn size="sm" variant="primary" disabled={!!active || (name === 'Engine' && !native.installed?.models.length && !native.capabilities.componentUpdates)} onClick={() => { setConfirmError(''); setConfirm(name === 'Strata' ? 'update-strata' : 'update-engine'); }}>{tr("Update available")}</Btn> : update.releaseUrl ? <a className="st-btn st-btn--secondary st-btn--sm" href={update.releaseUrl} target="_blank" rel="noreferrer" title={tr("Open the release page to update this installation")}>{tr("Update available")}<Icon name="download" size={15}/></a> : <span className="settings-version__label">{tr(labels[update.status])}</span>) : <span className="settings-version__label">{tr(checking ? 'Checking…' : update ? labels[update.status] : version === 'Not installed' ? 'Not installed' : 'Installed')}</span>)}
+      <span><strong>{cereb && name === 'Strata' ? 'Strata' : tr(name)}</strong><small>{tr(version ?? 'Version unavailable')}</small>{tr(!checking && update ? <small className="settings-version__message">{tr(update.message)}</small> : null)}{tr(!checking && name === 'Strata' && update?.installPathWarning ? <small className="settings-version__message" role="status">{update.installPathWarning}</small> : null)}{tr(!checking && name === 'Strata' && update?.details ? <details className="native-settings-diagnostic"><summary className="small">{tr("Details")}</summary><p className="small muted">{update.details}</p></details> : null)}</span>
+      {tr(!checking && update?.status === 'available' && !cereb ? (native?.available ? <Btn size="sm" variant="primary" disabled={!!active || (name === 'Engine' && !native.installed?.models.length && !native.capabilities.componentUpdates)} onClick={() => { setConfirmError(''); setConfirm(name === 'Strata' ? 'update-strata' : 'update-engine'); }}>{tr("Update available")}</Btn> : update.releaseUrl ? <a className="st-btn st-btn--secondary st-btn--sm" href={update.releaseUrl} target="_blank" rel="noreferrer" title={tr("Open the release page to update this installation")}>{tr("Update available")}<Icon name="download" size={15}/></a> : <span className="settings-version__label">{tr(labels[update.status])}</span>) : <span className="settings-version__label">{tr(checking ? 'Checking…' : update ? labels[update.status] : version === 'Not installed' ? 'Not installed' : 'Installed')}</span>)}
     </div>;
     }
     const modelEngines = native?.engine?.shapes?.map(s => s.version ? `${s.shape} ${s.version}` : s.shape).join(' · ');
@@ -100,11 +103,12 @@ export function SettingsUpdates() {
         : rawFailureText;
     return <>
     <div className="settings-versions" aria-busy={checking}>
+      {cereb ? <div className="settings-version"><Icon name="layers" size={20}/><span><strong>Cereb</strong><small>{`v${cereb}`}</small><small className="settings-version__message">{tr("Cereb is updated by its own program, which keeps its additions. The check below only says what its base and its engine have published.")}</small></span><span className="settings-version__label">{tr("Installed")}</span></div> : null}
       {tr(versionRow('Strata', appVersion, result?.strata))}
-      {tr(versionRow('Engine', native?.available ? (native.installed?.engine?.version ?? (modelEngines || 'Not installed')) : shownEngineVersion(native, engineVersion), result?.engine))}
+      {tr(versionRow('Engine', cereb ? namedEngine(native ? native.serving : null, shownEngineVersion(native, engineVersion) ?? undefined) : native?.available ? (native.installed?.engine?.version ?? (modelEngines || 'Not installed')) : shownEngineVersion(native, engineVersion), result?.engine))}
       <div className="settings-update-actions"><Btn size="sm" icon="refresh" disabled={checking} className={checking ? 'settings-update-checking' : undefined} onClick={() => void check()}>{tr(checking ? 'Checking…' : error || result?.strata.status === 'error' ? 'Try again' : result ? 'Check again' : 'Check for updates')}</Btn></div>
       <div className="settings-update-inline" role="status" aria-live="polite">{tr(checking ? 'Checking for new versions…' : error ? <span className="inline-error">{tr(error)}</span> : result ? <><span className="sr-only">{tr(result.strata.message)} {tr(result.engine.message)} </span>{tr("Checked at ")}{tr(checkedLabel(result.checkedAt))}</> : null)}</div>
-      {tr(failure ? <div role="alert" key={failure.id} className="settings-update-notice"><Icon name="info" size={14}/><span>{tr(failureText)}</span></div> : null)}
+      {tr(failure && !cereb ? <div role="alert" key={failure.id} className="settings-update-notice"><Icon name="info" size={14}/><span>{tr(failureText)}</span></div> : null)}
     </div>
     {tr(active ? <NativeProgress job={active}/> : null)}
     <EngineUpdateDialog open={confirm === 'update-engine' && withModel} onClose={closeConfirm}/>
@@ -119,7 +123,8 @@ export function AboutVersions() {
     const engineVersion = useStore(s => s.engine?.engine.version);
     // The engine that answers, not the one only installed: the window title said 0.1.94 and this line 0.1.91.
     const engine = namedEngine(native ? native.serving : null, shownEngineVersion(native, engineVersion) ?? undefined);
+    const cereb = useCerebVersion();
     const [harnessVersion, setHarnessVersion] = useState<string | null>(null);
     useEffect(() => { let alive = true; api.get<{ harness?: { version?: string | null } }>('/api/agent/status').then(s => { if (alive) setHarnessVersion(s.harness?.version ?? null); }).catch(() => undefined); return () => { alive = false; }; }, []);
-    return <p className="settings-about-version"><strong>{tr("Strata")} {app ?? ''}</strong>{engine ? <span className="muted"> · {tr("Engine")} {engine}</span> : null}{harnessVersion ? <span className="muted"> · {tr("Harness")} {harnessVersion}</span> : null}</p>;
+    return <p className="settings-about-version"><strong>{cereb ? `Cereb ${cereb}` : <>{tr("Strata")} {app ?? ''}</>}</strong>{cereb && app ? <span className="muted"> · Strata {app}</span> : null}{engine ? <span className="muted"> · {tr("Engine")} {engine}</span> : null}{harnessVersion ? <span className="muted"> · {tr("Harness")} {harnessVersion}</span> : null}</p>;
 }

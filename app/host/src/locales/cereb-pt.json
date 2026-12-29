@@ -146,5 +146,6 @@
  "cereb155": "tok/s lidos",
  "cereb156": "{0} fonte",
  "cereb157": "Responder ao Cereb",
- "cereb158": "Os pedidos aparecem aqui quando uma aplicação chama o endereço acima. A conversa tem o seu próprio registo, em Monitor."
+ "cereb158": "Os pedidos aparecem aqui quando uma aplicação chama o endereço acima. A conversa tem o seu próprio registo, em Monitor.",
+ "cereb159": "O Cereb é atualizado pelo seu próprio programa, que mantém os seus acréscimos. A verificação abaixo diz apenas o que a sua base e o seu motor publicaram."
 }

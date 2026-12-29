@@ -100,7 +100,7 @@ export function tr<T>(value:T,values?:readonly unknown[]):T{
  if(!id&&patterns)for(const candidate of patterns){const match=candidate.pattern.exec(key);if(match){id=candidate.id;const found:unknown[]=[];candidate.slots.forEach((slot,index)=>{const captured=match[index+1];found[slot]=localizedTemplateSlots[candidate.id]?.includes(slot)?tr(captured):captured;});slots=found;break;}}
  let text=cerebName(decode(id?(dictionary[id]??english[id]):key),key);
  if(slots)text=text.replace(/\{(\d+)\}/g,(_,index)=>String(slots![Number(index)]??''));
- if(!id&&!values)return (language==='fr'&&/^\d| \u00b7 /.test(key)?frenchMeasures(decode(value),false):decode(value)) as T;
+ if(!id&&!values)return (language==='fr'&&/^[\d/]| \u00b7 /.test(key)?frenchMeasures(decode(value),false):decode(value)) as T;
  if(language==='fr')text=frenchMeasures(text,true);
  return (leading+text+trailing) as T;
 }

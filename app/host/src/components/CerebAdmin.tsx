@@ -114,7 +114,7 @@ export function MonitorLive({ view, agent }: { view: Json | null; agent: Json | 
                 <Tile label="Sortie" value={fixed(num(view.outputTps), 1)} unit="jetons/s" sub="débit du tour en cours, mesuré par le moteur" tone="#54c99a" />
                 <Tile label="Lecture du prompt" value={fixed(num(view.promptTps), 0)} unit="jetons/s" sub={num(asObj(view.prompt).total) ? `${fixed(num(asObj(view.prompt).done), 0)} / ${fixed(num(asObj(view.prompt).total), 0)} jetons lus` : 'aucune lecture en cours'} tone="#54c99a" />
                 <Tile label="Contexte" value={fixed(pct, 1)} unit="%" sub={`${fixed(num(context.usedTokens), 0)} / ${fixed(num(context.maxTokens), 0)} jetons`} tone={pct !== null && pct > 60 ? '#e8a94c' : '#8b9cf7'} chart={<MiniBar value={pct ?? 0} maximum={100} tone="#8b9cf7" />} />
-                <Tile label="Cache experts" value={fixed(num(cache.memoryGb), 1)} unit="Go" sub={`${fixed(num(cache.used), 0)} / ${fixed(num(cache.total), 0)} entrées · source ${txt(cache.source) || '—'}`} />
+                <Tile label="Cache experts" value={fixed(num(cache.memoryGb), 1)} unit="Go" sub={`${fixed(num(cache.used), 0)} / ${fixed(num(cache.total), 0)} entrées · ${cache.source === 'engine' ? 'mesuré par le moteur' : `source ${txt(cache.source) || '—'}`}`} />
                 <Tile label="GPU" value={fixed(num(gpu.utilizationPct), 0)} unit="%" sub={`${fixed(num(gpu.memoryUsedGb), 1)} / ${fixed(num(gpu.vramTotalGb ?? hardware.vramTotalGb), 1)} Go · ${fixed(num(gpu.temperatureC), 0)} °C · ${fixed(num(gpu.powerW), 0)} W`} tone="#e8a94c" chart={<MiniBar value={num(gpu.utilizationPct) ?? 0} maximum={100} tone="#e8a94c" />} />
             </div>
             <div style={dim}>
@@ -248,7 +248,7 @@ export function TurnTable({ turns: raw }: { turns: Json[] }) {
                     <th>Question</th>
                     <th className="num">Mémoire</th>
                     <th className="num">Durée</th>
-                    <th className="num">Tokens</th>
+                    <th className="num">Jetons</th>
                     <th>État</th>
                     <th>Avis</th>
                 </tr>

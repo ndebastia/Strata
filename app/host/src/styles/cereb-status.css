@@ -48,3 +48,8 @@ html .enginechip[data-state='off'] .enginechip__dot {
   box-shadow: 0 0 0 4px var(--st-warn-tint);
 }
 html .subagent-row[data-status='failed'] .subagent-row__dot { background: var(--st-danger); }
+
+/* A setting whose control is wide keeps a readable description: the control goes below it. */
+html .settings-dialog .field { flex-wrap: wrap; }
+html .settings-dialog .field > .field__main { flex: 1 1 240px; }
+html .settings-dialog .field > .field__control { max-width: 100%; }
