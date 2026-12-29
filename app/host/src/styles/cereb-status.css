@@ -53,3 +53,4 @@ html .subagent-row[data-status='failed'] .subagent-row__dot { background: var(--
 html .settings-dialog .field { flex-wrap: wrap; }
 html .settings-dialog .field > .field__main { flex: 1 1 240px; }
 html .settings-dialog .field > .field__control { max-width: 100%; }
+html .settings-dialog .field > .field__control:has(> [role='switch']:only-child) { width: auto; }
