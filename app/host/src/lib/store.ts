@@ -28,7 +28,7 @@ import { PREVIEW_EXAMPLES, type PreviewArtifact } from './artifacts';
 import { lifecyclePolicy } from './lifecycle';
 import { offersScreen, retakeDelay, whenShown } from './cereb-remote';
 import { newestServingState } from './serving-state';
-import { isRemote, remoteMode } from './cereb-remote';
+import { isDaily, isRemote, remoteMode } from './cereb-remote';
 import { chatModeOf, CHAT_MODES_SEEN } from './cereb-mode';
 import { cerebEffort, onCerebGateway } from './cereb-effort';
 import { photoData, uploadChatPhotos, photoHistorySlots, pendingChatPhotos, takeChatPhotos, deleteStoredChatPhotos, dropChatPhotoQueue } from './chat-photos';
@@ -732,7 +732,7 @@ export function setLanguage(language:Language){
 }
 let shellAnnounced = false;
 /** The desktop shell's tray menu follows the app's language; it reads it from a small file the host keeps (no effect in a browser). */
-function rememberShellLanguage(language:Language){if(isRemote())return;api.post('/api/shell/prefs',{language}).catch(()=>undefined);}
+function rememberShellLanguage(language:Language){if(isDaily())return;api.post('/api/shell/prefs',{language}).catch(()=>undefined);}
 /** The shell started on another port than it wanted: the chats and settings saved on that port are not here, so say so once (#3402). */
 async function announcePortNotice(){
   try{

@@ -231,7 +231,7 @@ test('a remote page starts without the poste\'s engine, serving state and side r
   assert.match(store, /const soft = <T,>\(path: string\) => isRemote\(\) && !REMOTE_READS\.has\(path\) \? Promise\.resolve\(null\)/);
   // Measured through the session pair's own filter (decide()): /api/shell, /api/shell/prefs and /api/native refused.
   assert.match(store, /if \(!shellAnnounced && !isRemote\(\)\) \{ shellAnnounced = true;/);
-  assert.match(store, /function rememberShellLanguage\(language:Language\)\{if\(isRemote\(\)\)return;api\.post\('\/api\/shell\/prefs'/);
+  assert.match(store, /function rememberShellLanguage\(language:Language\)\{if\(isDaily\(\)\)return;api\.post\('\/api\/shell\/prefs'/);
   assert.match(source('lib/native.ts'), /function read\(force:boolean\):Promise<void>\{\n[^\n]*Cereb patch 0051[^\n]*\n if\(isRemote\(\)\)return Promise\.resolve\(\);/);
 });
 
