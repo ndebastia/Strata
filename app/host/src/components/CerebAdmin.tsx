@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Spark } from './charts';
 import { Btn, Metric, MetricGrid, Pill, Select } from './ui';
 import { Section, frText, truncate } from './Cognition';
+import { modelRoles } from '../lib/node-models';
 import { tr } from '../lib/i18n';
 import { copyText } from '../lib/clipboard';
 import { pushToast } from '../lib/store';
@@ -168,6 +169,7 @@ export function Nodes({ view }: { view: Json | null }) {
                         {Object.keys(asObj(node.units)).length ? (
                             <div style={{ ...dim, fontSize: 12, marginTop: 4 }}>services : {Object.entries(asObj(node.units)).map(([unit, stateUnit]) => `${unit.replace(/^cereb-|\.service$/g, '')} ${UNIT_STATES[txt(stateUnit)] ?? txt(stateUnit)}`).join(' · ')}</div>
                         ) : null}
+                        {Object.keys(asObj(node.models)).length ? <div style={{ ...dim, fontSize: 12, marginTop: 4 }}>modèles : {modelRoles(asObj(node.models))}</div> : null}
                     </div>
                 );
             })}
