@@ -8,6 +8,7 @@ import { tr } from '../lib/i18n';
 import { contextTokens } from '../lib/experience';
 import { chatMetrics, lastChatReply, matchesTurn } from '../lib/chat-metrics';
 import { compactTokens } from '../lib/format';
+import { isDaily } from '../lib/cereb-remote';
 import { useStore } from '../lib/store';
 import { Num } from './Num';
 import { nativeState, subscribeNative } from '../lib/native';
@@ -148,7 +149,8 @@ export function HeaderContextMeter({ session, open, inline, pinned, onToggle }: 
   const title = [tr('Performance'), speedLabel && !m.streaming ? tr('Last reply') : tr(status),
     prefillPct !== null ? `${prefillPct}%` : '',
     speedLabel, tr('Context length'), readout].filter(Boolean).join(' · ');
-  const statusDisplay = reading && prefillPct !== null ? `${tr('Reading prompt')} · ${prefillPct}%` : tr(status);
+  // Cereb patch 0051: the daily page offers no model to choose: the button says what it opens.
+  const statusDisplay = status === 'Model selected' && isDaily() ? tr('Performance') : reading && prefillPct !== null ? `${tr('Reading prompt')} · ${prefillPct}%` : tr(status);
   return <button type="button" className="header-context-meter"
     data-tone={tone} data-live={m.streaming || undefined}
     aria-label={title} aria-expanded={open} aria-controls={open ? 'chat-performance' : undefined}

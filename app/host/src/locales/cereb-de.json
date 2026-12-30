@@ -153,5 +153,15 @@
  "cereb162": "Ohne Ergebnis",
  "cereb163": "Verschoben",
  "cereb164": "Cereb liest dieses Dokument, wenn Sie es senden.",
- "cereb165": "Über {0} MB: nicht hinzugefügt."
+ "cereb165": "Über {0} MB: nicht hinzugefügt.",
+ "cereb166": "{0} von {1} zitierten Seiten geöffnet",
+ "cereb167": "{0} von {1} Seiten geöffnet",
+ "cereb168": "Modell ausgewählt",
+ "cereb169": "Modell verfügbar",
+ "cereb170": "Letzte Messwerte",
+ "cereb171": "1 Ziel wartet",
+ "cereb172": "1 Datei wurde nicht wiederhergestellt.",
+ "cereb173": "{0} Dateien wurden nicht wiederhergestellt.",
+ "cereb174": "Mit den vorhandenen Dateien senden",
+ "cereb175": "Es läuft nichts, und nichts wartet auf Sie."
 }

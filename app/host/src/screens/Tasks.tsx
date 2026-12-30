@@ -497,7 +497,7 @@ export function TasksScreen() {
         ) : !ready ? (
           !loadError && <ListLoading label={tr('Loading tasks…')} />
         ) : !visible.length ? (
-          !loadError && (
+          !loadError && (filter || !reads) && (
             <div className="tasks-empty">
               <StateMark icons={filter ? ['file', 'search', 'clock'] : ['check', 'clock', 'bolt']} />
               <h2>{filter ? tr('No matching tasks') : tr('Create your first task')}</h2>
@@ -508,7 +508,7 @@ export function TasksScreen() {
               </p>
               {filter ? (
                 <Btn onClick={clear}>{tr('Clear search')}</Btn>
-              ) : !reads && (
+              ) : (
                 <div>
                   <Btn icon="plus" variant="primary" onClick={create}>
                     {tr('New task')}

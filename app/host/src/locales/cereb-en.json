@@ -153,5 +153,15 @@
  "cereb162": "No result",
  "cereb163": "Postponed",
  "cereb164": "Cereb reads this document when you send it.",
- "cereb165": "Over {0} MB: it was not added."
+ "cereb165": "Over {0} MB: it was not added.",
+ "cereb166": "{0} of {1} cited pages opened",
+ "cereb167": "{0} of {1} pages opened",
+ "cereb168": "Model selected",
+ "cereb169": "Model available",
+ "cereb170": "Last readings",
+ "cereb171": "1 goal waiting",
+ "cereb172": "1 file was not restored.",
+ "cereb173": "{0} files were not restored.",
+ "cereb174": "Send with current files",
+ "cereb175": "Nothing is running or waiting for you."
 }

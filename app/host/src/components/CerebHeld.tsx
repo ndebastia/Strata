@@ -22,7 +22,7 @@ export function CerebHeld({ goals, after }: { goals: readonly HeldGoal[]; after:
   return <>
     {failure ? <ErrorNotice message={failure}/> : null}
     <div className="task-list">
-      {goals.map(goal => <article key={goal.id} className="task-row">
+      {goals.map(goal => <article key={goal.id} className="cereb-row">
         <span className="task-icon" data-state={goal.applied ? 'active' : 'paused'}><Icon name="brain" size={20}/></span>
         <div className="task-copy">
           <div className="task-row__head"><h3 className="h4">{frText(goal.title)}</h3></div>

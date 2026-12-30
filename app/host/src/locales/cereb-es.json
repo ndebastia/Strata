@@ -153,5 +153,15 @@
  "cereb162": "Sin resultado",
  "cereb163": "Aplazada",
  "cereb164": "Cereb lee este documento cuando lo envías.",
- "cereb165": "Más de {0} MB: no se añadió."
+ "cereb165": "Más de {0} MB: no se añadió.",
+ "cereb166": "{0} de {1} páginas citadas abiertas",
+ "cereb167": "{0} de {1} páginas abiertas",
+ "cereb168": "Modelo elegido",
+ "cereb169": "Modelo disponible",
+ "cereb170": "Últimas mediciones",
+ "cereb171": "1 objetivo en espera",
+ "cereb172": "No se recuperó 1 archivo.",
+ "cereb173": "No se recuperaron {0} archivos.",
+ "cereb174": "Enviar con los archivos actuales",
+ "cereb175": "No hay nada en marcha ni esperando su respuesta."
 }

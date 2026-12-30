@@ -17,6 +17,7 @@ import { go, setSettingsSection } from '../lib/store';
 import { instanceReady } from '../lib/no-model';
 import { plainFailureText } from '../lib/plain-errors';
 import { Btn, Icon, IconBtn, StateMark } from './ui';
+import { servedSize } from '../lib/cereb-served';
 import { ModelLogo } from './ModelLogo';
 import { RetryButton } from './ModelFeedback';
 import { versionName, versionMemoryGb } from './VersionPicker';
@@ -151,6 +152,9 @@ export function ModelLibrary({ native, families, pending, multiple, remoteChat, 
     const used = native.installed?.usage?.total_gb;
     const free = native.downloadFreeBytes;
     const path = native.downloadDirectory ?? native.installed?.data_folder;
+    // Cereb patch 0010: the engine Cereb started answers with one of these; this page started none and offered to load it again.
+    const served = native.instances.length ? null : servedSize(native.serving, families, native.installed?.models);
+    const answers = (entry: LibraryEntry) => !!served && !entry.instance && entry.version?.id === served.id;
     function row(entry: LibraryEntry) {
         const {id, version, family, saved, instance} = entry;
         const title = displayModelTitle(family?.family, family?.title || saved?.model_name || instance?.label || id);
@@ -211,10 +215,11 @@ export function ModelLibrary({ native, families, pending, multiple, remoteChat, 
                         {tr(extra === 'vision' ? 'Add vision' : 'Add drafting')}
                     </Btn>)}
                 {version && (instance || action === 'load') && <IconBtn name="sliders" title={tr('Configure {0}', [label])} onClick={() => onConfigure(version)} size={17}/>}
-                {onBenchmark && !progress && (instance ? instanceReady(instance) : action === 'load') && <Btn icon="bench"
+                {answers(entry) ? <span className="library-pick"><span className="library-live"/>{tr('Running')}</span> : null}
+                {onBenchmark && !answers(entry) && !progress && (instance ? instanceReady(instance) : action === 'load') && <Btn icon="bench"
                     disabled={busy || !native.available || (instance ? inUse(instance) : loadBusy)}
                     aria-label={tr('Benchmark {0}', [label])} onClick={() => onBenchmark(entry)}>{tr('Benchmark')}</Btn>}
-                {progress ? <Btn icon="refresh" aria-busy disabled aria-label={progress + ' · ' + label}>{progress}</Btn>
+                {answers(entry) ? null : progress ? <Btn icon="refresh" aria-busy disabled aria-label={progress + ' · ' + label}>{progress}</Btn>
                  : instance ? <Btn disabled={busy || inUse(instance)} aria-label={tr('Unload {0}', [label])}
                     onClick={() => onInstance('instances/' + instance.id + '/unload')}>{tr('Unload')}</Btn>
                  : action === 'load' ? <Btn variant={pick ? "primary" : "secondary"} icon="play" disabled={busy || !native.available || loadBusy}

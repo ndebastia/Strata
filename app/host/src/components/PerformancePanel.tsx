@@ -1,7 +1,9 @@
+import { unit } from '../lib/format';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Icon } from './ui';
 import { Num } from './Num';
 import { CerebContext } from './CerebContext';
+import { offersScreen } from '../lib/cereb-remote';
 import { formatPrompt, formatSpeed, useChatReadout } from './TelemetryPopover';
 import { ReplySpeedChart, preciseTime } from './ReplySpeedChart';
 import { api } from '../lib/client';
@@ -32,7 +34,7 @@ interface Props {
 
 const count = (value: number | null | undefined) =>
   hasReading(value) && value >= 0 ? Math.round(value).toLocaleString(localeTag()) : '—';
-const percent = (n: number) => `${Number(n.toFixed(1))}%`;
+const percent = (n: number) => `${Number(n.toFixed(1)).toLocaleString(localeTag())}%`;
 const limited = (n: number) => Math.max(0, Math.min(n, 100));
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -95,7 +97,7 @@ function Resource({ label, value, capacity }: {label: string; value: number | nu
   const total = memory ? capacity : 100;
   const pct = ok && total > 0 ? limited(value / total * 100) : null;
   return <div>
-    <Row label={label}>{!ok ? <span className="perf-unavailable">{tr('Not reported')}</span> : memory ? <>{Number(value.toFixed(1))}<span>{total > 0 && ` / ${Number(total.toFixed(1))}`} GB</span></> : `${Math.round(value)}%`}</Row>
+    <Row label={label}>{!ok ? <span className="perf-unavailable">{tr('Not reported')}</span> : memory ? <>{Number(value.toFixed(1))}<span>{total > 0 && ` / ${Number(total.toFixed(1))}`} {unit('GB')}</span></> : `${Math.round(value)}%`}</Row>
     {pct !== null && <div className="perf-track" aria-hidden="true"><i style={{width: `${pct}%`}}/></div>}
   </div>;
 }
@@ -173,13 +175,13 @@ const Device = memo(function Device() {
       {hasReading(runtime?.expert_slots) && hasReading(runtime?.experts) && runtime.experts > 0 &&
         <Row label="Expert cache">{count(runtime.expert_slots)} / {count(runtime.experts)}</Row>}
       {hasReading(runtime?.expert_cache_mib) && runtime.expert_cache_mib > 0 &&
-        <Row label="Memory">{Number((runtime.expert_cache_mib/1024).toFixed(2))} GB</Row>}
+        <Row label="Memory">{Number((runtime.expert_cache_mib/1024).toFixed(2))} {unit('GB')}</Row>}
     </Details>}
     {!single && available && <Details label="GPUs">
       {devices.map(device=>{
         const r = cards?.find(c => c.id === gpuId(device));
         return <Row key={gpuId(device)} label={shortGpuName(device.name)}>
-          {[hasReading(r?.utilizationPct) && percent(r.utilizationPct),hasReading(r?.memoryUsedGb) && `${r.memoryUsedGb.toFixed(1)} GB`,
+          {[hasReading(r?.utilizationPct) && percent(r.utilizationPct),hasReading(r?.memoryUsedGb) && `${r.memoryUsedGb.toFixed(1)} ${unit('GB')}`,
             hasReading(r?.temperatureC) && `${Math.round(r.temperatureC)}°C`].filter(Boolean).join(' · ') || '—'}
         </Row>;
       })}
@@ -352,8 +354,8 @@ export function PerformancePanel({session, replyId, inline, pinned, onPin, onLat
       </section>}
       {!apiModel && <Device/>}
     </div>
-    <footer><button type="button" className="menu__item" onClick={() => go('monitor')}><Icon name="gauge" size={19}/>
+    {offersScreen('monitor') && <footer><button type="button" className="menu__item" onClick={() => go('monitor')}><Icon name="gauge" size={19}/>
       {tr('Open Monitor')}<Icon name="chevron" size={15}/>
-    </button></footer>
+    </button></footer>}
   </aside>;
 }

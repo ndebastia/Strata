@@ -290,7 +290,7 @@ export function Sidebar({ containerRef }: {
       </div> : <div className="nav__foot">
         <ReloadCard collapsed={false}/>
         <SidebarUpdateCard collapsed={collapsed}/>
-        {status === 'No model loaded' && !workingLine && !remoteChoice ?
+        {isAdminDoor() ? null : status === 'No model loaded' && !workingLine && !remoteChoice ?
           <NavLink route="models" label={tr("Models")} icon="models" current={location.route === 'tuning' ? 'models' : location.route}/> :
         <button className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} data-active={['models', 'tuning'].includes(location.route) || undefined} aria-current={['models', 'tuning'].includes(location.route) ? 'page' : undefined} onClick={() => go('models')} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1}", [modelName, workingLine ?? modelQuant])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{modelName}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>}
         <DownloadsDock onReviewStorage={() => { setSettingsSection('Storage'); go('settings'); }}/>
@@ -566,7 +566,7 @@ function AllChats({ active, attention, sessions, working, initial, onClose }: {
 /** Cereb patch 0051: the administration (:8791): Cereb and its work, then the engine. The conversation is another page. */
 function AdminNav({ current, waiting, pending }: { current: Route; waiting: number; pending: number }) {
     return <>
-        <div className="navgroup__label nav__rail-hide">Administration</div>
+        <div className="navgroup__label nav__rail-hide" style={{ marginTop: 14 }}>Administration</div>
         <NavLink route="cereb" label="Cereb" icon="brain" badge={pending || undefined} current={current}/>
         <NavLink route="tasks" label={tr("Tasks")} icon="clock" badge={waiting > 0 ? waiting : undefined} current={current}/>
         <NavLink route="skills" label={tr("Skills")} icon="skills" current={current}/>

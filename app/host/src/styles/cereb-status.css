@@ -58,3 +58,31 @@ html .settings-dialog .field > .field__control:has(> [role='switch']:only-child)
 html .main__head:has(.skills-header-search) { height: auto; min-height: var(--st-header-h); flex-wrap: wrap; gap: 10px; }
 html .main__head:has(.skills-header-search) > .main__titles { flex: none; }
 html .main__head:has(.skills-header-search) > .main__actions { flex: 1; flex-wrap: wrap; justify-content: flex-end; }
+
+/* A goal, a study or a periodic work of Cereb: its sign, then its text over the whole width (the task row of 0.2.46 is a table). */
+.cereb-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; padding: 16px 18px; border-top: 1px solid var(--ui-rule); }
+.cereb-row:first-child { border-top: none; }
+.cereb-row .task-icon { margin-top: 2px; }
+.cereb-row .task-copy { min-width: 0; }
+.cereb-row .task-copy > p { margin-top: 6px; }
+
+/* Rules of the page before 0.2.46 that Cereb's cards still wear: its measures, the parts of the window, the head of a row. */
+.metricgrid { display: grid; gap: 14px; }
+.st-metric__value--text { font-size: var(--st-fs-lg); font-weight: 700; line-height: 1.25; }
+.telepop__group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--st-hairline); }
+.telepop__subhead { margin-bottom: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--st-ink-muted); }
+.task-row__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.task-cadence-badge { padding: 2px 8px; border-radius: var(--st-r-pill); background: color-mix(in srgb, var(--st-ink) 5%, transparent); border: 1px solid var(--st-card-edge); color: var(--st-ink-muted); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.ctx-pop-bars { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.ctx-pop-bar { display: flex; flex-direction: column; gap: 4px; }
+.ctx-pop-bar__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ctx-pop-bar__head > span { color: var(--st-ink-muted); }
+.ctx-pop-bar__track { height: 4px; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--st-ink) 8%, transparent); }
+.ctx-pop-bar__track > i { display: block; height: 100%; border-radius: 6px; background: color-mix(in srgb, var(--st-ink) 45%, var(--st-accent)); }
+/* One pixel too short, the tabs of Models drew a scroll bar of their own at the end of the line. */
+html .model-tabs { overflow-y: hidden; }
+/* On a phone the call, the microphone and the send button stay on the line of the message box: the two choices keep their sign, and their name for a reader. */
+@media (max-width: 480px) { html .composer-choice > span { display: none; } }
+/* A long line of skills wraps inside its own words, not around its two signs. */
+html .act__line { flex-wrap: nowrap; align-items: flex-start; text-align: start; }
+html .act__line > .st-icon { flex: none; margin-top: 2px; }

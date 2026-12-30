@@ -9,7 +9,7 @@ import { Bar, Btn, Icon, Seg, Select, type IconName } from '../components/ui';
 import { Popover } from '../components/Popover';
 import { MonitorCaches, MonitorRequests } from '../components/MonitorDetails';
 import { localeTag, tr } from '../lib/i18n';
-import { duration, relTime } from '../lib/format';
+import { duration, relTime, unit } from '../lib/format';
 import { go, pushToast, refreshMonitor, useStore } from '../lib/store';
 import { api } from '../lib/client';
 import { useChatChoice } from '../lib/use-chat-choice';
@@ -752,6 +752,8 @@ export function MonitorScreen() {
   }
   const { idle, recent } = displayReading(data);
   const empty = !count && !data.variantId;
+  // Cereb patch 0010: the engine it serves was not started here; its own card, below, says what it does.
+  const served = !native && !!current?.serving?.model;
   const starting = selectedInstance?.status === 'unloading' || data.phase === 'loading';
   const error = data.phase === 'error';
   const first = idle && !recent;
@@ -855,7 +857,7 @@ export function MonitorScreen() {
       <div className="monitor-dashboard" data-view={view}>
         {multipleScope ? (
           <Comparison models={models} data={data} hardware={hardware} choose={chooseInstance} staleIds={staleIds} automatic={!!native} />
-        ) : showEmpty ? (
+        ) : showEmpty && served ? null : showEmpty ? (
           <section className="st-card mon-empty" role="status">
             <Icon name={error || offline ? 'warning' : starting ? 'engine' : empty ? 'models' : 'chat'} size={30} />
             <h2>{tr(emptyTitle)}</h2>
@@ -962,7 +964,7 @@ export function MonitorScreen() {
                 label={tr('GPU memory')}
                 icon="memory"
                 value={vram}
-                unit={vramTotal ? ' / ' + number(vramTotal) + ' GB' : ' GB'}
+                unit={vramTotal ? ' / ' + number(vramTotal) + ' ' + unit('GB') : ' ' + unit('GB')}
                 sub={whose('memoryUsedGb') ?? available(vram, vramTotal)}
                 chart={
                   detailed
@@ -983,7 +985,7 @@ export function MonitorScreen() {
               label={tr(shared ? 'Unified memory' : 'System RAM')}
               icon="memory"
               value={ram}
-              unit={ramTotal ? ' / ' + number(ramTotal) + ' GB' : ' GB'}
+              unit={ramTotal ? ' / ' + number(ramTotal) + ' ' + unit('GB') : ' ' + unit('GB')}
               sub={shared ? tr('Shared by CPU and GPU') + (hasReading(vram) ? ' · ' + number(vram, 1) + ' GB GPU' : '') : available(ram, ramTotal)}
               chart={metricBar('System RAM', ram, ramTotal)}
             />
@@ -1001,7 +1003,7 @@ export function MonitorScreen() {
                     </span>
                     <span>
                       {tr(g.unified ? 'Shared GPU memory' : 'GPU memory')} ·{' '}
-                      {hasReading(reading?.memoryUsedGb) ? number(reading.memoryUsedGb, 1) + ' GB' : '—'}
+                      {hasReading(reading?.memoryUsedGb) ? number(reading.memoryUsedGb, 1) + ' ' + unit('GB') : '—'}
                     </span>
                     {hasReading(reading?.temperatureC) && <span>{number(reading.temperatureC)} °C</span>}
                     {hasReading(reading?.powerW) && <span>{number(reading.powerW)} W</span>}

@@ -6,6 +6,7 @@ import { LOOP_MAX_FAILURES, loopEvery } from '../lib/loop';
 import { plainFailure } from '../lib/plain-errors';
 import { folderName, sameRequest, type BoardCard } from '../lib/board';
 import { answerBoardRequest, useBoard } from '../lib/use-board';
+import { useAgenda } from '../lib/cereb-agenda';
 import { boardSource, refreshApprovals } from '../lib/board-source';
 import type { Task } from '../lib/tasks';
 import { outcomeLabel, when } from '../lib/task-outcome';
@@ -254,18 +255,21 @@ function Upcoming({ task, actions }: { task: Task; actions: BoardProps }) {
 
 function EmptyBoard({ tasks, next, actions }: { tasks: Task[]; next?: Task; actions: BoardProps }) {
   const search = !!actions.query.trim();
-  const first = !search && !tasks.length;
+  // Cereb patch 0051: the daily page makes no task, so it invites to none.
+  const reads = !search && !tasks.length && actions.reads;
+  const first = !search && !tasks.length && !reads;
   const paused = tasks.every(task => !task.enabled);
   const count = tasks.length === 1 ? tr('1 saved task') : tr('{0} saved tasks', [tasks.length]);
   return <div className="board-empty" data-first={first || undefined}>
-    <StateMark icons={['file', search ? 'search' : first ? 'clock' : paused ? 'pause' : 'check', 'check']}/>
-    <h2 role="status" tabIndex={-1}>{search ? tr('No matching activity') : first ? tr('Create your first task') : paused ? tr('All schedules paused') : tr('You’re caught up')}</h2>
+    <StateMark icons={['file', search ? 'search' : first ? 'clock' : paused && !reads ? 'pause' : 'check', 'check']}/>
+    <h2 role="status" tabIndex={-1}>{search ? tr('No matching activity') : first ? tr('Create your first task') : reads ? tr('You’re caught up') : paused ? tr('All schedules paused') : tr('You’re caught up')}</h2>
     <p>{search ? tr('Try another name or clear the search. Check the other view for more results.')
       : first ? tr('Give Strata a job to repeat, or try a weekly summary using sample notes.')
+      : reads ? tr('Nothing is running or waiting for you.')
       : paused ? <>{count} · {tr('Running a task once leaves its schedule paused.')}</>
       : next ? tr('Your next scheduled task is below.') : count}</p>
     <div className="board-actions">{search ? <Btn onClick={actions.onClear}>{tr('Clear search')}</Btn>
-      : first ? !actions.reads && <><Btn variant="primary" icon="plus" onClick={actions.onCreate}>{tr('New task')}</Btn>
+      : first ? <><Btn variant="primary" icon="plus" onClick={actions.onCreate}>{tr('New task')}</Btn>
           <Btn icon="file" onClick={actions.onExample}>{tr('Try weekly summary')}</Btn></>
       : <Btn variant="primary" icon="clock" onClick={actions.onSchedule}>{tr('View schedule')}</Btn>}</div>
     {!search && next && <div className="board-panel"><Upcoming task={next} actions={actions}/></div>}
@@ -273,6 +277,7 @@ function EmptyBoard({ tasks, next, actions }: { tasks: Task[]; next?: Task; acti
 }
 
 export function TaskBoard(actions: BoardProps) {
+  const asking = useAgenda().asking.length > 0;   // a goal of Cereb waits above: nothing below may say that nothing does
   const { board, ready, tasks, pending, error, approvalError } = useBoard();
   const [review, setReview] = useState<BoardCard | null>(null);
   const [sending, setSending] = useState<BoardCard | null>(null);
@@ -359,7 +364,7 @@ export function TaskBoard(actions: BoardProps) {
       {notice || (board.need ? tr('{0} need your attention', [board.need]) : '')}
       {notice && <IconBtn name="x" title={tr('Dismiss')} onClick={() => setNotice('')}/>}
     </div>
-    {quiet ? <EmptyBoard tasks={saved} next={byId.get(upcoming[0]?.id)} actions={actions}/>
+    {quiet && actions.reads && asking ? null : quiet ? <EmptyBoard tasks={saved} next={byId.get(upcoming[0]?.id)} actions={actions}/>
       : empty && loading && !failed && !error && !missing ? <ListLoading label={ready ? tr('Checking approvals…') : tr('Loading tasks…')}/>
       : <div className={'board-grid' + (showSide && showMain ? '' : ' board-grid--single')}>
         {showMain && <div className="board-stack">

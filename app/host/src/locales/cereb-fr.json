@@ -153,5 +153,15 @@
  "cereb162": "Sans résultat",
  "cereb163": "Reportée",
  "cereb164": "Cereb lira ce document à l’envoi.",
- "cereb165": "Plus de {0} Mo : non ajouté."
+ "cereb165": "Plus de {0} Mo : non ajouté.",
+ "cereb166": "{0} pages citées ouvertes sur {1}",
+ "cereb167": "{0} pages ouvertes sur {1}",
+ "cereb168": "Modèle choisi",
+ "cereb169": "Modèle disponible",
+ "cereb170": "Dernières mesures",
+ "cereb171": "1 but en attente",
+ "cereb172": "1 fichier n’a pas été rendu.",
+ "cereb173": "{0} fichiers n’ont pas été rendus.",
+ "cereb174": "Envoyer avec les fichiers présents",
+ "cereb175": "Rien en cours, rien qui vous attende."
 }

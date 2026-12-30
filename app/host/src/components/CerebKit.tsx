@@ -119,6 +119,7 @@ export function Tile({ label, value, unit, sub, chart, tone, title }: { label: s
                 value={<span style={tone ? { color: textTone(tone) } : undefined}>{value}{unit ? <span className="st-metric__unit">{unit}</span> : null}</span>}
                 sub={sub}
                 spark={chart}
+                compact={value.length > 12}
             />
         </div>
     );

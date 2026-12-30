@@ -68,3 +68,8 @@ test('an unreadable safety journal is a point to watch, not silence', () => {
   const items = watchItems(live, { ok: false }, null);
   assert.deepEqual(items.map(item => [item.target, item.text]), [['safety', 'journal de sûreté illisible']]);
 });
+
+test('lines that wait for their vector are said late, not broken', () => {
+  const { text } = stackStatus({ ...live, health: { down: [{ check: 'memoire:vecteurs', detail: '204 lignes sans vecteur (au-dela de 100)' }] } }, { ok: true, pending: [] }, null);
+  assert.equal(text, 'mémoire : 204 lignes à indexer');
+});

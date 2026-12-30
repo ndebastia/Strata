@@ -224,6 +224,8 @@ function SettingsView() {
         return <div className="stack stack--lg settings-body">
           <h2 className="h3">{tr(panel.name)}</h2>
           {panel.sections.map(section => {
+            // Cereb patch 0119: a section whose every setting belongs to another page leaves no empty frame.
+            if (!['Privacy', 'About', 'Update'].includes(section) && !fields.some(f => f.section === section && !f.advanced)) return null;
             const heading = section === 'General' ? 'Preferences' : section === 'Appearance' ? 'Interface' : section;
             return <section className="settings-section" key={section}>
               {heading !== panel.name && section !== 'Update' && <h3 className="h4">{tr(heading)}</h3>}

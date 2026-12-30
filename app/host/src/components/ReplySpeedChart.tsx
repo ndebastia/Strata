@@ -1,13 +1,13 @@
 import { memo, useId, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
-import { tr } from '../lib/i18n';
+import { localeTag, tr } from '../lib/i18n';
 import { speedScale } from '../lib/monitor-chart';
 import type { ReplySample } from '../lib/reply-performance';
 import { formatSpeed } from './TelemetryPopover';
 
 export function preciseTime(ms: number) {
   if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60000) return `${(ms / 1000).toFixed(ms < 10000 ? 2 : 1).replace(/\.?0+$/, '')} s`;
+  if (ms < 60000) return `${Number((ms / 1000).toFixed(ms < 10000 ? 2 : 1)).toLocaleString(localeTag())} s`;
   const seconds = Math.round(ms / 1000);
   return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }

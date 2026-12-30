@@ -67,9 +67,9 @@ export function CerebSchedule() {
     </section> : null}
     <section className="stack stack--sm" aria-labelledby="cereb-plan">
       <h2 className="h4" id="cereb-plan">{tr('Coming up for Cereb')}</h2>
-      <p className="small muted">{tr('Its studies, its goals and the night runs, at the time each one becomes due; they start once nobody uses the engine.')}{goals?.waiting ? ` ${tr('{0} goals waiting', [goals.waiting])}` : ''}</p>
+      <p className="small muted">{tr('Its studies, its goals and the night runs, at the time each one becomes due; they start once nobody uses the engine.')}{goals?.waiting ? ` ${goals.waiting === 1 ? tr('1 goal waiting') : tr('{0} goals waiting', [goals.waiting])}` : ''}</p>
       {!backgroundKnown ? silent : !planned.length ? <p className="small muted">{tr('Nothing is planned.')}</p> : <div className="task-list">
-        {planned.map(row => <article key={`${row.kind}:${row.goal}:${row.title}:${row.detail}`} className="task-row">
+        {planned.map(row => <article key={`${row.kind}:${row.goal}:${row.title}:${row.detail}`} className="cereb-row">
           <span className="task-icon" data-state={isDue(row.at) ? 'active' : 'paused'}><Icon name={row.kind === 'nuit' ? 'clock' : 'brain'} size={20}/></span>
           <div className="task-copy">
             <div className="task-row__head"><h3 className="h4">{frText(row.title)}</h3><span className="task-cadence-badge">{tr(KIND[row.kind] ?? 'Goal')}</span></div>
@@ -85,7 +85,7 @@ export function CerebSchedule() {
       {!backgroundKnown ? silent : <div className="task-list">
         {background.map(job => {
           const unfinished = unfinishedOf(job);
-          return <article key={job.action} className="task-row">
+          return <article key={job.action} className="cereb-row">
             <span className="task-icon" data-state={unfinished ? 'paused' : job.due && !job.blocked_by_window ? 'running' : 'active'}><Icon name="refresh" size={20}/></span>
             <div className="task-copy">
               <div className="task-row__head"><h3 className="h4">{frText(job.label)}</h3><span className="task-cadence-badge">{tr('Background')}</span></div>

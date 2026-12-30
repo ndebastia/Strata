@@ -51,7 +51,7 @@ export function ServingScreen() {
   const unavailable = !loaded && !!native?.instances.some(i => i.status === 'ready');
   // Cereb: an engine this host did not start answers through its gateway, under this name.
   const served = native?.serving?.model ?? null;
-  const modelState = served ? tr('Model ready') : tr(unavailable ? 'Status unavailable' : 'No model loaded');
+  const modelState = tr(unavailable ? 'Status unavailable' : 'No model loaded');
   const modelHelp = tr(unavailable ? 'Waiting for the local model to reconnect.' : 'Load a model in Models to make it available here.');
   const multipleModels = available.length > 1;
   const [panel, setPanel] = useState<Panel>(null);
@@ -141,7 +141,7 @@ export function ServingScreen() {
     <Btn size="sm" variant="primary" icon="play" disabled={pending}
       onClick={() => void operation(() => pauseServing(false), 'resume')}>
       {busy === 'resume' ? tr('Updating…') : tr('Resume requests')}
-    </Btn> : unavailable ? retry : !loaded ?
+    </Btn> : unavailable ? retry : !loaded && !served ?
     <Btn size="sm" variant="primary" icon="models" onClick={() => go('models')}>{tr('Load a model')}</Btn> :
     <Btn size="sm" variant="primary" icon="link" disabled={pending} onClick={() => open('guide')}>{tr('Connect an app')}</Btn>;
 
@@ -168,7 +168,7 @@ export function ServingScreen() {
               </p>
             </div>
             {!offline && running && <span className="serving-state" data-ready={!paused && !!(loaded || served)}>
-              {paused ? tr('New requests paused') : loaded ? tr('API listening') : modelState}
+              {paused ? tr('New requests paused') : loaded || served ? tr('API listening') : modelState}
             </span>}
           </header>
           {blocked && <p className="serving-note"><Icon name={paused && running && !offline ? 'pause' : 'warning'} size={16}/>{blocked}</p>}
@@ -180,6 +180,7 @@ export function ServingScreen() {
               copyLabel="API base URL" title="Copy API base URL" disabled={offline || !running}/>
             {loaded ? <ServingValue label={tr(loaded.id === runtime?.defaultId ? 'Default model ID' : 'Model ID')} value={loaded.apiModelId}
               copyLabel="Model ID" title="Copy Model ID" disabled={offline || !running}/> :
+              served ? <ServingValue label={tr('Model ID')} value={served} copyLabel="Model ID" title="Copy Model ID" disabled={offline || !running}/> :
               <div className="serving-value"><div><span>{tr('Model ID')}</span><span>{modelState}</span></div></div>}
           </div>
           {multipleModels && <details className="serving-disclosure">

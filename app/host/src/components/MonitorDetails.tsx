@@ -1,5 +1,5 @@
 import { useState, type RefObject } from 'react';
-import { duration, tokens } from '../lib/format';
+import { duration, tokens, unit } from '../lib/format';
 import { tr, localeTag } from '../lib/i18n';
 import { requestStatus, completed } from '../lib/monitor-display';
 import { hasReading } from '../lib/monitor-hardware';
@@ -189,7 +189,7 @@ export function MonitorCaches({ data }: { data: MonitorState }) {
               <p>
                 {tr('Experts in VRAM')} · {number(expert.used)}
                 {expert.total > 0 && ' / ' + number(expert.total)}
-                {hasReading(expert.memoryGb) && ' · ' + number(expert.memoryGb, 1) + ' GB'}
+                {hasReading(expert.memoryGb) && ' · ' + number(expert.memoryGb, 1) + ' ' + unit('GB')}
               </p>
               {expert.total > 0 && <Bar value={(100 * expert.used) / expert.total} label={tr('Experts in VRAM')} />}
             </section>
@@ -226,7 +226,7 @@ export function MonitorCaches({ data }: { data: MonitorState }) {
                       <dt>{tr('Their memory (RAM)')}</dt>
                       <dd>
                         {number(cache.memoryGb, 1)}
-                        {cache.budgetGb ? ' / ' + number(cache.budgetGb, 1) : ''} GB
+                        {cache.budgetGb ? ' / ' + number(cache.budgetGb, 1) : ''} {unit('GB')}
                       </dd>
                     </div>
                     {hasReading(data.totals.cachedTokens) && (

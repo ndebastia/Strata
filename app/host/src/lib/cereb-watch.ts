@@ -47,7 +47,11 @@ function outage(row: Json): Outage {
         const [left, more = ''] = detail.split(' ; ');
         return { name: 'mémoire du poste', alone: `mémoire du poste basse${left ? ` : ${left}` : ''}`, read: detail ? `mémoire du poste : ${detail}` : '', more };
     }
-    const name = check.replace(':', ' ');
+    // Lines that wait for their vector are found by their words meanwhile: late, not broken.
+    const late = /^(\d+) lignes sans vecteur/.exec(detail);
+    if (check === 'memoire:vecteurs' && late)
+        return { name: 'mémoire à indexer', alone: `mémoire : ${late[1]} lignes à indexer`, read: `mémoire : ${late[1]} lignes à indexer` };
+    const name = check.replace('memoire:', 'mémoire ').replace(':', ' ');
     return { name, alone: `${name} en panne${detail ? ` (${detail})` : ''}`, read: detail ? `${name} : ${detail}` : '' };
 }
 
