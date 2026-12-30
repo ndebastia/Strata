@@ -20,7 +20,7 @@ const OPERATOR_TOUR: readonly (readonly [string, string])[] = [
  * Cereb patch 0060: an empty chat opens on four subjects to click and a short tour, not on usage counts.
  * The gateway picks the subjects: the operator's follow what Cereb studies, a relative's are plain starts.
  */
-export function CerebWelcome({ loaded, onPickPrompt }: Readonly<{ loaded: boolean; onPickPrompt: (prompt: string) => void }>) {
+export function CerebWelcome({ onPickPrompt }: Readonly<{ onPickPrompt: (prompt: string) => void }>) {
     const [welcome, setWelcome] = useState<Welcome | null>(null);
     useEffect(() => {
         let alive = true;
@@ -50,7 +50,7 @@ export function CerebWelcome({ loaded, onPickPrompt }: Readonly<{ loaded: boolea
                     {steps.map(([name, text]) => <li key={name}><strong>{name}.</strong> {text}</li>)}
                 </ol>
             </details>
-            {here ? <details><summary style={{ cursor: 'pointer', padding: '10px 0' }}>Statistiques d’usage</summary><UsageDashboard loaded={loaded}/></details> : null}
+            {here ? <details><summary style={{ cursor: 'pointer', padding: '10px 0' }}>Statistiques d’usage</summary><UsageDashboard/></details> : null}
         </section>
     );
 }

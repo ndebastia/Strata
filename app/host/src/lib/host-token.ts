@@ -4,9 +4,11 @@
  * requests that change something; reads need nothing. A request to any other address never gets the secret.
  */
 export const TOKEN_HEADER = 'x-strata-token';
+/** In the app's own window the shell hands the secret over itself (desktop main.rs, window_token_script), and the page of the host carries none. */
+const windowToken = () => (globalThis as { __STRATA_WINDOW_TOKEN__?: string }).__STRATA_WINDOW_TOKEN__ ?? '';
 
 export function hostToken(doc: Pick<Document, 'querySelector'> | undefined = typeof document === 'undefined' ? undefined : document): string {
-  return doc?.querySelector('meta[name="strata-token"]')?.getAttribute('content') ?? '';
+  return doc?.querySelector('meta[name="strata-token"]')?.getAttribute('content') || windowToken();
 }
 
 /** True for a request this page sends to its own host's /api that is not a read. */
@@ -28,7 +30,7 @@ export function needsToken(input: RequestInfo | URL, init: RequestInit | undefin
  */
 export async function refreshHostToken(fetcher: typeof window.fetch): Promise<string> {
   try {
-    const page = await fetcher(new URL('/', window.location.href).href, { credentials: 'same-origin', cache: 'no-store' });
+    const page = await fetcher('/', { cache: 'no-store', mode: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(3000) });
     const found = /<meta name="strata-token" content="([^"]+)"/.exec(await page.text());
     if (!found) return '';
     let meta = document.querySelector('meta[name="strata-token"]');
@@ -41,6 +43,10 @@ export async function refreshHostToken(fetcher: typeof window.fetch): Promise<st
     return found[1];
   } catch { return ''; }
 }
+
+/** One renewal for every request refused at the same moment. */
+let refreshing: Promise<string> | undefined;
+const renew = (fetcher: typeof window.fetch): Promise<string> => refreshing ??= refreshHostToken(fetcher).finally(() => { refreshing = undefined; });
 
 async function refusedToken(response: Response): Promise<boolean> {
   if (response.status !== 403) return false;
@@ -58,12 +64,12 @@ export function installHostToken(): void {
       if (token) headers.set(TOKEN_HEADER, token);
       return original(input, { ...init, headers });
     };
-    const token = hostToken() || await refreshHostToken(original);
+    const token = hostToken() || await renew(original);
     const response = await send(token);
     // A Request or a stream body cannot be sent twice: those keep the refusal.
     const replayable = !request && !(init?.body instanceof ReadableStream);
     if (!replayable || !(await refusedToken(response))) return response;
-    const fresh = await refreshHostToken(original);
+    const now = hostToken(), fresh = now && now !== token ? now : await renew(original);   // refused before dispatch: nothing ran, so it may be sent again
     return fresh && fresh !== token ? send(fresh) : response;
   }) as typeof window.fetch & { strataToken?: boolean };
   wrapped.strataToken = true;

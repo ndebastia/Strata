@@ -1,6 +1,6 @@
+import { Pill } from './cereb-ui';
 import { Fragment, useState } from 'react';
 import { CognitionPanel, frText, Section } from './Cognition';
-import { Pill } from './ui';
 import { asArr, asObj, Chip, coded, dim, Encourage, type Json, num, spanText, timeOfDay, txt, useRoute } from './CerebKit';
 import { isDaily } from '../lib/cereb-remote';
 import { useLocation } from '../lib/router';

@@ -5,8 +5,11 @@
  */
 import { randomUUID } from 'node:crypto';
 import { lastLine } from './task-report.mjs';
+import { awakeTimeout } from './util.mjs';
 const frequencies = ['hourly', 'daily', 'weekdays', 'weekly', 'once'];
 export const TASK_MODES = ['plan', 'manual', 'bypass', 'cereb'];
+/** The time one run has in all. strata-hold.mjs offers a task no longer wait than fits into it. */
+export const TASK_LIMIT_MS = 15 * 60_000;
 // Cereb (patch 0029): who a task belongs to. A cereb task runs in the `cereb` mode and yields to the person (createTaskService `yieldTo`).
 export const TASK_OWNERS = ['person', 'cereb'];
 const FINISHED = ['done', 'error', 'cancelled'];
@@ -19,16 +22,18 @@ function normalizeTimeout(input) {
   return Math.min(Math.round(n), MAX_TIMEOUT_MS);
 }
 export function validateTask(input) {
-  const title = String(input.title ?? '').trim(), prompt = String(input.prompt ?? '').trim();
+  const title = typeof input.title === 'string' ? input.title.trim() : '';
+  const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
   if (!title || title.length > 120) throw new Error('Use a task name of 1–120 characters.');
   if (!prompt || prompt.length > 12000) throw new Error('Use instructions of 1–12,000 characters.');
   if (!frequencies.includes(input.frequency)) throw new Error('Choose a supported schedule.');
   const at = input.at ?? (input.frequency === 'once' ? '00:00' : '');
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) throw new Error('Choose a valid time.');
-  const weekday = Number(input.weekday ?? 1);
+  if (typeof at !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) throw new Error('Choose a valid time.');
+  const weekday = typeof input.weekday === 'string' && /^[0-6]$/.test(input.weekday) ? Number(input.weekday) : input.weekday ?? 1;
   if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) throw new Error('Choose a weekday.');
   // Cereb (patch 0144): 'local' is this computer's own zone, for a caller that knows the hour on the wall and not its name.
-  const timeZone = input.timeZone === 'local' ? Intl.DateTimeFormat().resolvedOptions().timeZone : String(input.timeZone ?? 'UTC');
+  const timeZone = input.timeZone === 'local' ? Intl.DateTimeFormat().resolvedOptions().timeZone : input.timeZone ?? 'UTC';
+  if (typeof timeZone !== 'string') throw new Error('Choose a valid time zone.');
   new Intl.DateTimeFormat('en', { timeZone }).format();
   const owner = input.owner ?? 'person';
   if (!TASK_OWNERS.includes(owner)) throw new Error('Choose who this task belongs to.');
@@ -39,7 +44,7 @@ export function validateTask(input) {
   // Cereb (patch 0144): the day a one-shot task waits for (YYYY-MM-DD, in its time zone); without one it is due at once.
   const day = input.frequency === 'once' && input.day ? String(input.day) : null;
   if (day && !(/^\d{4}-\d{2}-\d{2}$/.test(day) && new Date(`${day}T12:00:00Z`).toISOString().startsWith(day))) throw new Error('Choose a valid day.');
-  return { title, prompt, frequency: input.frequency, at, weekday, timeZone, mode, owner, goalId, folder, day, enabled: input.enabled !== false, timeoutMs: normalizeTimeout(input.timeoutMs) };
+  return { title, prompt, frequency: input.frequency, at, weekday, timeZone, mode, owner, goalId, folder, day, enabled: input.enabled === true, timeoutMs: normalizeTimeout(input.timeoutMs) };
 }
 /** The moment a wall clock shows `at` on `day` in a time zone; an hour the clock skips is the first one after it. */
 function onDay(day, at, timeZone) {
@@ -55,26 +60,62 @@ export function nextRun(task, after = Date.now()) {
   // A one-shot task is due until it has run once (a preempted run is `deferred`, so it stays due).
   if (task.frequency === 'once') return FINISHED.includes(task.status) ? null : new Date(task.day ? Math.max(after, onDay(task.day, task.at, task.timeZone)) : after).toISOString();
   const format = new Intl.DateTimeFormat('en-GB', { timeZone: task.timeZone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const previous = Object.fromEntries(format.formatToParts(after).map(v => [v.type, v.value]));
-  const previousDate = `${previous.year}-${previous.month}-${previous.day}`;
+  const parts = time => Object.fromEntries(format.formatToParts(time).map(v => [v.type, v.value]));
+  const date = p => `${p.year}-${p.month}-${p.day}`;
+  const clock = p => `${p.hour}:${p.minute}`;
+  const previous = parts(after);
+  // If the host restarts during a repeated hour, today's first scheduled
+  // attempt may be in the past even though the wall clock says otherwise.
+  const last = Date.parse(task.lastRunAt);
+  const earlier = last <= after ? parts(last) : null;
+  const pastToday = clock(previous) >= task.at || (earlier && date(earlier) === date(previous) && clock(earlier) >= task.at);
   const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   // Search real minutes, so DST gaps are skipped and offsets remain correct.
+  // A weekly time in a spring-forward gap may be nearly two weeks away.
   const start = Math.floor(after / 60000) * 60000 + 60000;
-  for (let n = 0; n < 8 * 24 * 60; n++) {
-    const time = start + n * 60000;
-    const p = Object.fromEntries(format.formatToParts(time).map(v => [v.type, v.value]));
-    const clock = `${p.hour}:${p.minute}`;
-    // A daily run is once per calendar day, even when the clock repeats an hour.
-    if (task.frequency !== 'hourly' && `${p.year}-${p.month}-${p.day}` === previousDate && `${previous.hour}:${previous.minute}` >= task.at) continue;
-    if (task.frequency === 'hourly' ? p.minute !== '00' : clock !== task.at) continue;
-    if (task.frequency === 'weekdays' && ['Sat','Sun'].includes(p.weekday)) continue;
-    if (task.frequency === 'weekly' && p.weekday !== days[task.weekday]) continue;
-    return new Date(time).toISOString();
+  const minute = task.frequency === 'hourly' ? '00' : task.at.slice(3);
+  for (let time = start; time < start + 15 * 86400000; time += 60000) {
+    const p = parts(time);
+    if (p.minute !== minute) continue;
+    const past = pastToday && date(p) === date(previous);
+    const day = task.frequency === 'weekly' ? p.weekday === days[task.weekday]
+      : task.frequency !== 'weekdays' || !['Sat','Sun'].includes(p.weekday);
+    if (task.frequency === 'hourly' || (!past && day && clock(p) === task.at)) return new Date(time).toISOString();
+    // Skip the intervening minutes unless a fractional-hour transition
+    // changes where the next candidate falls (e.g. Australia/Lord_Howe).
+    if (parts(time + 3600000).minute === minute) time += 59 * 60000;
   }
   throw new Error('Could not calculate the next run.');
 }
-export function createTaskService({ read, write, run, notify = () => {}, now = Date.now, timeoutMs = 15 * 60_000, yieldTo = () => null }) {
-  let records = read().map(t => ({ ...t, status: t.status === 'running' ? 'interrupted' : t.status, nextRunAt: t.enabled && !t.archived ? nextRun(t, now()) : null }));
+function emptyResult() {
+  return {
+    resultRunAt: null, finishedAt: null, output: '', demo: false, error: null, attention: null,
+    lastLine: null, files: [], modelLabel: null, lastMode: null, ackedAt: null, stoppedCommands: [],
+  };
+}
+
+function recordEvidence(task, result) {
+  if (!result) return;
+  task.resultRunAt = task.lastRunAt;
+  task.files = Array.isArray(result.files) ? result.files.slice(0, 30) : [];
+  task.stoppedCommands = Array.isArray(result.stoppedCommands) ? result.stoppedCommands.slice(0, 10).map(String) : [];
+  // Only keep the runner's display name, never a path, URL or the current sidebar model.
+  const model = typeof result.modelLabel === 'string' ? result.modelLabel.trim() : '';
+  task.modelLabel = model && !/[\\/\r\n]/.test(model) ? model.slice(0, 160) : null;
+  if (TASK_MODES.includes(result.mode)) task.lastMode = result.mode;
+}
+
+/** What the pages are told when a run has ended. */
+const notice = ({ id, title, status, attention, error, stoppedCommands }) => ({ id, title, status, attention, error, stoppedCommands });
+
+export function createTaskService({ read, write, run, notify = () => {}, now = Date.now, timeoutMs = TASK_LIMIT_MS, yieldTo = () => null }) {
+  let records = read().map(t => ({
+    ...t,
+    // A restart gives us no finish time. A legacy running record may still
+    // contain the preceding attempt's answer.
+    ...(t.status === 'running' ? { ...emptyResult(), status: 'interrupted', lastMode: t.lastMode ?? null } : {}),
+    nextRunAt: t.enabled && !t.archived ? nextRun(t, now()) : null,
+  }));
   const controllers = new Map();
   /** Cereb runs stopped because the person came back: id -> why. */
   const preempted = new Map();
@@ -86,29 +127,81 @@ export function createTaskService({ read, write, run, notify = () => {}, now = D
     const old = id ? find(id) : null;
     if (old?.status === 'running') throw new Error('Stop the current run before editing.');
     const fields = validateTask({ ...old, ...input });
+    // Keep the creation receipt on the task itself so a lost response can be
+    // retried after a host restart. A replay must never edit a newer schedule.
+    const requestId = old ? undefined : input.createRequestId;
+    if (requestId !== undefined) {
+      if (typeof requestId !== 'string' || !/^[0-9a-f]{32}$/.test(requestId)) throw new Error('Invalid task request ID.');
+      const saved = records.find(t => t.createRequestId === requestId);
+      if (saved) {
+        if (saved.archived !== (input.archived ?? false) || Object.keys(fields).some(key => saved[key] !== fields[key])) {
+          throw Object.assign(new Error('This task changed. Check the latest details and try again.'), { code: 'task-changed' });
+        }
+        return saved;
+      }
+    }
     const task = { ...old, ...fields, id: old?.id ?? randomUUID(), createdAt: old?.createdAt ?? new Date(now()).toISOString(), status: old?.status ?? 'idle', archived: input.archived ?? old?.archived ?? false };
+    if (requestId) task.createRequestId = requestId;
+    // A user may still be reviewing an older prompt and permission in another window.
+    task.version = (old?.version ?? 0) + 1;
     // "I have seen this": the board hides a finished or failed run the person dismissed. It is only a mark; the result stays in the task.
     if ('ackedAt' in input) task.ackedAt = input.ackedAt ? String(input.ackedAt) : null;
     task.nextRunAt = task.enabled && !task.archived ? nextRun(task, now()) : null;
-    records = old ? records.map(t => t.id === id ? task : t) : [...records, task]; save(); return task;
+    const next = old ? records.map(t => t.id === id ? task : t) : [...records, task];
+    write(next);
+    records = next;
+    return task;
   }
   async function execute(id) {
     const t = find(id); if (t.status === 'running') return;
     if (t.archived) throw new Error('Restore this task first.');
-    const controller = new AbortController(); controllers.set(id, controller);
-    // A new run replaces the last one's problem (error and the note that something needed a yes) and its dismissal, so the board only ever shows the newest.
-    t.status = 'running'; t.lastRunAt = new Date(now()).toISOString(); t.error = null; t.attention = null; t.ackedAt = null; t.lastLine = null; t.finishedAt = null; t.files = []; t.deferredAt = null; t.deferReason = null;
-    t.nextRunAt = t.enabled ? nextRun(t, now()) : null; save();
-    // A task may carry its own limit (t.timeoutMs); without one the service default applies.
-    const runLimit = Number(t.timeoutMs) > 0 ? Number(t.timeoutMs) : timeoutMs;
-    const timeout = setTimeout(() => controller.abort(), runLimit); timeout.unref?.();
-    try { const result = await run(t, controller.signal); t.output = result.text.slice(0, 100000); t.demo = result.demo; t.attention = result.attention ?? null; t.lastLine = lastLine(result.text); t.files = Array.isArray(result.files) ? result.files.slice(0, 30) : []; t.status = 'done'; }
-    catch (e) {
+    const started = now();
+    Object.assign(t, emptyResult(), { deferredAt: null, deferReason: null,
+      status: 'running', lastRunAt: new Date(started).toISOString(), lastMode: t.mode ?? 'plan',
+      nextRunAt: t.enabled ? nextRun(t, started) : null,
+    });
+    const controller = new AbortController();
+    controllers.set(id, controller);
+    save();
+    const endTimeout = awakeTimeout(() => controller.abort('timeout'), Number(t.timeoutMs) > 0 ? Number(t.timeoutMs) : timeoutMs);   // a task may carry its own limit
+    try {
+      const result = await run(t, controller.signal);
+      recordEvidence(t, result);
+      controller.signal.throwIfAborted();
+      t.output = result.text.slice(0, 100000);
+      t.demo = !!result.demo;
+      t.attention = result.attention ?? null;
+      t.lastLine = lastLine(t.output);
+      t.status = 'done';
+    } catch (e) {
+      recordEvidence(t, e?.taskEvidence);
+      const kept = String(e?.taskEvidence?.text ?? '').trim();
+      if (kept) { t.output = kept.slice(0, 100000); t.lastLine = lastLine(t.output); }
       const why = preempted.get(id);
-      if (why) { t.status = 'deferred'; t.deferredAt = new Date(now()).toISOString(); t.deferReason = why; t.error = null; }
-      else { t.status = controller.signal.aborted ? 'cancelled' : 'error'; t.error = controller.signal.aborted ? 'Run stopped.' : String(e.message ?? e); }
+      if (why) {   // Cereb (patch 0029): it gave way to the person, and runs again later
+        t.status = 'deferred'; t.deferredAt = new Date(now()).toISOString(); t.deferReason = why; t.error = null;
+      } else if (controller.signal.reason === 'timeout') {
+        t.status = 'error';
+        t.error = 'The task reached its time limit.';
+      } else if (controller.signal.reason === 'closed') {
+        t.status = 'interrupted';
+        t.error = 'Strata closed before the run finished.';
+      } else if (controller.signal.aborted) {
+        t.status = 'cancelled';
+        t.error = 'Run stopped.';
+      } else {
+        t.status = e?.code === 'INTERRUPTED' ? 'interrupted' : 'error';
+        t.error = String(e?.message ?? e);
+      }
+    } finally {
+      preempted.delete(id);
+      if (t.frequency === 'once') t.nextRunAt = t.enabled && !t.archived ? nextRun(t, now()) : null;
+      t.finishedAt = new Date(now()).toISOString();
+      endTimeout();
+      controllers.delete(id);
+      save();
+      try { notify(notice(t)); } catch { /* a notification is a courtesy */ }
     }
-    finally { preempted.delete(id); if (t.frequency === 'once') t.nextRunAt = t.enabled && !t.archived ? nextRun(t, now()) : null; t.finishedAt = new Date(now()).toISOString(); clearTimeout(timeout); controllers.delete(id); save(); try { notify(t); } catch { /* a notification is a courtesy */ } }
   }
   function remove(id) {
     const old = find(id);
@@ -122,19 +215,21 @@ export function createTaskService({ read, write, run, notify = () => {}, now = D
     if (records.some(t => t.status === 'running' && (t.owner ?? 'person') === 'person')) return 'person-task';
     try { return yieldTo() ?? null; } catch { return null; }
   }
+  /** One scheduled run at a time: tasks that are due together share one engine and would run each other into their time limit. */
   function tick() {
     const reason = waiting();
     let changed = false;
+    if (reason) for (const t of records) if (t.owner === 'cereb' && t.status === 'running' && controllers.has(t.id) && !preempted.has(t.id)) { preempted.set(t.id, reason); controllers.get(t.id).abort(); }
+    const due = [];
     for (const t of records) {
-      if (reason && t.owner === 'cereb' && t.status === 'running' && controllers.has(t.id) && !preempted.has(t.id)) { preempted.set(t.id, reason); controllers.get(t.id).abort(); continue; }
       if (!t.enabled || t.archived || t.status === 'running' || !t.nextRunAt || Date.parse(t.nextRunAt) > now()) continue;
-      if (reason && t.owner === 'cereb') {
-        if (t.status !== 'deferred' || t.deferReason !== reason) { t.status = 'deferred'; t.deferredAt = new Date(now()).toISOString(); t.deferReason = reason; changed = true; }
-        continue;
-      }
-      void execute(t.id);
+      if (!reason || t.owner !== 'cereb') { due.push(t); continue; }
+      if (t.status !== 'deferred' || t.deferReason !== reason) { t.status = 'deferred'; t.deferredAt = new Date(now()).toISOString(); t.deferReason = reason; changed = true; }
     }
     if (changed) save();
+    if (controllers.size) return;
+    due.sort((a, b) => Date.parse(a.nextRunAt) - Date.parse(b.nextRunAt));
+    if (due[0]) void execute(due[0].id);
   }
-  return { list, put, remove, execute, tick, waiting, stop: id => controllers.get(id)?.abort(), close: () => controllers.forEach(c => c.abort()) };
+  return { list, put, remove, execute, tick, waiting, stop: id => controllers.get(id)?.abort(), close: () => controllers.forEach(c => c.abort('closed')) };
 }

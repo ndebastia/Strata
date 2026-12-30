@@ -1,7 +1,8 @@
+import { Pill } from './cereb-ui';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/client';
 import { command, offered, PART_LABEL, PART_TEXT, PHASE_TEXT, serviceLine, useService, type PartState, type Phase, type Verb } from '../lib/cereb-service';
-import { Btn, Dialog, Pill, Select } from './ui';
+import { Btn, Dialog, Select } from './ui';
 import { card, mono } from './CerebKit';
 
 /**

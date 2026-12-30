@@ -52,7 +52,7 @@ test('no gateway, a command, an error or no answer: no chip, and the turn is not
 
 test('the chip lists the memories under the answer, folded', async () => {
   const bundle = await build({
-    stdin: { contents: `import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server'; import { MemoriesUsed } from './src/components/CerebMemories.tsx'; export const render = (memories) => renderToStaticMarkup(React.createElement(MemoriesUsed, { memories }));`, resolveDir: root },
+    stdin: { contents: `import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server'; import { MemoriesUsed } from './src/components/CerebMemories.tsx'; export const render = (memories) => renderToStaticMarkup(React.createElement(MemoriesUsed, { message: { cerebMemories: memories } }));`, resolveDir: root },
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     plugins: [{ name: 'ui-stub', setup(b) {
       b.onResolve({ filter: /^\.\/ui$/ }, () => ({ path: 'ui', namespace: 'test-stub' }));
@@ -82,7 +82,7 @@ test('the counter shows the whole conversation: what the engine read, and what C
   // Without a compaction (or without Cereb) nothing changes.
   const plain = chatMetrics(session(said('a', { inputTokens: 29000, tokens: 200, contextUsed: 29200 })), null);
   assert.deepEqual([plain.used, plain.engineUsed], [29200, 29200]);
-  const popover = await readFile(resolve(root, 'src/components/TelemetryPopover.tsx'), 'utf8');
+  const popover = await readFile(resolve(root, 'src/components/CerebContext.tsx'), 'utf8');
   assert.match(popover, /m\.engineUsed !== null && m\.used !== null && m\.engineUsed < m\.used \?/);
   const store = await readFile(resolve(root, 'src/lib/store.ts'), 'utf8');
   assert.match(store, /contextFolded: Number\(frame\.folded\) \|\| 0/);
@@ -90,11 +90,11 @@ test('the counter shows the whole conversation: what the engine read, and what C
 
 test('the host writes the frame after a finished agent turn, and the page keeps it on the answer', async () => {
   const index = await readFile(resolve(root, 'server/index.mjs'), 'utf8');
-  assert.match(index, /const read = await turnReading\(cerebRoot\(\), message, started\);\n\s+if \(read\.memories\.length \|\| read\.decisions\.length \|\| read\.folded \|\| read\.context\) write\(\{ type: 'memories-used', \.\.\.read \}\);/);
+  assert.match(index, /const read = await turnReading\(cerebRoot\(\), message, started\);\n\s+if \(read\.memories\.length \|\| read\.decisions\.length \|\| read\.folded \|\| read\.context\) write\(\{ type: 'cereb-memories', \.\.\.read \}\);/);
   const store = await readFile(resolve(root, 'src/lib/store.ts'), 'utf8');
-  assert.match(store, /type === 'memories-used' && Array\.isArray\(frame\.memories\)/);
+  assert.match(store, /type === 'cereb-memories' && Array\.isArray\(frame\.memories\)/);
   const chat = await readFile(resolve(root, 'src/screens/Chat.tsx'), 'utf8');
-  assert.match(chat, /<MemoriesUsed memories=\{m\.memoriesUsed\}\/>/);
+  assert.match(chat, /<MemoriesUsed message=\{m\}\/>/);
 });
 
 const MEASURED = { consignes: 4000, outils: 12000, memoire: 900, echanges: 6000.4, resultats: 30000, lu: 52900, fenetre: 131072, replie: 80000, retires: 7, autre: 'x' };

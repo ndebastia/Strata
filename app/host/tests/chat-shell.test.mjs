@@ -49,9 +49,10 @@ test('native file actions use explicit argument arrays and reject traversal and 
 test('API replies use their own context limit and never inherit local engine readings',()=>{
  const remote={...session,messages:[...session.messages,{role:'assistant',remoteModel:true,inputTokens:50,tokens:10,contextMax:64000,tps:12}]};
  const monitor={phase:'generating',outputTps:900,context:{sessionId:'chat-a',usedTokens:9000,maxTokens:10000}};
- const metrics=chatMetrics(remote,monitor,32768);
+ const metrics=chatMetrics(remote,monitor);
  assert.equal(metrics.max,64000);assert.equal(metrics.used,60);assert.equal(metrics.speed,12);
- assert.equal(chatMetrics({...remote,messages:[{role:'assistant',remoteModel:true,inputTokens:50,tokens:10}]},monitor,32768).max,null);
+ assert.equal(chatMetrics({...remote,messages:[{role:'assistant',remoteModel:true,inputTokens:50,tokens:10}]},monitor).max,null);
+ assert.equal(chatMetrics(remote,monitor,131072).max,131072,'the window its connection declares now (Cereb patch 0021)');
 });
 
 test('a web address from a reply opens in the default browser with an argument array, and only http(s) (#4721)',async()=>{

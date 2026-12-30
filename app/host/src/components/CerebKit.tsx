@@ -1,5 +1,6 @@
+import { Metric, Pill } from './cereb-ui';
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { Bar, Btn, Metric, Pill } from './ui';
+import { Bar, Btn } from './ui';
 import { gatewayBase } from '../lib/cereb-remote';
 
 

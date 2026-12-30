@@ -96,7 +96,7 @@ test('the composer offers Manual and Auto, Auto by default, an older chat read a
   const store = read('src/lib/store.ts');
   assert.match(store, /CHAT_MODE_CHOICES: ChatMode\[\] = \['manual', 'auto'\]/);
   assert.match(store, /CHAT_DEFAULTS: ChatDefaults = \{ mode: 'auto'/);
-  assert.match(store, /mode:remoteMode\(chatModeOf\(/);
+  assert.match(store, /remoteMode\(chatModeOf\(/);
   const mode = read('src/lib/cereb-mode.ts');
   assert.match(mode, /mode === 'auto' \|\| mode === 'bypass' \? 'auto' : 'manual'/);
 });

@@ -31,8 +31,8 @@
  "cereb30": "Pendente agora",
  "cereb31": "Próxima em {0}",
  "cereb32": "A seguir para o Cereb",
- "cereb33": "Seus estudos, seus objetivos e os trabalhos noturnos, na hora em que cada um vence; começam quando ninguém usa o motor.",
- "cereb34": "{0} objetivos aguardando",
+ "cereb33": "Seus estudos, suas metas e os trabalhos noturnos, na hora em que cada um vence; começam quando ninguém usa o motor.",
+ "cereb34": "{0} metas aguardando",
  "cereb35": "Nada previsto.",
  "cereb36": "Estudo",
  "cereb37": "Trabalho noturno",
@@ -55,7 +55,7 @@
  "cereb54": "fato",
  "cereb55": "lembrança",
  "cereb56": "Propostas do Cereb à sua espera",
- "cereb57": "O Cereb nomeou uma causa e um remédio que não pode aplicar sozinho; o objetivo reabre quando a sua medida for lida de novo.",
+ "cereb57": "O Cereb nomeou uma causa e um remédio que não pode aplicar sozinho; a meta reabre quando a sua medida for lida de novo.",
  "cereb58": "Transcrito localmente pelo Cereb.",
  "cereb59": "Enviar mensagem ao Cereb",
  "cereb60": "Envie uma mensagem ao Cereb…",
@@ -151,5 +151,7 @@
  "cereb160": "Suas respostas, à espera da medição",
  "cereb161": "Nova versão: recarregar",
  "cereb162": "Sem resultado",
- "cereb163": "Adiada"
+ "cereb163": "Adiada",
+ "cereb164": "O Cereb lê este documento quando você o envia.",
+ "cereb165": "Mais de {0} MB: não foi adicionado."
 }

@@ -12,7 +12,7 @@ async function kit() {
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     plugins: [{ name: 'ui-kit-stub', setup(b) {
       b.onResolve({ filter: /^\.\/ui$/ }, () => ({ path: 'ui', namespace: 'test-stub' }));
-      b.onLoad({ filter: /.*/, namespace: 'test-stub' }, () => ({ contents: 'export const Bar = () => null; export const Btn = () => null; export const Metric = () => null; export const Pill = () => null;' }));
+      b.onLoad({ filter: /.*/, namespace: 'test-stub' }, () => ({ contents: 'export const Bar = () => null; export const Btn = () => null; export const Metric = () => null; export const Pill = () => null; export const Icon = () => null;' }));
     } }],
   });
   const module = { exports: {} };
@@ -169,7 +169,7 @@ test('the Cereb screen has three views of use, Aujourd\'hui by default and for a
   const tabs = screen.slice(screen.indexOf('const TABS = ['), screen.indexOf('] as const;'));
   assert.deepEqual([...tabs.matchAll(/\['([a-z]+)', /g)].map(match => match[1]), ['aujourdhui', 'memoire', 'progres']);
   assert.match(screen, /wanted && TAB_KEYS\.includes\(wanted\)/);
-  assert.match(screen, /tabOf\(location\.query, 'aujourdhui'\)/);
+  assert.match(screen, /tabOf\(location, 'aujourdhui'\)/);
   assert.doesNotMatch(screen, /raw-state|JSON\.stringify\(state/);
 });
 
@@ -201,7 +201,7 @@ test('a mechanism this page does not know keeps the words of the gateway, and no
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     plugins: [{ name: 'ui-kit-stub', setup(b) {
       b.onResolve({ filter: /^\.\/ui$/ }, () => ({ path: 'ui', namespace: 'test-stub' }));
-      b.onLoad({ filter: /.*/, namespace: 'test-stub' }, () => ({ contents: 'export const Bar = () => null; export const Btn = () => null; export const Metric = () => null; export const Pill = () => null;' }));
+      b.onLoad({ filter: /.*/, namespace: 'test-stub' }, () => ({ contents: 'export const Bar = () => null; export const Btn = () => null; export const Metric = () => null; export const Pill = () => null; export const Icon = () => null;' }));
     } }],
   });
   const module = { exports: {} };
@@ -255,10 +255,8 @@ test('the schedule shows what Cereb will do next, before the periodic work, and 
   assert.match(schedule, /planned\.map\(/);
   assert.ok(schedule.indexOf('id="cereb-plan"') < schedule.indexOf('id="cereb-jobs"'), 'the plan comes before the background work');
   assert.ok(schedule.indexOf('id="cereb-held"') < schedule.indexOf('id="cereb-plan"'), 'what waits for the person comes before what Cereb does alone');
-  assert.match(source('src/screens/Tasks.tsx'), /ready && !visible\.length && !query && owner !== 'person' \? null/, 'no empty card above the plan');
   assert.doesNotMatch(schedule, /turns a goal into a task/, 'no goal ever became a Strata task');
-  const board = source('src/lib/use-board.ts');
-  for (const field of ['planned', 'recent']) assert.ok(board.includes(`agenda?.${field} ?? shared.${field}`), `${field}: a reading that failed keeps the last one`);
+  assert.ok(source('src/lib/cereb-agenda.ts').includes('work?.planned ?? agenda.planned'), 'a reading that failed keeps the last one');
   assert.match(source('src/components/CerebAdmin.tsx'), /trial\.rest/, 'a mechanism at rest says until when');
 });
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Screen } from '../components/layout';
-import { Btn, ErrorNotice, Pill, Seg } from '../components/ui';
+import { Btn, ErrorNotice, Seg } from '../components/ui';
+import { Pill } from '../components/cereb-ui';
 import { isDaily, isEntry } from '../lib/cereb-remote';
 import { type Location, navigate, useLocation } from '../lib/router';
 import { stackStatus, type Tone, type WatchItem, watchItems } from '../lib/cereb-watch';

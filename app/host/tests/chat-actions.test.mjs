@@ -14,10 +14,3 @@ test('where nothing hovers, the chat actions button is shown and takes a touch',
   assert.match(css, touch);
   assert.match(css, /@media \(hover: none\) \{[^@]*\.ws__session \.navsession__time \{\n    opacity: 0;/);
 });
-
-test('in the rail, a recent chat opens the same actions menu on a right click or a long press', () => {
-  // Seen 2026-12-20: the operator had to widen the sidebar to rename a chat; the rail had no menu.
-  const sidebar = read('src/app/Sidebar.tsx');
-  assert.match(sidebar, /<RecentChatLink key=\{session\.id\} session=\{session\} slot=\{index \+ 1\} [^\n]*onMenu=\{openMenu\}\/>/);
-  assert.match(sidebar, /onContextMenu=\{e => \{ if \(!onMenu\) return; e\.preventDefault\(\); setOpen\(false\); onMenu\(session\.id, e\.currentTarget\); \}\}/);
-});

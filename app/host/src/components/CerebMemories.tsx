@@ -9,8 +9,10 @@ const KIND = { identite: 'identity', fait: 'fact', rappel: 'recall' } as const;
  * Cereb patch 0041: the memories Cereb's gateway put in front of the model for this answer (identity, facts, recalls), folded like the
  * skills a turn used. The conversation's own thread is not listed: it is context, not a memory found.
  */
-export function MemoriesUsed({ memories }: { memories?: ChatMessage['memoriesUsed'] }) {
+export function MemoriesUsed({ message }: { message: ChatMessage }) {
   const [open, setOpen] = useState(false);
+  // A chat saved before Strata 0.2.46 has them under the name Strata now gives its workspace rules; those have an id.
+  const memories = message.cerebMemories ?? (message.memoriesUsed as unknown as NonNullable<ChatMessage['cerebMemories']> | undefined)?.filter(m => m.kind in KIND);
   if (!memories?.length) return null;
   return <div className="act" data-open={open || undefined}>
     <button type="button" className="act__line" aria-expanded={open} onClick={() => setOpen(v => !v)}>

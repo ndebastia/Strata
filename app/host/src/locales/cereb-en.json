@@ -151,5 +151,7 @@
  "cereb160": "Your answers, waiting for their measure",
  "cereb161": "New version: reload",
  "cereb162": "No result",
- "cereb163": "Postponed"
+ "cereb163": "Postponed",
+ "cereb164": "Cereb reads this document when you send it.",
+ "cereb165": "Over {0} MB: it was not added."
 }

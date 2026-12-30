@@ -78,7 +78,7 @@ test('a host with a key set shows it in none of /api/engine, the engine event, /
     }
     return /event: engine\ndata: ([^\n]*)\n\n/.exec(seen)?.[1];
   })();
-  assert.equal((await fetch(`${base}/api/engine/stop`, { method: 'POST' })).status, 200);
+  assert.equal((await fetch(`${base}/api/engine`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 200);
   const sent = await frame;
   assert.ok(sent, 'an engine event was sent');
   assert.ok(sent.includes('***') && !sent.includes(key), "the 'engine' event");

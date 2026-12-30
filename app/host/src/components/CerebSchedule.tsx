@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/client';
 import { localeTag, tr } from '../lib/i18n';
-import type { BackgroundJob, BoardOwner } from '../lib/board';
-import { refreshBoard, useBoard } from '../lib/use-board';
-import { useLocation } from '../lib/router';
+import { refreshAgenda, useAgenda, type BackgroundJob } from '../lib/cereb-agenda';
+import { navigate, useLocation } from '../lib/router';
 import { isDaily } from '../lib/cereb-remote';
 import { Encourage } from './CerebKit';
 import { CerebHeld } from './CerebHeld';
 import { askingGoals, heldGoals, type HeldGoal } from '../lib/cereb-goals';
 import { frText } from './Cognition';
 import { CerebWorkerSection } from './CerebAdmin';
-import { Icon } from './ui';
+import { Btn, Icon } from './ui';
 
 /**
  * Cereb (patch 0030): the read-only part of Tasks -> Schedule. What Cereb will do next and the worker's periodic work (gateway /api/agenda),
@@ -34,28 +33,39 @@ const inWords = (seconds: number) => {
   return min < 60 ? tr('{0} min', [min]) : min < 48 * 60 ? tr('{0} h', [Math.round(min / 60)]) : tr('{0} d', [Math.round(min / 1440)]);
 };
 
-export function CerebSchedule({ owner }: { owner: 'all' | BoardOwner }) {
-  const { background, backgroundKnown, planned, ready } = useBoard();
+/** The board's word about them: Cereb asks, and where to answer. */
+export function CerebAsks() {
+  const { asking } = useAgenda();
+  if (!asking.length) return null;
+  return <section className="board-panel" aria-label={tr('Cereb’s proposals waiting for you')} style={{ marginBottom: 16 }}>
+    {asking.map(goal => <article key={goal.id} className="board-item">
+      <span className="board-face" data-tone="ask"><Icon name="brain" size={21}/></span>
+      <div className="board-copy"><h3>{frText(goal.title)}</h3><div className="board-sub">Cereb</div></div>
+      <div className="board-actions"><Btn size="sm" onClick={() => navigate('tasks', undefined, { view: 'schedule', focus: 'held' })}>{tr('Answer Cereb')}</Btn></div>
+    </article>)}
+  </section>;
+}
+
+export function CerebSchedule() {
+  const { background, known: backgroundKnown, planned, ready } = useAgenda();
   const [goals, setGoals] = useState<Goals | null>(null);
-  const showJobs = owner === 'all' || owner === 'background', showGoals = owner === 'all' || owner === 'cereb';
   const heldRef = useRef<HTMLElement>(null);
   const wanted = useLocation().query.get('focus') === 'held';
   const load = useCallback(() => api.get<Goals>('/api/cereb/goals').then(setGoals, () => setGoals({ goals: [] })), []);
-  useEffect(() => { if (showGoals) void load(); }, [showGoals, load]);
+  useEffect(() => { void load(); }, [load]);
   // "See" on the Cereb screen promised the proposals: land on them, once they are drawn.
   useEffect(() => { if (wanted && goals) heldRef.current?.scrollIntoView({ block: 'start' }); }, [wanted, goals === null]);
-  if (!showJobs && !showGoals) return null;
   // A goal whose remedy is the person's (a commit, a bench rerun): Cereb's proposal, read here rather than in its memory (gateway goals_view.held).
   const held = heldGoals(goals?.goals), asking = askingGoals(held).length;
   const silent = <p className="small muted">{ready ? tr('The gateway did not answer.') : tr('Loading tasks\u2026')}</p>;
 
   return <div className="stack cereb-schedule">
-    {showGoals && held.length ? <section className="stack stack--sm" aria-labelledby="cereb-held" ref={heldRef} style={{ scrollMarginTop: 80 }}>
+    {held.length ? <section className="stack stack--sm" aria-labelledby="cereb-held" ref={heldRef} style={{ scrollMarginTop: 80 }}>
       <h2 className="h4" id="cereb-held">{asking ? tr('Cereb’s proposals waiting for you') : tr('Your answers, waiting for their measure')}</h2>
       <p className="small muted">{tr('Cereb named a cause and a remedy it may not apply itself; the goal reopens when its measure is read anew.')}</p>
       <CerebHeld goals={held} after={load}/>
     </section> : null}
-    {showGoals ? <section className="stack stack--sm" aria-labelledby="cereb-plan">
+    <section className="stack stack--sm" aria-labelledby="cereb-plan">
       <h2 className="h4" id="cereb-plan">{tr('Coming up for Cereb')}</h2>
       <p className="small muted">{tr('Its studies, its goals and the night runs, at the time each one becomes due; they start once nobody uses the engine.')}{goals?.waiting ? ` ${tr('{0} goals waiting', [goals.waiting])}` : ''}</p>
       {!backgroundKnown ? silent : !planned.length ? <p className="small muted">{tr('Nothing is planned.')}</p> : <div className="task-list">
@@ -64,12 +74,12 @@ export function CerebSchedule({ owner }: { owner: 'all' | BoardOwner }) {
           <div className="task-copy">
             <div className="task-row__head"><h3 className="h4">{frText(row.title)}</h3><span className="task-cadence-badge">{tr(KIND[row.kind] ?? 'Goal')}</span></div>
             <p className="small muted">{[isDue(row.at) ? tr('Due now') : moment(row.at), frText(row.detail)].filter(Boolean).join(' \u00b7 ')}</p>
-            {row.answers_to && !isDaily() ? <div style={{ marginTop: 6 }}><Encourage id={row.answers_to} after={refreshBoard}/></div> : null}
+            {row.answers_to && !isDaily() ? <div style={{ marginTop: 6 }}><Encourage id={row.answers_to} after={refreshAgenda}/></div> : null}
           </div>
         </article>)}
       </div>}
-    </section> : null}
-    {showJobs ? <section className="stack stack--sm" aria-labelledby="cereb-jobs">
+    </section>
+    <section className="stack stack--sm" aria-labelledby="cereb-jobs">
       <h2 className="h4" id="cereb-jobs">{tr('Background work')}</h2>
       <p className="small muted">{tr('Cereb’s worker runs these when nobody uses the engine.')}</p>
       {!backgroundKnown ? silent : <div className="task-list">
@@ -87,7 +97,7 @@ export function CerebSchedule({ owner }: { owner: 'all' | BoardOwner }) {
           </article>;
         })}
       </div>}
-    </section> : null}
+    </section>
     {isDaily() ? null : <CerebWorkerSection />}
   </div>;
 }

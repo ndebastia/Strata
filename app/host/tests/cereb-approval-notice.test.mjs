@@ -20,12 +20,13 @@ async function page(name) {
 }
 const { callNotice } = await page('attention');
 
-const call = (command, more = {}) => ({ id: 'call_1', name: 'shell', state: 'proposed', scope: 'shell', preview: command, args: { command }, ...more });
+const call = (command, more = {}) => ({ id: 'call_1', name: 'shell', state: 'proposed', scope: 'shell', approvalKey: 'k1', preview: command, args: { command }, ...more });
 
 test('a short command is shown whole and can be allowed', () => {
   const notice = callNotice('s_1', 'shell', [call('git status')]);
   assert.equal(notice.body, 'git status');
-  assert.deepEqual(notice.approval, { sessionId: 's_1', toolId: 'call_1', whole: true });
+  assert.deepEqual(notice.approval, { sessionId: 's_1', toolId: 'call_1', approvalKey: 'k1', whole: true });
+  assert.equal(callNotice('s_1', 'shell', [call('git status', { approvalKey: undefined })]).approval, undefined, 'the host answers only the request the person saw');
 });
 
 test('what is cut, hidden or not a command can only be opened or refused', () => {
@@ -38,8 +39,8 @@ test('what is cut, hidden or not a command can only be opened or refused', () =>
 test('the window is told which call waits, and an id it could not carry is left out', async () => {
   const seen = [];
   const shell = createShellNotifier({ env: { STRATA_SHELL_BRIDGE: 'http://127.0.0.1:5555', STRATA_SHELL_TOKEN: 't' }, fetcher: async url => { seen.push(url); return { ok: true, json: async () => ({ shown: true }) }; } });
-  await shell.notify({ title: 'a', body: 'b', approval: { sessionId: 's_1', toolId: 'call_1', whole: true } });
+  await shell.notify({ title: 'a', body: 'b', approval: { sessionId: 's_1', toolId: 'call_1', approvalKey: 'k1', whole: true } });
   await shell.notify({ title: 'a', body: 'b', approval: { sessionId: 's_1&whole=1', toolId: 'call_1' } });
-  assert.match(seen[0], /&chat=s_1&call=call_1&whole=1$/);
+  assert.match(seen[0], /&chat=s_1&call=call_1&key=k1&whole=1$/);
   assert.match(seen[1], /body=b$/);
 });

@@ -22,12 +22,9 @@ test('with no words, the title is the names of what was attached', () => {
   assert.equal(titleWords('', []), '');
 });
 
-test('the chat hands those words to the send, and the send titles from them', () => {
-  const chat = read('src/screens/Chat.tsx');
-  assert.match(chat, /titleFrom: titleWords\(rawDraft, attachments\.map\(a => a\.name\)\)/);
+test('the send titles a new conversation from those words', () => {
   const store = read('src/lib/store.ts');
-  assert.match(store, /titleFrom\?: string/);
-  assert.match(store, /const provisionalTitle = shortTitle\(options\.titleFrom \|\| body\);/);
+  assert.match(store, /const provisionalTitle = shortTitle\(titleWords\([^\n]*slice\(options\.promptOffset \?\? 0\), \(options\.attachments \?\? \[\]\)\.map\(a => a\.name\)\) \|\| body\);/);
   assert.match(store, /options\.title \?\? provisionalTitle/);
   assert.doesNotMatch(store, /options\.title \?\? \(shortTitle\(body\)\)/);
 });

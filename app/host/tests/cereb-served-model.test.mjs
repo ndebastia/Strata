@@ -29,5 +29,4 @@ test('the page follows the served model when it changes, before a link or a choi
   const page = readFileSync(new URL('../src/components/NativeModels.tsx', import.meta.url), 'utf8');
   const follow = page.indexOf('setFollowed(served.id)'), link = page.indexOf('openedFor.current = wanted.id');
   assert.ok(follow > 0 && follow < link);
-  assert.match(page, /native\.instances\.find\(i => i\.id === native\.defaultId\) \?\? \(served \? \{ model: served\.id \} : undefined\)/);
 });

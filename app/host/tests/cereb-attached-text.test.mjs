@@ -24,14 +24,14 @@ test('the bubble shows the file name without the words meant for the model', () 
     'Combien de lignes ?\n\nFichier joint : notes/a.md\n\nligne 1\n\nFichier joint : b (1).txt\n\nx');
   assert.equal(shownAttached('Attached file: a.md is what I wrote', name => name), 'Attached file: a.md is what I wrote');
   const chat = read('src/screens/Chat.tsx');
-  assert.equal(chat.match(/shownAttached\(m\.content, attachedLabel\)/g)?.length, 2, 'the plain bubble and the markdown one');
+  assert.match(chat, /const displayText = shownAttached\(visiblePrompt\(/, 'the plain bubble, the markdown one, Copy and Quote read it');
   for (const tongue of ['en', 'fr', 'de', 'es', 'he', 'ja', 'ko', 'pt', 'ru', 'zh']) {
     assert.match(JSON.parse(read(`src/locales/cereb-${tongue}.json`)).cereb92, /\{0\}/, tongue);
   }
 });
 
 test('the composer labels every attached text that way', () => {
-  const composer = read('src/components/ComposerControls.tsx');
-  assert.match(composer, /texts\.push\(attachedText\(path, text\)\)/);
+  const composer = read('src/lib/draft-files.ts');
+  assert.match(composer, /content: attachedText\(name, original\)/);
   assert.doesNotMatch(composer, /`File: \$\{path\}/);
 });

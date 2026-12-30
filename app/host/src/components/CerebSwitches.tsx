@@ -1,5 +1,5 @@
+import { Pill } from './cereb-ui';
 import { useState } from 'react';
-import { Pill } from './ui';
 import { frText } from './Cognition';
 import { asArr, asObj, card, dim, getJson, type Json, Notice, runAction, txt, useRoute, postJson } from './CerebKit';
 

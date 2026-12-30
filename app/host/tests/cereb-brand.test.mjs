@@ -18,7 +18,7 @@ test('the lockup reads cereb beside the mark, in the wordmark face, on both them
 });
 
 test('the composer, the link to the chat and the tab title say Cereb', () => {
-  assert.match(read('src/screens/Chat.tsx'), /aria-label=\{tr\("Message Cereb"\)\}[^\n]*canChat \? 'Message Cereb…'/);
+  assert.match(read('src/screens/Chat.tsx'), /aria-label=\{tr\("Message Cereb"\)\}[\s\S]*?canChat \? 'Message Cereb…'/);
   assert.match(read('src/app/Sidebar.tsx'), /tr\("Cereb — open chat"\)\}/);
   assert.match(read('src/lib/app-version.ts'), /return 'Cereb';\n\s+return \[app \? `Cereb \$\{app\}` : 'Cereb'/);
   assert.match(read('index.html'), /<title>Cereb<\/title>/);

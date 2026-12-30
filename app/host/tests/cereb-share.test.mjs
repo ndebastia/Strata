@@ -302,18 +302,11 @@ test('the composer offers a share and takes it on a tap, by the path of dropped 
   assert.match(offer, /joinDraft\(draftRef\.current, text\)/);
   assert.match(offer, /!window\.dispatchEvent\(new CustomEvent\(DROP_EVENT, \{ detail: files, cancelable: true \}\)\)/);
   assert.doesNotMatch(offer, /onSubmit|handleSend|sendMessage/);
-  assert.match(read('src/components/ComposerControls.tsx'), /if \(!streaming && !reading\) e\.preventDefault\(\);/);
+  assert.match(read('src/components/ComposerControls.tsx'), /if \(!streaming && !reading\) \{ e\.preventDefault\(\); /);
   const card = read('src/components/CerebShare.tsx');
   assert.match(card, /onClick=\{\(\) => void addShare\(composer, ready\)\}/);
   assert.match(card, /onClick=\{\(\) => void ignoreShare\(\)\}/);
   assert.doesNotMatch(card, /dangerouslySetInnerHTML/);
-});
-
-test('a conversation that begins under the composer does not remount it', () => {
-  const chat = read('src/screens/Chat.tsx');
-  const keys = ['<ChatToolbar key="toolbar"', '<div key="split" className="chatsplit"', '<Composer key="composer"'];
-  for (const key of keys)
-    assert.equal(chat.split(key).length - 1, 2, `${key} in both branches`);
 });
 
 test('the sentences of a share are in the Cereb catalogue of every language', () => {

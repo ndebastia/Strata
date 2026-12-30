@@ -3,6 +3,15 @@ import { tr } from '../lib/i18n';
 import { sendMessage, useStore } from '../lib/store';
 import type { ChatMessage, Session } from '../lib/types';
 
+/** What Cereb adds to the length of the chat: how much of it the model reads, what fills its window, and the button that summarises. */
+export function CerebContext({ session, metrics: m }: { session: Session | null; metrics: { used: number | null; engineUsed: number | null; parts: ChatMessage['contextParts'] | null } }) {
+  return <section>
+    {m.engineUsed !== null && m.used !== null && m.engineUsed < m.used ? <p className="xs muted">{tr("The model reads {0} of it. Cereb keeps the rest whole and brings back the passages a question needs.", [compactTokens(m.engineUsed)])}</p> : null}
+    <SummarizeButton session={session}/>
+    {m.parts ? <ContextParts parts={m.parts}/> : null}
+  </section>;
+}
+
 /** The parts of the window in the order the engine reads them, with the words the page gives each. */
 const ROWS = [
   ['consignes', 'Instructions'],
@@ -39,12 +48,12 @@ export function ContextParts({ parts }: { parts: NonNullable<ChatMessage['contex
  * Cereb patch 0113: what "/compact" does, where the length of the chat is read. The command was only found by typing a slash. Nothing to
  * press while the chat works, nor in the mode without an assistant session, which has nothing to summarise.
  */
-export function SummarizeButton({ session, onSent }: { session: Session | null; onSent: () => void }) {
+function SummarizeButton({ session }: { session: Session | null }) {
   const mode = useStore(s => session?.preferences?.mode ?? s.chatDefaults.mode);
   if (!session || mode === 'chat' || !session.messages.some(m => m.role === 'assistant')) return null;
   return (
     <button type="button" className="st-btn st-btn--sm ctx-pop-summarize" disabled={session.messages.some(m => m.streaming)}
-      title={tr('Summarize the older messages so the chat is faster and has room again')} onClick={() => { onSent(); void sendMessage('/compact'); }}>
+      title={tr('Summarize the older messages so the chat is faster and has room again')} onClick={() => void sendMessage('/compact')}>
       {tr('Summarize older messages')}
     </button>
   );

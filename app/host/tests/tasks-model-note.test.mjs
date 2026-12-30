@@ -8,7 +8,7 @@ const LINE = 'Tasks run on a model loaded on this computer. Load one in Models.'
 
 test('canRun still checks for a locally loaded model while omitting the inline banner on Tasks', () => {
   assert.ok(!tasks.includes(LINE), 'inline model warning banner removed from Board and Schedule');
-  assert.ok(tasks.includes("const canRun = !!loaded || !!native?.instances.some(i => i.status === 'ready');"), 'canRun is still the local-model question (a task cannot run on an API model)');
+  assert.ok(tasks.includes('const canRun = (nativeReady ?? !!loaded) || served;'), 'a local model, or the one Cereb serves');
 });
 
 test('the line exists in all ten languages', () => {

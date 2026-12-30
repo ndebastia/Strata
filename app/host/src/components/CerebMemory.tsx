@@ -1,6 +1,7 @@
+import { Pill } from './cereb-ui';
 import { useState } from 'react';
 import { frText, Section, truncate } from './Cognition';
-import { Btn, Empty, Pill, Seg } from './ui';
+import { Btn, Empty, Seg } from './ui';
 import { useImeKeys } from '../lib/ime-keys';
 import { isDaily } from '../lib/cereb-remote';
 import { asArr, asObj, baseName, dim, getJson, type Json, mono, Notice, num, timeOfDay, txt, useAction, useRoute } from './CerebKit';

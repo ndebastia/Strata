@@ -94,9 +94,9 @@ test('the sidebar draws one list, and only the operator asks the gateway for it'
   const sidebar = await readFile(resolve(root, 'src/app/Sidebar.tsx'), 'utf8');
   assert.match(sidebar, /<CerebFolders /);
   assert.match(sidebar, /const sorts = !isAdminDoor\(\) && \(!isRemote\(\) \|\| operator\);/);
-  assert.doesNotMatch(sidebar, /workspaces\.map|Move to workspace/);
+  assert.doesNotMatch(sidebar, /ws__row|Move to workspace/);
   const commands = await readFile(resolve(root, 'src/lib/commands.ts'), 'utf8');
-  assert.match(commands, /id: 'new'[^\n]*leaveFolder\(\); const s = newSession\(\)/, 'a new chat begins in no folder');
+  assert.match(commands, /id: 'new'[^\n]*leaveFolder\(\); go\('chat'/, 'a new chat begins in no folder');
   const server = await readFile(resolve(root, 'server/index.mjs'), 'utf8');
   assert.doesNotMatch(server, /cerebLastFolder/, 'the chip never names a folder the chat does not work in');
 });

@@ -1,6 +1,6 @@
+import { Metric, MetricGrid, Pill, Spark } from './cereb-ui';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Spark } from './charts';
-import { Btn, Metric, MetricGrid, Pill, Select } from './ui';
+import { Btn, Select } from './ui';
 import { Section, frText, truncate } from './Cognition';
 import { modelRoles } from '../lib/node-models';
 import { tr } from '../lib/i18n';

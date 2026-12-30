@@ -25,7 +25,7 @@ test('what came in decides what the notice says', async () => {
 test('the composer says so when it cannot take a drop, and still takes it when idle', () => {
   const c = src('components/ComposerControls.tsx');
   assert.match(c, /import \{ busyDropKind \} from '\.\.\/lib\/busy-drop';/);
-  assert.match(c, /if \(!streaming && !reading\) \{ void addFilesLatest\.current\(incoming\); return; \}/);
+  assert.match(c, /if \(!streaming && !reading\) \{ e\.preventDefault\(\); void addFilesLatest\.current\(incoming\); return; \}/);
   assert.ok(c.includes(`pushToast('warn', tr('${TITLE}'), tr('${BODY}'))`));
   assert.doesNotMatch(c, /const dropped = \(e: Event\) => \{ if \(!streaming && !reading\) void/);
 });

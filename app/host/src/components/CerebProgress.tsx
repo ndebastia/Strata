@@ -1,6 +1,6 @@
+import { Pill } from './cereb-ui';
 import { Fragment, useEffect, useState } from 'react';
 import { frText, Section, truncate } from './Cognition';
-import { Pill } from './ui';
 import { asArr, asObj, dim, fixed, getJson, type Json, mono, num, PROGRESSION_VERDICT, QUESTION_TEXT, questionHeadline, THIN_N, thinInstruments, txt, useRoute, VERDICT_TEXT, verdictPill, verdictText } from './CerebKit';
 import { isDaily } from '../lib/cereb-remote';
 import { pShown } from '../lib/cereb-stats';

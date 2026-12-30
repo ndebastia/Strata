@@ -35,7 +35,7 @@ test('a one-shot task needs no time; a task is the person\'s unless said otherwi
 test('a one-shot task is due until it has run, then never again', async () => {
   let runs = 0;
   const tasks = service({ run: async () => { runs += 1; return { text: 'ok' }; } });
-  const task = tasks.put({ title: 'x', prompt: 'y', frequency: 'once' });
+  const task = tasks.put({ title: 'x', prompt: 'y', frequency: 'once', enabled: true });
   assert.ok(task.nextRunAt, 'due at once');
   tasks.tick(); await settle();
   assert.equal(tasks.list()[0].status, 'done');
@@ -48,7 +48,7 @@ test('a cereb task waits while the person is there, and a running one goes back 
   let reason = 'person-chat';
   const held = heldRun();
   const tasks = service({ reason: () => reason, run: held.run });
-  tasks.put({ title: 'x', prompt: 'y', frequency: 'once', owner: 'cereb' });
+  tasks.put({ title: 'x', prompt: 'y', frequency: 'once', owner: 'cereb', enabled: true });
   tasks.tick();
   assert.deepEqual([tasks.list()[0].status, tasks.list()[0].deferReason, held.runs], ['deferred', 'person-chat', 0]);
 
@@ -71,14 +71,14 @@ test('a cereb task waits while the person is there, and a running one goes back 
 test('a person task never waits for anything, and holds Cereb while it runs', async () => {
   const held = heldRun();
   const busy = service({ reason: () => 'person-chat', run: held.run });
-  busy.put({ title: 'mine', prompt: 'y', frequency: 'once' });
+  busy.put({ title: 'mine', prompt: 'y', frequency: 'once', enabled: true });
   busy.tick(); await settle();
   assert.equal(busy.list()[0].status, 'running', 'the person is never preempted');
 
   const alone = service({ run: heldRun().run });
-  alone.put({ title: 'mine', prompt: 'y', frequency: 'once' });
+  alone.put({ title: 'mine', prompt: 'y', frequency: 'once', enabled: true });
   alone.tick(); await settle();
-  alone.put({ title: 'cereb', prompt: 'y', frequency: 'once', owner: 'cereb' });
+  alone.put({ title: 'cereb', prompt: 'y', frequency: 'once', owner: 'cereb', enabled: true });
   assert.equal(alone.waiting(), 'person-task');
   alone.tick();
   assert.equal(alone.list()[1].status, 'deferred');

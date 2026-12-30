@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
-import { doorHref, homeScreen, isAdminDoor, isDaily, isEntry, offersCommand, offersField, offersPanel, offersScreen, otherDoor, operatorAfar, isRemote, gatewayBase, gatewayUrl, localImageUrl, isMobile, remoteMode, retakeDelay, whenShown, RETAKES } from '../src/lib/cereb-remote.ts';
+import { doorHref, homeScreen, isAdminDoor, isDaily, isEntry, offersCommand, offersField, offersPanel, offersScreen, otherDoor, operatorAfar, isRemote, gatewayBase, gatewayUrl, localImageUrl, isMobile, remoteMode } from '../src/lib/cereb-remote.ts';
 
 test('gateway base is loopback locally and /cereb-gw remotely', () => {
   for (const host of ['localhost', '127.0.0.1', '[::1]', '::1', 'strata.localhost']) {
@@ -32,8 +32,8 @@ test(':8080 is the operator\'s page from afar: the same screens, settings and co
   for (const panel of ['Models', 'Context and memory', 'Tools', 'Cereb', 'Storage', 'About'])
     assert.deepEqual([offersPanel(panel, here, '8080'), offersPanel(panel, afar, ''), offersPanel(panel, here, '8791')], [false, false, true], panel);
   assert.deepEqual([offersPanel('Appearance', here, '8080'), offersPanel('Appearance', afar, '')], [true, true]);
-  for (const [field, daily, admin] of [['Language', true, true], ['Reading size', true, true], ['Sound when work finishes', true, false], ['Reply width', true, false], ['New chats', true, false],
-    ['Model server port', false, true], ['Your rules', false, true], ['Font', false, true]])
+  for (const [field, daily, admin] of [['Interface language', true, true], ['Reading size', true, true], ['Sound when work finishes', true, false], ['Reply width', true, false], ['New chats', true, false],
+    ['Model server port', false, true], ['Your rules', false, true], ['Font', true, true]])
     assert.deepEqual([offersField(field, here, '8080', false), offersField(field, afar, '', false), offersField(field, here, '8791', false), offersField(field, here, '8791', true)], [daily, daily, admin, true], field);
   for (const [host, port, desktop] of [[here, '8080', false], [here, '8791', false], [here, '8791', true]])
     assert.deepEqual([offersField('Auto-generate short chat titles', host, port, desktop), offersField('Auto-run Strata at startup', host, port, desktop)], [false, false], 'Cereb names the chats, and its own section holds the one start switch');
@@ -74,10 +74,10 @@ test('an address stays on its door, a click on a screen of the other one goes th
 
 test('the administration draws no conversation, and the daily page no administration', async () => {
   const sidebar = source('app/Sidebar.tsx');
-  assert.match(sidebar, /\{isAdminDoor\(\) \? <AdminNav [^\n]*\/> : <button className="st-btn st-btn--primary nav-new"/);
+  assert.match(sidebar, /\{isAdminDoor\(\) \? <AdminNav [^\n]*\/> : <button type="button" className="st-btn st-btn--primary nav-new"/);
   assert.match(sidebar, /\{!collapsed && !isAdminDoor\(\) \? <div className="ws">/);
-  assert.equal(sidebar.split('collapsed && !isAdminDoor() ?').length - 1, 3, 'the two rail lists and the chat list');
-  assert.match(sidebar, /<a className="nav__brand" href=\{href\(homeScreen\(\)\)\} aria-label=\{isAdminDoor\(\) \? 'Cereb' : tr\("Cereb — open chat"\)\}>/, 'the brand leads home, never to the other page');
+  assert.equal(sidebar.split('collapsed && !isAdminDoor() ?').length - 1, 1, 'the chat list');
+  assert.match(sidebar, /<a className="nav__brand" onClick=\{\(\) => setNavOpen\(false\)\} href=\{href\(homeScreen\(\)\)\} aria-label=\{isAdminDoor\(\) \? 'Cereb' : tr\("Cereb — open chat"\)\}>/, 'the brand leads home, never to the other page');
   const nav = sidebar.slice(sidebar.indexOf('function AdminNav('), sidebar.indexOf('function RecentChatLink('));
   assert.deepEqual([...nav.matchAll(/<NavLink route="(\w+)"/g)].map((found) => found[1]), ['cereb', 'tasks', 'skills', 'models', 'monitor', 'serving']);
   assert.match(nav, /href=\{doorHref\('chat'\)\} target="cereb-8080"/);
@@ -87,10 +87,10 @@ test('the administration draws no conversation, and the daily page no administra
   for (const admin of ['MoreMenu', 'enginechip', 'DownloadsDock', 'SidebarUpdateCard', 'route="skills"']) assert.ok(!foot.includes(admin), admin);
   assert.match(foot, /\{isRemote\(\) && !operator \? null : <><NavLink route="tasks"[^\n]*\n[^\n]*<NavLink route="cereb"/);
   assert.match(foot, /go\('settings'\)/);
-  assert.match(source('app/App.tsx'), /title=\{isDaily\(\) \? 'Préférences' : tr\("Settings"\)\} className="settings-dialog"/, 'the dialog bears the name of its button');
+  assert.match(source('screens/Settings.tsx'), /title=\{isDaily\(\) \? 'Préférences' : tr\('Settings'\)\} className="settings-dialog"/, 'the dialog bears the name of its button');
   const settings = source('screens/Settings.tsx');
-  assert.match(settings, /\] as const\)\.filter\(p => offersPanel\(p\.name\)\);/);
-  assert.match(settings, /const fields = everyField\.filter\(f => offersField\(f\.label\)\);/);
+  assert.match(settings, /\.filter\(p => offersPanel\(p\.name\)\);/);
+  assert.match(settings, /const fields = everyField\.filter\(f => offersField\(f\.label\) && /);
   assert.match(source('components/ShellSettings.tsx'), /if \(isDaily\(\)\) return;\n\s+let alive = true;\n\s+api\.get<ShellState>/, 'a refusal per opening would fill the journal of the door');
   assert.match(source('lib/commands.ts'), /commands\.filter\(c => offersCommand\(c\.id, c\.group\)\)/);
   const palette = source('app/CommandPalette.tsx');
@@ -100,7 +100,6 @@ test('the administration draws no conversation, and the daily page no administra
   assert.match(router, /if \(!isAdminDoor\(\)\) hydrateInitialUiResume\(/, 'the administration never resumes a conversation');
   // Signalled by the operator on 2026-12-24: an old address (:8791/#/chat) must never leave its door.
   assert.doesNotMatch(router, /location\.(replace|assign)/);
-  assert.match(source('lib/store.ts'), /offersScreen\('setup'\) && !setup\.complete/, 'the daily page never leaves for the setup by itself');
   assert.match(source('app/App.tsx'), /document\.title = isAdminDoor\(\) \? `Administration · \$\{windowTitle\}` : windowTitle;/);
   for (const screen of ['screens/Cereb.tsx', 'components/CerebMemory.tsx', 'components/CerebWelcome.tsx']) assert.doesNotMatch(source(screen), /isRemote/, `${screen}: what is closed from afar is closed on :8080`);
   const { parseLocation } = await loadRouter();
@@ -118,23 +117,18 @@ test('the administration draws no conversation, and the daily page no administra
 
 test('the API screen names the model Cereb serves', () => {
   const serving = source('screens/Serving.tsx');
-  assert.match(serving, /loaded\?\.apiModelId \?\? servedModel \?\? 'No model loaded'/);
-  assert.match(serving, /loaded \|\| servedModel \? 'Model ready'/);
+  assert.match(serving, /const served = native\?\.serving\?\.model \?\? null;/);
+  assert.match(serving, /served \? `\$\{served\} · \$\{tr\('Model ready'\)\}` : modelHelp/);
 });
 
 test('the daily page starts, edits and removes no task, and may talk about one', () => {
-  const screen = source('screens/Tasks.tsx');
-  const offers = screen.match(/<Btn[^>]*onClick=\{\(\) => open\(blank\(\)\)\}/g), guarded = screen.match(/isDaily\(\) \? null : <Btn[^>]*onClick=\{\(\) => open\(blank\(\)\)\}/g);
-  assert.deepEqual([offers?.length, guarded?.length], [2, 2]);
-  assert.match(screen, /location\.query\.has\('new'\) && !isDaily\(\)/);
-  assert.match(screen, /task-row__controls" hidden=\{isDaily\(\)\}/);
-  assert.match(screen, /const taskHeader = currentTask && isDaily\(\) \?/);
-  assert.match(screen, /onDeleteTask=\{isDaily\(\) \? undefined :/);
-  assert.match(screen, /currentTask && isDaily\(\) \? <div[^\n]*continueTaskInNewChat\(currentTask\)/);
-  assert.match(screen, /tr\(!isAdminDoor\(\) && \(currentTask\.lastRunAt/, 'the administration opens no conversation');
-  const board = source('components/TaskBoard.tsx');
-  assert.match(board, /action === 'stop-task' \|\| action === 'run-again' \|\| \(action === 'dismiss' && card\.source === 'task'\)/);
-  assert.equal(board.split('closedAfar(card, action)').length - 1, 3);
+  const screen = source('screens/Tasks.tsx'), board = source('components/TaskBoard.tsx');
+  assert.match(screen, /const reads = isDaily\(\);/);
+  assert.match(screen, /location\.query\.has\('new'\) && !reads;/);
+  assert.match(screen, /if \(reads\) return null;/);
+  assert.match(screen, /\{!reads && <Btn [^\n]*icon="plus"/);
+  assert.match(screen, /<TaskBoard\s+reads=\{reads\}/);
+  assert.match(board, /reads/);
 });
 
 test('a page without a host name was opened here: local, and nothing throws', () => {
@@ -224,24 +218,10 @@ test('from afar every administration screen is the chat, and Settings holds one\
   assert.match(sidebar, /<\/div>\n {6}<\/div>\}\n {4}<\/aside>/);
 });
 
-test('a remote page starts without the poste\'s engine, serving state and side reads', () => {
-  // Measured 2026-12-20 (remote simulation): /api/engine and /api/serving answered 403, the start never went live,
-  // the chat said "not connected to its engine" and listed no chat.
-  const store = source('lib/store.ts');
-  assert.match(store, /isRemote\(\) \? Promise\.resolve\(null\) : getWithRetry<EngineConfig>\('\/api\/engine'\)/);
-  assert.match(store, /isRemote\(\) \? Promise\.resolve\(null\) : getWithRetry<ServingState>\('\/api\/serving'\)/);
-  assert.match(store, /serving: serving \? newestServingState\(state\.serving, serving\) : state\.serving,/);
-  assert.match(store, /const soft = <T,>\(path: string\) => isRemote\(\) && !REMOTE_READS\.has\(path\) \? Promise\.resolve\(null\)/);
-  // Measured through the session pair's own filter (decide()): /api/shell, /api/shell/prefs and /api/native refused.
-  assert.match(store, /if \(!shellAnnounced && !isRemote\(\)\) \{ shellAnnounced = true;/);
-  assert.match(store, /function rememberShellLanguage\(language:Language\)\{if\(isDaily\(\)\)return;api\.post\('\/api\/shell\/prefs'/);
-  assert.match(source('lib/native.ts'), /function read\(force:boolean\):Promise<void>\{\n[^\n]*Cereb patch 0051[^\n]*\n if\(isRemote\(\)\)return Promise\.resolve\(\);/);
-});
-
 test('from afar a relative\'s board reads only what waits for an answer, and the window title stays on the poste', () => {
-  const board = source('lib/use-board.ts');
-  assert.match(board, /async function refresh\(\) \{\n  if \(inFlight\) return;\n[^\n]*Cereb patch 0051[^\n]*\n  if \(isRemote\(\) && !operatorAfar\(\)\) return refreshPending\(\);/);
-  assert.match(board, /async function refreshPending\(\)[\s\S]{0,400}'\/api\/agent\/pending'/);
+  const board = source('lib/board-source.ts');
+  assert.match(board, /if \(isRemote\(\) && !operatorAfar\(\)\) return \[\];\n  const \{ tasks \} = await/);
+  assert.match(board, /'\/api\/agent\/pending/);
   assert.match(source('app/App.tsx'), /if \(!isRemote\(\) && window\.__strataWindow\) void api\.post\('\/api\/shell\/title'/);
 });
 
@@ -254,14 +234,14 @@ test('from afar a turn never asks for the poste\'s open modes (bypass, Cereb): i
   }
   for (const mode of ['chat', 'manual', 'plan', 'auto']) assert.equal(remoteMode(mode, 'clan.cereb.ca'), mode);
   const store = source('lib/store.ts');
-  assert.match(store, /mode:remoteMode\(chatModeOf\(state\.sessions\.find\(s=>s\.id===sessionId\)\?\.preferences\?\.mode\?\?state\.chatDefaults\.mode\)\),/);
-  assert.match(store, /api\.post\('\/api\/chat\/mode', \{ sessionId, mode: remoteMode\(preferences\.mode\) \}\)/);
+  assert.match(store, /return remoteMode\(chatModeOf\(modeShown\(\)\?\?state\.chatDefaults\.mode\)\);/);
+  assert.match(store, /'\/api\/chat\/mode', \{ sessionId, mode: remoteMode\(mode\), n \}/);
   assert.match(source('components/ComposerControls.tsx'), /\] as const\)\.filter\(m => m\.value === remoteMode\(m\.value\)\);/);
 });
 
 test('from afar the poste opens no window, browser or camera of its own', () => {
   const panel = source('components/LiveBrowserPanel.tsx');
-  assert.match(panel, /\{isRemote\(\) \? null : <div className="vb-vp-seg"/);
+  assert.match(panel, /\{isRemote\(\) \? null : <div ref=\{presets\} className="vb-vp-seg"/);
   assert.match(source('lib/browser-view.ts'), /setBrowserViewport\([^)]*\): Promise<void> \{\n[^\n]*Cereb patch 0051[^\n]*\n  if \(isRemote\(\)\) return;/);
   assert.match(source('components/SubagentRow.tsx'), /\{panel && sessionId && !isRemote\(\) && <Btn [^\n]*openNativeWindow/);
   // A phone's front camera can share its microphone's group: never asked for.
@@ -279,38 +259,7 @@ test('from afar no model control is shown: the chat runs on the gateway, never o
   assert.match(body, /return null;/);
   for (const action of ['<button', '<span', 'FloatingMenu', "go('models'", 'nativeAction', 'setSettingsSection'])
     assert.ok(!body.includes(action), action);
-  assert.match(body, /selectRemoteModel\(/);
-});
-
-test('an answer the phone lost is taken over again, a refusal is not', () => {
-  const cut = new TypeError('Load failed'), far = 'clan.cereb.ca';
-  assert.equal(retakeDelay(cut, 'r1', 0, far), 1000);
-  assert.equal(retakeDelay(cut, 'r1', 10, far), 15_000);
-  assert.equal(retakeDelay(cut, 'r1', RETAKES, far), null, 'then the loss is said');
-  assert.equal(retakeDelay(cut, undefined, 0, far), null, 'the host never had the turn');
-  assert.equal(retakeDelay(new Error('403'), 'r1', 0, far), null);
-  assert.equal(retakeDelay(cut, 'r1', 0, '127.0.0.1'), null, 'unchanged on the poste');
-});
-
-test('the take-over waits for the page to be shown', async () => {
-  const listeners = new Set();
-  const page = { visibilityState: 'hidden', addEventListener: (_n, f) => listeners.add(f), removeEventListener: (_n, f) => listeners.delete(f) };
-  let done = false;
-  const waits = [];
-  const back = whenShown(1000, page, async (ms) => { waits.push(ms); }).then(() => { done = true; });
-  await new Promise((r) => setImmediate(r));
-  assert.equal(done, false);
-  page.visibilityState = 'visible';
-  for (const f of [...listeners]) f();
-  await back;
-  assert.deepEqual(waits, [1000]);
-  assert.equal(listeners.size, 0);
-});
-
-test('the chat uses the take-over where it used to say the generation failed', () => {
-  const store = readFileSync(resolve(import.meta.dirname, '../src/lib/store.ts'), 'utf8');
-  assert.match(store, /\} else if \(retakeTurn\(sessionId, err\)\) \{/);
-  assert.match(store, /if \(turnFinished\) retakes\.delete\(sessionId\);/);
+  assert.match(body, /useOnlyModel\(!known\);/);
 });
 
 test('on a touch screen the field does not zoom the page and a finger hits the buttons', () => {

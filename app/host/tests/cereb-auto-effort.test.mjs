@@ -43,8 +43,8 @@ test('Auto reaches the gateway as reasoning_effort "auto", and only the gateway'
 
 test('the composer offers Auto first on the gateway and hides the effort from afar; the store sends it', () => {
   const composer = read('src/components/ComposerControls.tsx');
-  assert.match(composer, /const activeEfforts = cerebRoute \? \[CEREB_AUTO, \.\.\.baseEfforts\] : baseEfforts;/);
-  assert.match(composer, /\{isRemote\(\) \? null : <button ref=\{thinkingTrigger\}/);
+  assert.match(composer, /const activeEfforts = cerebRoute \? \[CEREB_AUTO, \.\.\.baseEfforts\] :/);
+  assert.match(composer, /\{!isRemote\(\) && !foldEffort && <button ref=\{thinkingTrigger\}/);
   const store = read('src/lib/store.ts');
   assert.match(store, /thinking:cerebEffort\(/);
   assert.match(store, /CHAT_EFFORT_CHOICES = \['Auto', 'Off', 'Low', 'Medium', 'High', 'Max'\]/);

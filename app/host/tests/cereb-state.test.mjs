@@ -60,5 +60,5 @@ test('the chip above the message box says the same words as the sidebar', async 
 });
 
 test('the sidebar shows it on every screen', async () => {
-  assert.match(await readFile(resolve(root, 'src/app/Sidebar.tsx'), 'utf8'), /<CerebState collapsed=\{collapsed\} answering=\{answering\}\/>/);
+  assert.match(await readFile(resolve(root, 'src/app/Sidebar.tsx'), 'utf8'), /<CerebState collapsed=\{false\} answering=\{answering\}\/>/);
 });

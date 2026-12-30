@@ -56,6 +56,10 @@ test('the approved words of the move are in all nine languages', async () => {  
   }
   for (const lang of ['zh', 'ja', 'de', 'es', 'ru', 'pt', 'ko', 'fr']) {
     const cat = JSON.parse(await readFile(new URL(`../src/locales/guic-${lang}.json`, import.meta.url), 'utf8'));
-    for (const key of Object.keys(en)) assert.ok(cat[key] && (cat[key] !== en[key] || key === 'guic03' || SAME_IN_FRENCH.has(en[key]) && lang === 'fr'), `${lang} ${key}`);
+    for (const key of Object.keys(en)) {
+      // A separator between two substitutions contains no words to translate.
+      if (en[key] === '{0} · {1}') assert.equal(cat[key], en[key], `${lang} ${key}`);
+      else assert.ok(cat[key] && (cat[key] !== en[key] || key === 'guic03' || SAME_IN_FRENCH.has(en[key]) && lang === 'fr'), `${lang} ${key}`);
+    }
   }
 });

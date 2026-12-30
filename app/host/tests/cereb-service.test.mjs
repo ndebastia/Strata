@@ -75,7 +75,7 @@ test('the line says what is late while Cereb starts, and nothing while all is we
 
 test('green, amber and red each have their colour in both themes, dots included', () => {
   const css = readFileSync(new URL('../src/styles/cereb-status.css', import.meta.url), 'utf8');
-  const pill = readFileSync(new URL('../src/components/ui.tsx', import.meta.url), 'utf8');
+  const pill = readFileSync(new URL('../src/components/cereb-ui.tsx', import.meta.url), 'utf8');
   assert.equal(css.match(/--st-ok:/g).length, 2);
   for (const tone of ['ok', 'warn', 'danger']) {
     assert.match(css, new RegExp(`html \\.st-pill--${tone} \\.st-pill__dot`));

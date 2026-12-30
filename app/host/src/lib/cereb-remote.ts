@@ -38,7 +38,7 @@ export function isAdminDoor(host: string = pageHost(), port: string = pagePort()
 
 const DAILY_SCREENS = new Set(['chat', 'tasks', 'cereb', 'settings']);
 /** Settings kept by each browser: those of any page, and those only a conversation reads. */
-const PAGE_FIELDS = new Set(['Language', 'Keyboard shortcuts', 'Appearance', 'Reading size', 'Interface size', 'Spacing', 'Motion', 'Transparency']);
+const PAGE_FIELDS = new Set(['Interface language', 'Keyboard shortcuts', 'Theme', 'Font', 'Reading size', 'Interface size', 'Spacing', 'Motion', 'Transparency']);
 const CHAT_FIELDS = new Set(['While an answer is being written', 'Sound when work finishes', 'Notify me when Strata needs an answer', 'Number quotes',
     'Hide failed steps', 'Reply width', 'Focus reading', 'New chats']);
 /** Cereb names the chats itself, on every surface: a second hand on the titles would undo the first. */
@@ -66,7 +66,7 @@ export function doorHref(route: string, host: string = pageHost(), port: string 
 
 /** The settings panels of a page: a person's own preferences on the daily one, all of them where Cereb is administered. */
 export function offersPanel(name: string, host: string = pageHost(), port: string = pagePort()): boolean {
-    return name === 'Appearance' || !isDaily(host, port);
+    return ['General', 'Chat', 'Appearance'].includes(name) || !isDaily(host, port);
 }
 
 /** One setting of the first panel: a browser keeps its own, so a page shows those that act on it, and the computer's stay with the administration. */
@@ -147,34 +147,4 @@ const POSTE_MODES = new Set(['bypass', 'cereb']);
 /** The mode a turn asks for: from afar, Auto and Cereb become Ask first, so a chat left on Auto still answers. */
 export function remoteMode<T extends string>(mode: T, host: string = pageHost()): T | 'manual' {
     return isRemote(host) && POSTE_MODES.has(mode) ? 'manual' : mode;
-}
-
-/** Tries before a cut answer is said to be lost: about five minutes of a page shown and online. */
-export const RETAKES = 20;
-
-/**
- * The wait before taking a cut answer over again, or null when it is lost. A phone that locks or
- * leaves its network cuts the stream (`TypeError`: "Load failed", "network error") while the host
- * goes on answering; a refusal of the host is no cut, and a turn the host never named has nothing to take over.
- */
-export function retakeDelay(error: unknown, requestId: string | undefined, tries: number, host: string = pageHost()): number | null {
-    if (!isRemote(host) || !(error instanceof TypeError) || !requestId || tries >= RETAKES) return null;
-    return Math.min(1000 * 2 ** tries, 15_000);
-}
-
-type Shown = Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
-
-/** Resolves `delayMs` after the page is shown: a locked phone runs nothing and has no network. */
-export async function whenShown(delayMs: number, page: Shown = document, wait: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms))): Promise<void> {
-    if (page.visibilityState !== 'visible') {
-        await new Promise<void>((resolve) => {
-            const seen = () => {
-                if (page.visibilityState !== 'visible') return;
-                page.removeEventListener('visibilitychange', seen);
-                resolve();
-            };
-            page.addEventListener('visibilitychange', seen);
-        });
-    }
-    await wait(delayMs);
 }
