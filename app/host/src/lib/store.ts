@@ -1992,7 +1992,7 @@ export async function loadChatsFromHost(onPriority?: () => void) {
     set({ activeSession: resumed.activeSession });
   }
   // Cereb patch 0148: a chat deleted since the last start opened the app on "Conversation unavailable". One that could not be read stays.
-  if (!state.ready && typeof window !== 'undefined' && resumedAGoneChat(window.location.hash, [...sessions.map(s => s.id), ...state.historyFailures, ...result.damaged, ...result.newer])) {
+  if (!state.ready && resumedAGoneChat(globalThis.window?.location?.hash ?? '', [...sessions.map(s => s.id), ...state.historyFailures, ...result.damaged, ...result.newer])) {
     saveUiResumeSnapshot({ hash: '#/chat', activeSession: null });
     go('chat');
   }

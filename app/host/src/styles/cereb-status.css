@@ -68,7 +68,7 @@ html .main__head:has(.skills-header-search) > .main__actions { flex: 1; flex-wra
 
 /* Rules of the page before 0.2.46 that Cereb's cards still wear: its measures, the parts of the window, the head of a row. */
 .metricgrid { display: grid; gap: 14px; }
-.st-metric__value--text { font-size: var(--st-fs-lg); font-weight: 700; line-height: 1.25; }
+html .st-metric__value--text { font-size: var(--st-fs-lg); font-weight: 700; line-height: 1.25; }
 .telepop__group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--st-hairline); }
 .telepop__subhead { margin-bottom: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--st-ink-muted); }
 .task-row__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }

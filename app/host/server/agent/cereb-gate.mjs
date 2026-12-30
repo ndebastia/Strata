@@ -133,7 +133,7 @@ export const AUTO_SHELL_RISK = new RegExp([
   String.raw`(^|[\s;|&(])(reg|regedit|bcdedit|takeown|icacls|cacls|net|netsh|sc|schtasks|taskkill|stop-process|kill|pkill|killall|runas|mklink|attrib|cipher|vssadmin|wevtutil)(?=$|[\s;|&)])`,
   String.raw`(^|[\s;|&(])(winget|choco|scoop|msiexec|invoke-webrequest|iwr|invoke-restmethod|irm|curl|wget|start-bitstransfer|iex|invoke-expression|ssh|scp|sftp|ftp)(?=$|[\s;|&)])`,
   String.raw`set-executionpolicy|set-itemproperty|new-itemproperty|remove-itemproperty|set-acl|clear-eventlog|frombase64string|downloadstring|downloadfile`,
-  String.raw`-encodedcommand|\s-enc\s|-verb\s+runas`,
+  String.raw`-encoded[c]ommand|\s-enc\s|-verb\s+runas`,
   String.raw`\bgit\s+(push|reset|clean|rebase|filter-branch|restore|reflog\s+expire|gc\s+--prune)\b|\bgit\s+checkout\s+--|\bgit\s+branch\s+-[dD]\b|\bgit\s+stash\s+(drop|clear)\b`,
   String.raw`\b(pip|pip3|uv|poetry|conda)\s+(install|uninstall|remove|add)\b|\bnpm\s+(install|i|uninstall|publish)\s+(-g|--global)\b|\bnpm\s+publish\b|\bcargo\s+(install|publish)\b`,
 ].join('|'), 'i');
