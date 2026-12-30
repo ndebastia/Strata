@@ -99,6 +99,11 @@ test('ui-resume snapshots active route, chat, previewOpen, and unsent drafts acr
 
     const afterConsume = mod.readUiResume();
     assert.equal(afterConsume.fromUpdate, false, 'fromUpdate flag is consumed once');
+
+    // Cereb patch 0148
+    assert.equal(mod.resumedAGoneChat('#/chat/s_abc', ['s_other']), true, 'the chat put back at start was deleted meanwhile');
+    assert.equal(mod.resumedAGoneChat('#/chat/s_abc', ['s_other', 's_abc']), false);
+    assert.equal(mod.resumedAGoneChat('#/chat/s_link', []), false, 'a link somebody opened says so itself');
   } finally {
     delete globalThis.localStorage;
     delete globalThis.sessionStorage;

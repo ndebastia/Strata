@@ -54,7 +54,7 @@ import { stoppedLine } from './task-outcome';
 import { pickWorkspaceFolder } from './folder-pick';
 import { copyChatFolder, folderCopied, effectiveFolder } from './chat-folder';
 import { endPreviewDeferral } from './recovery';
-import { hydrateInitialUiResume, readUiResume, saveUiResumeSnapshot, syncDraftToResume } from './ui-resume';
+import { hydrateInitialUiResume, readUiResume, resumedAGoneChat, saveUiResumeSnapshot, syncDraftToResume } from './ui-resume';
 import { applyBrowserViewEvent, askBrowserViews, closeBrowserSession, forgetBrowserView, hasActiveBrowserView } from './browser-view';
 import { mcpToolsPatch } from './mcp-tools-switch';
 import { createSessionWriter, exportSessions, purgeMigratedBrowserSessions, readBrowserSessions, HOST_FLAG_KEY, PENDING_KEY, type SaveResult, type FailureReason, type StorageLike } from './session-persist';
@@ -1990,6 +1990,11 @@ export async function loadChatsFromHost(onPriority?: () => void) {
   // Only while the page starts: later it would take the person out of what they do.
   if (!state.ready && !state.activeSession && resumed?.activeSession && sessions.some(s => s.id === resumed.activeSession && !s.trashedAt && !s.archived && !s.summary)) {
     set({ activeSession: resumed.activeSession });
+  }
+  // Cereb patch 0148: a chat deleted since the last start opened the app on "Conversation unavailable". One that could not be read stays.
+  if (!state.ready && typeof window !== 'undefined' && resumedAGoneChat(window.location.hash, [...sessions.map(s => s.id), ...state.historyFailures, ...result.damaged, ...result.newer])) {
+    saveUiResumeSnapshot({ hash: '#/chat', activeSession: null });
+    go('chat');
   }
   // What the host does not have yet (refused during the move, a last-moment copy) is sent now.
   sessionWriter.schedule(state.sessions);

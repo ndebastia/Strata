@@ -175,6 +175,13 @@ export function syncDraftToResume(draftKey: string, value: string, previousValue
   }
 }
 
+/** Cereb patch 0148: whether this page put `hash` back by itself, and `kept` no longer holds the chat it names. */
+export function resumedAGoneChat(hash: string, kept: readonly string[]): boolean {
+  const chat = /^#\/chat\/([^?]+)/.exec(hash)?.[1];
+  return !!chat && hash === restoredHash && !kept.includes(decodeURIComponent(chat));
+}
+
+let restoredHash = '';
 let bootHydrated = false;
 let bootedSnapshot: UiResumeSnapshot | null = null;
 
@@ -210,6 +217,7 @@ export function hydrateInitialUiResume(onUpdateResume?: () => void): UiResumeSna
           ? snap.activeSession ? '#/chat/' + encodeURIComponent(snap.activeSession) : '#/chat'
           : snap.hash;
         window.history.replaceState(null, '', hash);
+        restoredHash = hash;
       }
     }
   } catch {
