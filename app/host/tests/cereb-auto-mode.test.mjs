@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { autoDecision, autoShell, AUTO_PRESET } from '../server/agent/plugins/strata-gate.mjs';
+import { filteredRead } from '../server/agent/cereb-gate.mjs';
 import { cerebKept, MODE_PRESETS } from '../server/agent/profile.mjs';
 
 // The person's own lists (read-only tools, "always allow") would decide some calls: none here.
@@ -125,4 +126,38 @@ test('patch 0150: a call is judged where it lands, not where the chat was opened
   assert.equal(at(`${chat}\\.git`, 'write', { file_path: 'config' }), 'ask');
   assert.equal(at('C:\\sources\\cereb\\data', 'write', { file_path: 'goals.json' }), 'ask');
   assert.equal(at(`${chat}\\.git`, 'pwsh', { command: 'python outil.py' }), 'ask');
+});
+
+test('patch 0152: a listing that is only filtered still only reads, and a filter that could act is not one', () => {
+  const chat = 'C:\\projets\\essai';
+  const said = command => autoDecision({ name: 'pwsh', arguments: { command } }, [], chat, [])?.kind ?? 'runs';
+  const venv = String.raw`Get-ChildItem -Recurse -File | Where-Object { $_.FullName -notmatch '\\\.venv\\' } | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200`;
+  // Naming a protected place in a filter was enough to ask (measured on the page, 2026-12-30).
+  assert.equal(said(venv), 'runs');
+  for (const command of [
+    venv,
+    "Get-ChildItem -Recurse | Where-Object { $_.Length -gt 1000 -and $_.Name -like '*.py' } | Sort-Object Length",
+    'Get-ChildItem | ? { -not $_.PSIsContainer }',
+    "Get-ChildItem | where { $_.Extension -eq '.md' -or $_.Directory.Name -ne 'docs' }",
+    "Get-ChildItem | Where-Object { $_.Name -like 'a} | Remove-Item x' }",
+  ]) assert.ok(filteredRead(command, 'pwsh'), command);
+  for (const command of [
+    'Get-ChildItem | Where-Object { Remove-Item $_.FullName }',
+    "Get-ChildItem | Where-Object { $_.Name -match 'x'; Remove-Item a }",
+    'Get-ChildItem | Where-Object { $_.Delete() }',
+    'Get-ChildItem | Where-Object { $_.Name -match "$(Remove-Item a)" }',
+    "Get-ChildItem | Where-Object { $_.Name -like '*.py' } | Remove-Item",
+    "Get-ChildItem | Where-Object { $_.Name -like '*.py' } | ForEach-Object { $_.Delete() }",
+    "Get-ChildItem | Where-Object { $_.Name -like 'a' | Remove-Item b }",
+    "Get-ChildItem | Where-Object { $_.Name -like 'a' } > liste.txt",
+    "Get-ChildItem | Where-Object { $_.Name -like 'it''s' }",
+    "Get-ChildItem | Where-Object { $_.Name -like $env:SECRET }",
+    "Get-ChildItem .git | Where-Object { $_.Name -like 'a' } | Set-Content x",
+    "Where-Object { $_.Name -like 'a' }",
+    "Remove-Item a | Where-Object { $_.Name -like 'a' }",
+  ]) assert.equal(filteredRead(command, 'pwsh'), false, command);
+  assert.equal(filteredRead("ls | where { $_.Name -like 'a' }", 'bash'), false);
+  // A deletion by a method is a deletion: it had no word of the list and ran unasked inside the folder.
+  for (const command of ['Get-ChildItem | Where-Object { $_.Delete() }', "[IO.File]::Delete('notes.md')", 'Get-ChildItem | ForEach-Object { $_.Delete() }'])
+    assert.equal(said(command), 'ask', command);
 });

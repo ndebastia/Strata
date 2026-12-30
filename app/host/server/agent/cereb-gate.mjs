@@ -134,6 +134,7 @@ export function cerebDecision(exec, forms, cwd, sandbox, here = cwd) {
 
 /** Cereb patch 0057: what Auto stops for in a shell command: deleting, installing, downloading, escalating, killing, publishing, rewriting history. */
 export const AUTO_SHELL_RISK = new RegExp([
+  String.raw`[.:]delete\(`,   // Cereb patch 0152: a deletion by a method, `$_.Delete()` or `[IO.File]::Delete(...)`, had no word of this list
   String.raw`(^|[\s;|&(])(remove-item|ri|rm|rmdir|rd|del|erase|format|format-volume|diskpart|clear-disk|shutdown|restart-computer|stop-computer|logoff)(?=$|[\s;|&)])`,
   String.raw`(^|[\s;|&(])(reg|regedit|bcdedit|takeown|icacls|cacls|net|netsh|sc|schtasks|taskkill|stop-process|kill|pkill|killall|runas|mklink|attrib|cipher|vssadmin|wevtutil)(?=$|[\s;|&)])`,
   String.raw`(^|[\s;|&(])(winget|choco|scoop|msiexec|invoke-webrequest|iwr|invoke-restmethod|irm|curl|wget|start-bitstransfer|iex|invoke-expression|ssh|scp|sftp|ftp)(?=$|[\s;|&)])`,
@@ -178,6 +179,24 @@ export function autoShell(command, forms = [], cwd = '', kept = []) {
   return form.split(/[\s"'`=,;|&()<>]+/).filter(word => ABSOLUTE.test(word)).every(word => insideFolders(word, [...forms, ...here], cwd));
 }
 /**
+ * Cereb patch 0152: a listing that is only filtered still only reads (the operator, 2026-12-30). `Where-Object { $_.Name -like '*.py' }` holds
+ * a brace and a variable, which the read-only rule refuses whole. Here such a stage must be comparisons of a property of `$_` with a
+ * single-quoted text or a number, and what is left of the pipeline must pass the read-only rule itself.
+ */
+const FILTER_TERM = String.raw`(?:-not\s+)?\$_(?:\.[a-z]+){1,2}(?:\s+-[ci]?(?:eq|ne|like|notlike|match|notmatch|gt|ge|lt|le)\s+(?:'Q\d+'|\d+(?:\.\d+)?(?:kb|mb|gb)?|\$true|\$false|\$null))?`;
+const FILTER_STAGE = new RegExp(String.raw`^(?:where-object|where|\?)\s*\{\s*${FILTER_TERM}(?:\s+-(?:and|or)\s+${FILTER_TERM})*\s*\}$`, 'i');
+export function filteredRead(command, tool = '') {
+  const text = String(command ?? '').trim();
+  if (!text || text.length > 600 || tool === 'bash' || /[\r\n"`]/.test(text) || text.includes("''")) return false;
+  const quoted = [];
+  const masked = text.replace(/'[^']*'/g, inner => `'Q${quoted.push(inner) - 1}'`);
+  if (masked.replace(/'Q\d+'/g, '').includes("'")) return false;   // a quote without its end was not understood
+  const stages = masked.split('|').map(stage => stage.trim());
+  const rest = stages.filter(stage => !FILTER_STAGE.test(stage));
+  if (rest.length === stages.length || !rest.length || rest[0] !== stages[0]) return false;
+  return isReadOnlyShell(rest.join(' | ').replace(/'Q(\d+)'/g, (_, n) => quoted[Number(n)]), tool);
+}
+/**
  * Cereb patch 0057: the decision for one call in Auto, or null when it runs unasked (the operator, 2026-12-21, after Claude's Auto:
  * "works on its own and pauses to ask if something seems dangerous"). Anything not named here falls back to Manual's rule.
  * `cwd` is the chat's own folder, `here` the directory the session is in now.
@@ -192,7 +211,7 @@ export function autoDecision(exec, forms = [], cwd = '', kept = [], here = cwd) 
     return { kind: 'ask', reason: `Change a file outside this chat's folder, or a protected one: ${clip(target, 200)}` };
   }
   if (SHELLS.has(tool)) {
-    if (isReadOnlyShell(args.command, tool)) return null;
+    if (isReadOnlyShell(args.command, tool) || filteredRead(args.command, tool)) return null;
     const runsIn = typeof args.workdir === 'string' && args.workdir.trim() ? landing(args.workdir, here) : here;
     const moved = pathForm(runsIn).replace(/(.)\/+$/, '$1') !== pathForm(cwd).replace(/(.)\/+$/, '$1');
     if (!(moved && !autoPlace(`${runsIn}/`, forms, cwd, kept)) && autoShell(args.command, forms, cwd, kept)) return null;
