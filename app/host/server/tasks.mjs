@@ -27,7 +27,8 @@ export function validateTask(input) {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) throw new Error('Choose a valid time.');
   const weekday = Number(input.weekday ?? 1);
   if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) throw new Error('Choose a weekday.');
-  const timeZone = String(input.timeZone ?? 'UTC');
+  // Cereb (patch 0144): 'local' is this computer's own zone, for a caller that knows the hour on the wall and not its name.
+  const timeZone = input.timeZone === 'local' ? Intl.DateTimeFormat().resolvedOptions().timeZone : String(input.timeZone ?? 'UTC');
   new Intl.DateTimeFormat('en', { timeZone }).format();
   const owner = input.owner ?? 'person';
   if (!TASK_OWNERS.includes(owner)) throw new Error('Choose who this task belongs to.');
@@ -35,11 +36,24 @@ export function validateTask(input) {
   if (!TASK_MODES.includes(mode)) throw new Error('Choose what this task may do.');
   const goalId = input.goalId ? String(input.goalId).slice(0, 120) : null;
   const folder = input.folder ? String(input.folder).slice(0, 1000) : null;
-  return { title, prompt, frequency: input.frequency, at, weekday, timeZone, mode, owner, goalId, folder, enabled: input.enabled !== false, timeoutMs: normalizeTimeout(input.timeoutMs) };
+  // Cereb (patch 0144): the day a one-shot task waits for (YYYY-MM-DD, in its time zone); without one it is due at once.
+  const day = input.frequency === 'once' && input.day ? String(input.day) : null;
+  if (day && !(/^\d{4}-\d{2}-\d{2}$/.test(day) && new Date(`${day}T12:00:00Z`).toISOString().startsWith(day))) throw new Error('Choose a valid day.');
+  return { title, prompt, frequency: input.frequency, at, weekday, timeZone, mode, owner, goalId, folder, day, enabled: input.enabled !== false, timeoutMs: normalizeTimeout(input.timeoutMs) };
+}
+/** The moment a wall clock shows `at` on `day` in a time zone; an hour the clock skips is the first one after it. */
+function onDay(day, at, timeZone) {
+  const format = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const shown = time => { const p = Object.fromEntries(format.formatToParts(time).map(v => [v.type, v.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
+  const wanted = `${day}T${at}`, near = Date.parse(`${wanted}:00Z`);
+  // Offsets lie between -12 and +14 hours: the first minute that shows the wanted time, or passes it.
+  let low = near - 14 * 3600_000, high = near + 12 * 3600_000;
+  while (high - low > 60_000) { const middle = low + Math.floor((high - low) / 120_000) * 60_000; if (shown(middle) >= wanted) high = middle; else low = middle; }
+  return shown(low) >= wanted ? low : high;
 }
 export function nextRun(task, after = Date.now()) {
   // A one-shot task is due until it has run once (a preempted run is `deferred`, so it stays due).
-  if (task.frequency === 'once') return FINISHED.includes(task.status) ? null : new Date(after).toISOString();
+  if (task.frequency === 'once') return FINISHED.includes(task.status) ? null : new Date(task.day ? Math.max(after, onDay(task.day, task.at, task.timeZone)) : after).toISOString();
   const format = new Intl.DateTimeFormat('en-GB', { timeZone: task.timeZone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const previous = Object.fromEntries(format.formatToParts(after).map(v => [v.type, v.value]));
   const previousDate = `${previous.year}-${previous.month}-${previous.day}`;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createTaskService, validateTask } from '../server/tasks.mjs';
+import { createTaskService, validateTask, nextRun } from '../server/tasks.mjs';
 import { cerebDecision, cerebProjects, insideFolders } from '../server/agent/plugins/strata-gate.mjs';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -117,4 +117,15 @@ test('the project folders come from the host\'s file; no file allows nothing', (
   assert.deepEqual(cerebProjects(), []);
   writeFileSync(file, JSON.stringify({ folders: [{ shown: 'C:\\p', forms: ['c:/p', '/mnt/c/p'] }] }));
   assert.deepEqual(cerebProjects(), ['c:/p', '/mnt/c/p']);
+});
+
+test('a one-shot task given a day waits for its hour there, runs once, and a day missed runs when Strata is back', async () => {
+  const at = (day, clock, timeZone) => nextRun(validateTask({ title: 'x', prompt: 'y', frequency: 'once', day, at: clock, timeZone }), Date.parse('2026-12-29T23:00:00Z'));
+  assert.equal(at('2026-12-30', '09:00', 'America/Toronto'), '2026-12-30T14:00:00.000Z');
+  assert.equal(at('2027-07-14', '09:00', 'Europe/Paris'), '2027-07-14T07:00:00.000Z', 'months ahead, on summer time');
+  assert.equal(at('2027-03-14', '02:30', 'America/Toronto'), '2027-03-14T07:00:00.000Z', 'an hour the clock skips');
+  assert.equal(at('2026-12-01', '09:00', 'UTC'), '2026-12-29T23:00:00.000Z', 'missed: due now');
+  assert.equal(validateTask({ title: 'x', prompt: 'y', frequency: 'once', timeZone: 'local' }).timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone);
+  assert.throws(() => at('2026-02-30', '09:00', 'UTC'), /valid day/);
+  assert.equal(validateTask({ title: 'x', prompt: 'y', frequency: 'daily', day: '2026-12-30', at: '09:00' }).day, null, 'a day is for a one-shot task');
 });
