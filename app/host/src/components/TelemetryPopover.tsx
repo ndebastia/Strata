@@ -7,14 +7,14 @@ import { extractNativePrefill, type LivePrefillInfo } from '../lib/live-prefill'
 import { tr } from '../lib/i18n';
 import { contextTokens } from '../lib/experience';
 import { chatMetrics, lastChatReply, matchesTurn } from '../lib/chat-metrics';
-import { compactTokens } from '../lib/format';
+import { compactTokens, decimals } from '../lib/format';
 import { isDaily } from '../lib/cereb-remote';
 import { useStore } from '../lib/store';
 import { Num } from './Num';
 import { nativeState, subscribeNative } from '../lib/native';
 import type { Session } from '../lib/types';
 
-export const formatSpeed = (n: number) => n >= 100 ? String(Math.round(n)) : n.toFixed(1);
+export const formatSpeed = (n: number) => n >= 100 ? String(Math.round(n)) : decimals(n, 1);
 export const formatPrompt = (n: number) => String(Math.round(n));
 
 // Select primitive snapshots. Idle headers do not subscribe to the full sensor

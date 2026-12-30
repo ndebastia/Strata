@@ -20,6 +20,8 @@ export function matchesTurn(session: Session | null, monitor: MonitorState | nul
   return !!session.id && context.sessionId === session.id;
 }
 
+/** Cereb: no model here writes under this many tokens a second. Less is a pause counted as writing (its gateway reads the answer over), not a speed. */
+const SLOWEST = 2;
 export function chatMetrics(session: Session | null, monitor: MonitorState | null, configuredContext?: number, now = Date.now(), details = true) {
   const messages = session?.messages ?? [];
   const last = lastChatReply(session);
@@ -71,7 +73,7 @@ export function chatMetrics(session: Session | null, monitor: MonitorState | nul
   const hasUsage = session?.statsAvailable === true;
   return {
     streaming, writeMs: Math.max(0,llmMs - thinkMs), estimated: last?.usageSource === 'estimated', hasReplies: !!last, example,
-    speed: liveSpeed ?? (streaming && last?.speedAt != null && now - last.speedAt >= 10000 ? null : rate(last?.tps)),
+    speed: liveSpeed ?? (streaming && last?.speedAt != null && now - last.speedAt >= 10000 ? null : streaming && (last?.tps ?? 0) < SLOWEST ? null : rate(last?.tps)),
     speedEstimated: liveSpeed === null && (last?.tpsEstimated ?? last?.usageSource === 'estimated'),
     promptSpeed: rate(last?.promptTps) ?? (live ? rate(monitor?.promptTps) : null),
     total: session?.statsAvailable === false ? null : hasUsage ? session.tokensIn + session.tokensOut + (streaming ? (last?.tokens ?? 0) + (last?.inputTokens ?? 0) : 0) : details && complete ? tokens : null,

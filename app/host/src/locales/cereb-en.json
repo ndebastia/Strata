@@ -155,7 +155,7 @@
  "cereb164": "Cereb reads this document when you send it.",
  "cereb165": "Over {0} MB: it was not added.",
  "cereb166": "{0} of {1} cited pages opened",
- "cereb167": "{0} of {1} pages opened",
+ "cereb167": "Pages opened: {0} of {1}",
  "cereb168": "Model selected",
  "cereb169": "Model available",
  "cereb170": "Last readings",
