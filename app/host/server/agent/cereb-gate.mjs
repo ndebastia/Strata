@@ -112,13 +112,18 @@ export function insideFolders(path, forms, cwd = '') {
   if (!ABSOLUTE.test(p)) { if (!cwd) return false; p = pathForm(`${cwd}/${path}`).replace(/(.)\/+$/, '$1'); }
   return forms.some(f => p === f || p.startsWith(f.endsWith('/') ? f : `${f}/`));
 }
-/** The decision for one call of a Cereb task, or null when it may run. */
-export function cerebDecision(exec, forms, cwd, sandbox) {
+/**
+ * Cereb patch 0150: where a call lands. The session moves with `working_directory`, which asks nobody, and a relative path follows it:
+ * judged against the chat's folder, a file written after such a move ran unasked outside it (2026-12-30).
+ */
+const landing = (path, here) => ABSOLUTE.test(pathForm(path)) || !here ? String(path) : `${here}/${path}`;
+/** The decision for one call of a Cereb task, or null when it may run. `here` is the directory the session is in now. */
+export function cerebDecision(exec, forms, cwd, sandbox, here = cwd) {
   const tool = String(exec.name ?? '');
   const args = argumentsOf(exec);
   const refuse = what => ({ kind: 'deny', reason: `${CEREB_REASON} (${what}). Write inside one of them, or do the work on the sandbox node.` });
   if (sandbox?.tool && tool === sandbox.tool) return args.folder == null || insideFolders(String(args.folder), forms, cwd) ? null : refuse(`its files would come back to ${clip(args.folder, 200)}`);
-  if (tool === 'write' || tool === 'edit') { const target = args.file_path ?? args.path; return target != null && insideFolders(String(target), forms, cwd) ? null : refuse(`the file ${clip(target, 200)}`); }
+  if (tool === 'write' || tool === 'edit') { const target = args.file_path ?? args.path; return target != null && insideFolders(landing(target, here), forms, cwd) ? null : refuse(`the file ${clip(target, 200)}`); }
   if (SHELLS.has(tool)) return isReadOnlyShell(args.command, tool) ? null : refuse(`the command ${clip(args.command, 160)}`);
   if (tool === ADMIN_TOOL || tool.startsWith(COMMANDS_SERVER)) return refuse(`the tool ${tool}`);
   const gate = manualDecision(exec);
@@ -175,18 +180,22 @@ export function autoShell(command, forms = [], cwd = '', kept = []) {
 /**
  * Cereb patch 0057: the decision for one call in Auto, or null when it runs unasked (the operator, 2026-12-21, after Claude's Auto:
  * "works on its own and pauses to ask if something seems dangerous"). Anything not named here falls back to Manual's rule.
+ * `cwd` is the chat's own folder, `here` the directory the session is in now.
  */
-export function autoDecision(exec, forms = [], cwd = '', kept = []) {
+export function autoDecision(exec, forms = [], cwd = '', kept = [], here = cwd) {
   const tool = String(exec.name ?? '');
   const args = argumentsOf(exec);
   if (WEB_TOOLS.has(tool) || tool === 'job_kill') return null;
   if (tool === 'write' || tool === 'edit') {
     const target = args.file_path ?? args.path;
-    if (target != null && autoPlace(String(target), forms, cwd, kept)) return null;
+    if (target != null && autoPlace(landing(target, here), forms, cwd, kept)) return null;
     return { kind: 'ask', reason: `Change a file outside this chat's folder, or a protected one: ${clip(target, 200)}` };
   }
   if (SHELLS.has(tool)) {
-    if (isReadOnlyShell(args.command, tool) || autoShell(args.command, forms, cwd, kept)) return null;
+    if (isReadOnlyShell(args.command, tool)) return null;
+    const runsIn = typeof args.workdir === 'string' && args.workdir.trim() ? landing(args.workdir, here) : here;
+    const moved = pathForm(runsIn).replace(/(.)\/+$/, '$1') !== pathForm(cwd).replace(/(.)\/+$/, '$1');
+    if (!(moved && !autoPlace(`${runsIn}/`, forms, cwd, kept)) && autoShell(args.command, forms, cwd, kept)) return null;
     return { kind: 'ask', reason: `Run a command that looks risky: ${args.description ? clip(args.description, 160) : clip(args.command, 160)}` };
   }
   if (AUTO_CEREB_SERVERS.some(prefix => tool.startsWith(prefix)) || tool.startsWith(COMMANDS_SERVER)) return null;

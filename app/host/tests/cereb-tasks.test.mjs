@@ -129,3 +129,11 @@ test('a one-shot task given a day waits for its hour there, runs once, and a day
   assert.throws(() => at('2026-02-30', '09:00', 'UTC'), /valid day/);
   assert.equal(validateTask({ title: 'x', prompt: 'y', frequency: 'daily', day: '2026-12-30', at: '09:00' }).day, null, 'a day is for a one-shot task');
 });
+
+test('patch 0150: a Cereb task that moved itself writes where it is, and that place must be a project folder', () => {
+  const at = (here, args) => cerebDecision({ name: 'write', arguments: args }, FORMS, 'C:\\sources\\project', SANDBOX, here);
+  assert.equal(at('C:\\sources\\project\\src', { file_path: 'x.py' }), null);
+  assert.equal(at('D:\\elsewhere', { file_path: 'x.py' }).kind, 'deny');
+  assert.equal(at('D:\\elsewhere', { file_path: 'C:\\sources\\project\\x.py' }), null);
+  assert.equal(at('C:\\sources\\project', { file_path: '..\\other\\x.py' }).kind, 'deny');
+});

@@ -529,12 +529,12 @@ export function apply(ctx, { web = {}, blocked: atStart = [], settings, skillCop
       // The read-only sandbox stops file changes only: a command could still send a file out, change something on a server or start a program.
       return planDecision(exec) ?? (((SHELLS.has(exec.name) || exec.name === 'workflow') && manualDecision(exec)) || farPath(exec, owner.header?.cwd) ? deny(PLAN_ONLY) : next());
     }
-    if (preset === CEREB_PRESET) return cerebDecision(exec, cerebProjects(), owner.header?.cwd, sandbox) ?? next();
+    if (preset === CEREB_PRESET) return cerebDecision(exec, cerebProjects(), owner.header?.cwd, sandbox, folderOf(agent.session) || undefined) ?? next();
     const outside = preset === UNATTENDED_PRESET ? unattendedDecision(exec) : null;
     if (outside) return outside;
     if (!asks && exec.name.startsWith(MEMORY_SERVER) && !MEMORY_LOOKING.has(exec.name.slice(MEMORY_SERVER.length))) return deny('Changes to saved rules need explicit approval. Use the workspace rules in chat.');
     if (!asks) return next();
-    const ordinary = exec.name === sandbox?.tool || (auto && !autoDecision(exec, cerebProjects(), owner.header?.cwd ?? '', kept));
+    const ordinary = exec.name === sandbox?.tool || (auto && !autoDecision(exec, cerebProjects(), owner.header?.cwd ?? '', kept, folderOf(agent.session) || undefined));
     let gate = ordinary ? null : manualDecision(exec, { provider: web.provider });
     const far = gate ? null : farPath(exec, owner.header?.cwd);
     // A nested read has no card of its own (read_batch), so it cannot ask.

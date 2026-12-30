@@ -100,3 +100,29 @@ test('the composer offers Manual and Auto, Auto by default, an older chat read a
   const mode = read('src/lib/cereb-mode.ts');
   assert.match(mode, /mode === 'auto' \|\| mode === 'bypass' \? 'auto' : 'manual'/);
 });
+
+test('patch 0150: a call is judged where it lands, not where the chat was opened', () => {
+  const kept = ['c:/sources/cereb/data'];
+  const chat = 'D:\\Cereb\\Conversations', away = 'C:\\Users\\ada\\Documents', inside = `${chat}\\projet`;
+  const at = (here, name, args, forms = []) => autoDecision({ name, arguments: args }, forms, chat, kept, here)?.kind ?? 'runs';
+  // The agent moved itself with working_directory, which asks nobody: a relative path now lands there.
+  assert.equal(at(away, 'write', { file_path: 'notes.txt' }), 'ask');
+  assert.equal(at(away, 'edit', { file_path: 'src/app.py' }), 'ask');
+  assert.equal(at(away, 'pwsh', { command: 'python build.py --out dist' }), 'ask');
+  assert.equal(at(chat, 'pwsh', { command: 'python build.py', workdir: away }), 'ask');
+  assert.equal(at(chat, 'pwsh', { command: 'python build.py', workdir: '..\\ailleurs' }), 'ask');
+  // Inside the chat's folder, or naming it in full from elsewhere: as before.
+  assert.equal(at(chat, 'write', { file_path: 'notes.txt' }), 'runs');
+  assert.equal(at(inside, 'write', { file_path: 'notes.txt' }), 'runs');
+  assert.equal(at(inside, 'pwsh', { command: 'npm test' }), 'runs');
+  assert.equal(at(chat, 'pwsh', { command: 'npm test', workdir: 'projet' }), 'runs');
+  assert.equal(at(away, 'write', { file_path: `${chat}\\notes.txt` }), 'runs');
+  // A project folder of the person is a place of work wherever the chat was opened; looking asks nothing.
+  assert.equal(at(away, 'write', { file_path: 'x.py' }, ['c:/users/ada/documents']), 'runs');
+  assert.equal(at(away, 'pwsh', { command: 'npm test' }, ['c:/users/ada/documents']), 'runs');
+  assert.equal(at(away, 'pwsh', { command: 'Get-ChildItem' }), 'runs');
+  // Moved into a protected place: a bare name no longer hides it.
+  assert.equal(at(`${chat}\\.git`, 'write', { file_path: 'config' }), 'ask');
+  assert.equal(at('C:\\sources\\cereb\\data', 'write', { file_path: 'goals.json' }), 'ask');
+  assert.equal(at(`${chat}\\.git`, 'pwsh', { command: 'python outil.py' }), 'ask');
+});
