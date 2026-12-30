@@ -93,6 +93,8 @@ test('a write through the other name of the chat folder can be approved; one out
     for (const file_path of [join(dir, 'outside.txt'), '../outside.txt']) {
       const no = await decide('manual', 'write', { file_path, content: 'x' }, root);
       assert.equal(no.kind, 'deny', file_path); assert.match(no.reason, /nobody was asked.*outside this chat's folder/s, 'the model reads the true reason');
+      // Cereb patch 0151: the folder label is locked while a question card waits, so the way out is told as the end of the turn.
+      assert.match(no.reason, /end your turn.*folder label at the top.*a question card locks that label/s);
     }
     assert.equal((await decide('manual', 'write', { file_path: join(real, 'a.txt'), content: 'x' }, root)).kind, 'ask');
   }

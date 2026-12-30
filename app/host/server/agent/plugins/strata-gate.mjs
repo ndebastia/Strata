@@ -435,7 +435,8 @@ export function apply(ctx, { web = {}, blocked: atStart = [], settings, skillCop
     const file = args.file_path;
     if (moved && !isAbsolute(file)) return `Nothing ran and nobody was asked. The current directory is not this chat's folder. Send the call again with the full path: ${JSON.stringify(resolve(here, file))}.`;
     // The host cannot bind a yes to such a file (approval-version.mjs), so its answer would always be no.
-    if (!approvalVersion(home, { name: exec.name, args })) return `Nothing ran and nobody was asked. ${JSON.stringify(file)} is outside this chat's folder (${home}), is not a file, or goes through a link. Use a file inside that folder, or tell the person to choose the other folder for this chat.`;
+    // Cereb patch 0151: the way out is told as the end of the turn; asked in a question card, it could not be taken (2026-12-30).
+    if (!approvalVersion(home, { name: exec.name, args })) return `Nothing ran and nobody was asked. ${JSON.stringify(file)} is outside this chat's folder (${home}), is not a file, or goes through a link. Use a file inside that folder, or end your turn and tell the person to choose the other folder for this chat with the folder label at the top of the chat: a question card locks that label.`;
     if (!ctx.fs?.resolve) return null;
     try {
       const target = await ctx.fs.resolve(file, { cwd: here, signal: exec.signal });
