@@ -27,7 +27,7 @@ import { CerebServiceBar } from '../components/CerebService';
 import { ChatScreen } from '../screens/Chat';
 import { SubagentRow } from '../components/SubagentRow';
 import { api } from '../lib/client';
-import { appVersionLabel, formatWindowTitle, namedEngine } from '../lib/app-version';
+import { formatWindowTitle, namedEngine } from '../lib/app-version';
 import { shownEngineVersion } from '../lib/engine-version';
 import { recordOf, useHelperRecords } from '../lib/helper-records';
 import type { SessionAgent } from '../lib/types';
@@ -48,15 +48,12 @@ function AppShell() {
     const location = useLocation();
     const sidebarHidden = useStore((s) => s.rail);
     const ready = useStore((s) => s.ready);
-    const setup = useStore((s) => s.setup);
-    const nativeVer = useNative(n => n?.version ?? null);
     const storeVersion = useStore(s => s.engine?.engine.version);
     const engineVersion = useNative(n => shownEngineVersion(n, storeVersion));
-    const appVersion = appVersionLabel(setup?.app.version, nativeVer || null);
     const servedEngine = useNative(n => namedEngine(n ? n.serving : null, engineVersion));
-    // Cereb patch 0127: behind a gateway the title names Cereb's own version; Strata's stays in Settings > About.
+    // Cereb patches 0127, 0158: the title names Cereb's own version or none; Strata's stays in Settings > About.
     const cereb = useCerebVersion();
-    const windowTitle = formatWindowTitle(cereb ?? appVersion, servedEngine);
+    const windowTitle = formatWindowTitle(cereb, servedEngine);
     useEffect(() => {
         document.title = isAdminDoor() ? `Administration · ${windowTitle}` : windowTitle;
         // Cereb patches 0051 and 0080: the window's title follows the page the window shows, not a browser tab on the same host.
