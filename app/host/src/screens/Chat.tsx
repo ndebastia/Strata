@@ -1713,7 +1713,7 @@ function MessageView({ message, branchDisabled, onReviewDraft, planApproval, ret
         {m.streaming && !waiting && liveStatus?.phase === 'answering' && m.content && !m.drafts?.length && (!grouped || m.blocks!.at(-1)?.kind === 'text') ? <span className="caret" aria-hidden="true"/> : null}
       </div> : null}
       {sources && !planCard && <details className="chat-sources">
-          <summary><Icon name="chevron" size={13}/>{tr(sources.cited ? '{0} of {1} cited pages opened' : '{0} of {1} pages opened', [sources.opened, sources.primary.length])}</summary>
+          <summary><Icon name="chevron" size={13}/>{tr(sources.cited ? 'Cited pages opened: {0} of {1}' : 'Pages opened: {0} of {1}', [sources.opened, sources.primary.length])}</summary>
           {[sources.primary, sources.other].map((group, i) => group.length > 0 && <div key={i}>
             {i === 1 && <span className="small muted">{tr('Other web activity')}</span>}
             <ul>{group.map(({url,state}) => <li key={url}>

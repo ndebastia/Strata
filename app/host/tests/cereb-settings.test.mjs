@@ -1,5 +1,5 @@
-// Cereb (patch 0157): before a first reply the Performance panel says what is known of the chosen model, and
-// "Response settings" shows what Cereb's gateway served the last reply with.
+// Cereb (patches 0157, 0159): before a first reply the Performance panel says what is known of the chosen model,
+// "Response settings" shows what Cereb's gateway served the last reply with, and a count of pages reads right.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -85,4 +85,13 @@ test('before a first reply the panel says one thing once: what will come, or not
   // a store selector returns a value that compares equal from one read to the next, never a fresh object
   assert.match(panel, /const chosen = useStore\(s => chosenRemote\([^\n]+\)\?\.model\.name\);/);
   assert.match(source('src/components/ChatToolbar.tsx'), /const onCereb = useStore\(s => onCerebGateway\(chosenRemote\([^\n]+\)\?\.connection\.baseUrl\)\);/);
+});
+
+test('a count of pages reads right for one page as for several, in the page\u2019s language (patch 0159)', () => {
+  const chat = source('src/screens/Chat.tsx');
+  assert.match(chat, /'Cited pages opened: \{0\} of \{1\}' : 'Pages opened: \{0\} of \{1\}'/);
+  const en = JSON.parse(source('src/locales/cereb-en.json')), fr = JSON.parse(source('src/locales/cereb-fr.json'));
+  assert.equal(en.cereb166, 'Cited pages opened: {0} of {1}');
+  assert.equal(en.cereb167, 'Pages opened: {0} of {1}');
+  assert.equal(fr.cereb166, 'Pages cit\u00e9es ouvertes : {0} sur {1}');
 });
