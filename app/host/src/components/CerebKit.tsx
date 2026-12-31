@@ -1,7 +1,7 @@
 import { Metric, Pill } from './cereb-ui';
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Bar, Btn } from './ui';
-import { gatewayBase } from '../lib/cereb-remote';
+import { gatewayBase, isRemote } from '../lib/cereb-remote';
 
 
 /**
@@ -206,11 +206,14 @@ export const QUESTION_TEXT: Record<string, string> = {
     materiel: 'Est-il plus rapide sur ce poste ?',
 };
 
-/** Cereb's own version (gateway /api/versions), asked until it answers: undefined for a host without a gateway. */
+/**
+ * Cereb's own version (gateway /api/versions), asked until it answers: undefined for a host without a gateway. From afar the
+ * route is closed (patch 0162): the page does not ask, where it used to be refused once a minute for as long as it stayed open.
+ */
 export function useCerebVersion(): string | undefined {
     const [version, setVersion] = useState<string>();
     useEffect(() => {
-        if (version) return undefined;
+        if (version || isRemote()) return undefined;
         const ask = () => void getJson('/api/versions').then((view) => { if (typeof view.cereb === 'string') setVersion(view.cereb); }).catch(() => undefined);
         ask();
         const timer = window.setInterval(ask, 60000);

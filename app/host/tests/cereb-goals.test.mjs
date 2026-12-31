@@ -30,6 +30,7 @@ test('an answer can be taken back: only the one already given is closed', () => 
 test('the title names Cereb by its own version, and the API lists the models it answers with', () => {
   assert.match(source('src/app/App.tsx'), /formatWindowTitle\(cereb, servedEngine\)/);
   assert.doesNotMatch(source('src/app/App.tsx'), /cereb \?\? appVersion/);   // patch 0158: never Strata's version under Cereb's name
+  assert.match(source('src/components/CerebKit.tsx'), /if \(version \|\| isRemote\(\)\) return undefined;/);   // patch 0162: a closed route is not asked from afar
   assert.match(source('server/index.mjs'), /CEREB_GATEWAY_URL&&method==='GET'&&path==='\/v1\/models'/);
 });
 
