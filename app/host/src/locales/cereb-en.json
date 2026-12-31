@@ -163,5 +163,11 @@
  "cereb172": "1 file was not restored.",
  "cereb173": "{0} files were not restored.",
  "cereb174": "Send with current files",
- "cereb175": "Nothing is running or waiting for you."
+ "cereb175": "Nothing is running or waiting for you.",
+ "cereb176": "Engine default",
+ "cereb177": "cut short by Cereb",
+ "cereb178": "chosen by Cereb",
+ "cereb179": "asked by the app",
+ "cereb180": "Cereb sets each answer itself, from your request and from what your feedback taught it. Here is what the last answer of this chat received.",
+ "cereb181": "Cereb sets each answer itself, from your request and from what your feedback taught it. These settings will appear with the first answer."
 }

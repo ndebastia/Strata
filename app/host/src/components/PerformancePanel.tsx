@@ -12,6 +12,8 @@ import { localeTag, tr } from '../lib/i18n';
 import { go, useStore } from '../lib/store';
 import { nativeState, subscribeNative } from '../lib/native';
 import { chatInstance, instanceReady } from '../lib/no-model';
+import { chosenRemote } from '../lib/composer-model';
+import { idleNote } from '../lib/performance-idle';
 import { nativeSensors, withHostSensors } from '../lib/native-monitor';
 import { defaultGpuSet, gpuId, gpuMetric, gpuTotalShown, hasReading, shortGpuName } from '../lib/monitor-hardware';
 import { engineTime } from '../lib/monitor-activity';
@@ -276,6 +278,9 @@ export function PerformancePanel({session, replyId, inline, pinned, onPin, onLat
   const reply = selected ?? last;
   const earlier = !!selected && selected !== last;
   const apiModel = reply ? !!reply.remoteModel : remote;
+  // Cereb patch 0157: before a first reply the panel still names the chosen API model and its window. The name alone is
+  // selected: `chosenRemote` builds a new object at every read, and a selector that never returns the same value renders forever.
+  const chosen = useStore(s => chosenRemote(s.providers, session?.preferences?.remoteModel ?? s.remoteModel)?.model.name);
   const close = useRef<HTMLButtonElement>(null);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => { close.current?.focus({preventScroll:true}); }, [replyId]);
@@ -287,7 +292,7 @@ export function PerformancePanel({session, replyId, inline, pinned, onPin, onLat
   const liveQueued = !earlier && reply?.streaming && prefill?.kind === 'queued';
   const estimate = earlier ? info?.estimated : m.speedEstimated;
   const { used, max } = earlier ? activeContext(selected) : {
-    used: last ? m.used : ready && !remote ? 0 : null, max: !last && (remote || !ready) ? null : m.max,
+    used: last ? m.used : (ready && !remote) || (remote && m.max) ? 0 : null, max: !last && !remote && !ready ? null : m.max,
   };
   const residency = !remote && !ready && (status === 'Unloaded · Loads on send' || status === 'Loading model…');
   const phase = earlier ? 'Earlier reply' : !reply || reply.streaming || residency ? status : reply.stopped ? 'Stopped' : reply.error ? 'Error' : 'Last reply';
@@ -295,6 +300,7 @@ export function PerformancePanel({session, replyId, inline, pinned, onPin, onLat
   const chart = info && info.samples.length >= 2;
   const showEstimates = estimate || info?.samples.some(s => s.estimated);
   const title = tr('Performance');
+  const note = idleNote(status, { remote, ready, residency });
   return <aside id="chat-performance" className="performance" aria-label={title} data-inline={inline || undefined}>
     <header>
       <Icon name="activity" size={21}/><h2>{title}</h2>
@@ -341,9 +347,10 @@ export function PerformancePanel({session, replyId, inline, pinned, onPin, onLat
                 {speed === null && prompt === null && <p>{tr(reply.streaming ? 'Waiting for speed' : 'Speed unavailable')}</p>}
                 {info.ttftMs !== null && <Row label="First token">{preciseTime(info.ttftMs)}</Row>}
               </div>}
-        </> : <p>{tr(residency || (remote && !ready) ? status : ready ? 'Speed and timing will appear with the first reply.' : 'Load a model to start chatting.')}</p>}
+        </> : note && <p>{tr(note)}</p>}
       </section>
-      {(reply || ready) && <Context used={used} max={max} pinned={pinned} onPin={onPin} local={!apiModel && !earlier && ready}
+      {!reply && chosen && <section className="perf-meta"><Row label="Model">{chosen}</Row></section>}
+      {(reply || ready || (apiModel && max)) && <Context used={used} max={max} pinned={pinned} onPin={onPin} local={!apiModel && !earlier && ready}
         parts={earlier ? undefined : attributed?.context.parts}/>}
       {!earlier && <CerebContext session={session} metrics={m}/>}
       {info && reply && session && <section className="perf-meta">

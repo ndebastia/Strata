@@ -8,6 +8,9 @@ import { Popover } from './Popover';
 import { Btn, Dialog, Icon, IconBtn } from './ui';
 import { useTitleBarChatSlot } from './WindowTitleBar';
 import { SamplingDrawer } from '../app/SamplingDrawer';
+import { CerebResponseSettings } from './CerebResponseSettings';
+import { onCerebGateway } from '../lib/cereb-effort';
+import { chosenRemote } from '../lib/composer-model';
 import { downloadSessionLog } from '../lib/session-log';
 import { SubagentRow } from './SubagentRow';
 import { FirstRunLanguage } from './FirstRunLanguage';
@@ -47,6 +50,8 @@ export function ChatToolbar({ session, languageChoice, performance, chooseChatFo
     onExpand: () => void;
 }) {
     const remote = useStore(s => s.remoteModel);
+    // Cereb patch 0157: behind Cereb's gateway the settings are the gateway's, and the menu shows them.
+    const onCereb = useStore(s => onCerebGateway(chosenRemote(s.providers, s.remoteModel)?.connection.baseUrl));
     const streaming = useStore(s => s.streaming);
     const defaultMode = useStore(s => s.chatDefaults.mode);
     const chatMode = session?.preferences?.mode ?? defaultMode;
@@ -177,10 +182,11 @@ export function ChatToolbar({ session, languageChoice, performance, chooseChatFo
       <button role="menuitem" className="menu__item" disabled={!session && fileCount === 0} title={fileSummary ?? tr('Files in this chat')} onClick={() => { setMenu(false); openFiles(); }}>
         <Icon name="folder"/><span>{tr('Files')}</span>{fileCount > 0 && <span className="menu__badge">{fileCount}</span>}
       </button>
-      <button role="menuitem" className="menu__item" disabled={!!remote} title={tr(remote ? "API models use their provider’s response settings." : undefined)} onClick={() => { setMenu(false); setSettings(true); }}><Icon name="sliders"/>{tr("Response settings")}</button>
+      <button role="menuitem" className="menu__item" disabled={!!remote && !onCereb} title={tr(remote && !onCereb ? "API models use their provider’s response settings." : undefined)} onClick={() => { setMenu(false); setSettings(true); }}><Icon name="sliders"/>{tr("Response settings")}</button>
       <button role="menuitem" className="menu__item" disabled={!session} onClick={() => { if (session)
         downloadSessionLog(session); setMenu(false); }}><Icon name="download"/>{tr("Download session log")}</button>
     </FloatingMenu> : null)}
-    <SamplingDrawer open={settings} onClose={() => setSettings(false)}/>
+    {onCereb ? <CerebResponseSettings open={settings} session={session} onClose={() => setSettings(false)}/>
+      : <SamplingDrawer open={settings} onClose={() => setSettings(false)}/>}
   </header>;
 }

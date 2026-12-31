@@ -163,5 +163,11 @@
  "cereb172": "1 fichier n’a pas été rendu.",
  "cereb173": "{0} fichiers n’ont pas été rendus.",
  "cereb174": "Envoyer avec les fichiers présents",
- "cereb175": "Rien en cours, rien qui vous attende."
+ "cereb175": "Rien en cours, rien qui vous attende.",
+ "cereb176": "Réglage du moteur",
+ "cereb177": "écourtée par Cereb",
+ "cereb178": "choisie par Cereb",
+ "cereb179": "demandée par l’application",
+ "cereb180": "Cereb règle chaque réponse lui-même, selon votre demande et ce que vos retours lui ont appris. Voici ce que la dernière réponse de cette conversation a reçu.",
+ "cereb181": "Cereb règle chaque réponse lui-même, selon votre demande et ce que vos retours lui ont appris. Ces réglages s’afficheront avec la première réponse."
 }

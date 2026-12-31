@@ -163,5 +163,11 @@
  "cereb172": "No se recuperó 1 archivo.",
  "cereb173": "No se recuperaron {0} archivos.",
  "cereb174": "Enviar con los archivos actuales",
- "cereb175": "No hay nada en marcha ni esperando su respuesta."
+ "cereb175": "No hay nada en marcha ni esperando su respuesta.",
+ "cereb176": "Ajuste del motor",
+ "cereb177": "acortada por Cereb",
+ "cereb178": "elegida por Cereb",
+ "cereb179": "pedida por la aplicación",
+ "cereb180": "Cereb ajusta cada respuesta por sí mismo, según su petición y lo que sus valoraciones le han enseñado. Esto es lo que recibió la última respuesta de esta conversación.",
+ "cereb181": "Cereb ajusta cada respuesta por sí mismo, según su petición y lo que sus valoraciones le han enseñado. Estos ajustes aparecerán con la primera respuesta."
 }

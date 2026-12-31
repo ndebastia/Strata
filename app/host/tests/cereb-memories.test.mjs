@@ -39,7 +39,7 @@ test('the gateway is asked for the turn, and only identity, facts and recalls co
 });
 
 test('no gateway, a command, an error or no answer: no chip, and the turn is not held', async () => {
-  const nothing = { memories: [], decisions: [], folded: 0, context: null };
+  const nothing = { memories: [], decisions: [], folded: 0, context: null, settings: null };
   assert.deepEqual(await turnReading('', 'bonjour', 0), nothing);
   assert.deepEqual(await turnReading('http://127.0.0.1:1', '/compact', 0), nothing);
   const failing = await gateway(res => { res.writeHead(404); res.end(); });
@@ -90,7 +90,7 @@ test('the counter shows the whole conversation: what the engine read, and what C
 
 test('the host writes the frame after a finished agent turn, and the page keeps it on the answer', async () => {
   const index = await readFile(resolve(root, 'server/index.mjs'), 'utf8');
-  assert.match(index, /const read = await turnReading\(cerebRoot\(\), message, started\);\n\s+if \(read\.memories\.length \|\| read\.decisions\.length \|\| read\.folded \|\| read\.context\) write\(\{ type: 'cereb-memories', \.\.\.read \}\);/);
+  assert.match(index, /const read = await turnReading\(cerebRoot\(\), message, started\);\n\s+if \(read\.memories\.length \|\| read\.decisions\.length \|\| read\.folded \|\| read\.context \|\| read\.settings\) write\(\{ type: 'cereb-memories', \.\.\.read \}\);/);
   const store = await readFile(resolve(root, 'src/lib/store.ts'), 'utf8');
   assert.match(store, /type === 'cereb-memories' && Array\.isArray\(frame\.memories\)/);
   const chat = await readFile(resolve(root, 'src/screens/Chat.tsx'), 'utf8');

@@ -441,6 +441,8 @@ export interface ChatMessage {
   contextFolded?: number;
   /** Cereb patch 0074: what filled the engine's window on this turn, in tokens, as the gateway measured it. */
   contextParts?: Record<'consignes' | 'outils' | 'memoire' | 'echanges' | 'resultats' | 'lu' | 'fenetre' | 'replie' | 'retires', number>;
+  /** Cereb patch 0157: what the engine received for this reply: the reasoning level, a thought Cereb cut short, the temperature and who set it. */
+  cerebSettings?: { effort: string; short: boolean; temperature: number | null; temperatureBy: 'cereb' | 'appelant' | 'moteur' };
 }
 
 export type ToolState = 'proposed' | 'approved' | 'running' | 'done' | 'denied' | 'error';
