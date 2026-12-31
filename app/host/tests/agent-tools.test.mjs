@@ -181,7 +181,8 @@ test('the agent is offered exactly these tools: everything useful including web 
   const optimized = resolveHarness({ env: process.env }).strata?.capabilities.includes('local-efficiency') && process.env.STRATA_AGENT_EFFICIENCY !== '0';
   if (optimized) {
     // The rig has a 32K window: the list there holds what almost every task needs (small-window.mjs), the rest comes in by name.
-    const discoverable = ['workflow','subagent_fork','list_agents','interrupt_agent','send_message','subagent','list_subagent_models','create_goal','get_goal','update_goal','job_list','working_directory'];
+    // Cereb (patch 0155): `switch_agent` is ours (cereb-gate.mjs) and no part of the short list of a small window: it comes in by name like the others.
+    const discoverable = ['workflow','subagent_fork','list_agents','interrupt_agent','send_message','subagent','list_subagent_models','create_goal','get_goal','update_goal','job_list','working_directory','switch_agent'];
     const expected = all.filter(t=>!discoverable.includes(t)).concat('find_tools','read_batch');
     assert.deepEqual(offered, expected.sort());
     for (const name of discoverable) {

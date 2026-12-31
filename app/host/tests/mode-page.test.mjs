@@ -19,6 +19,8 @@ async function bypassChat(t) {
   return { h, a, id, ends };
 }
 const RIGHT = { shows: 'plan', wrote: false, told: [] };
+// Cereb (patch 0155): a chat set to Bypass is served as Auto, which asks for what looks risky (cereb-mode.ts): that is the mode these chats start in.
+const FULL = 'auto';
 
 test('the page is reloaded while the reply is still starting: the reply works in Plan', opt, async t => {
   const { h, a, id, ends } = await bypassChat(t);
@@ -64,12 +66,12 @@ async function twoWindows(t) {
 test('a message comes from a window that still shows Read only, and the chat is in Auto by a newer word: nothing is written; a goal brings its mode to the chat', opt, async t => {
   const { h, a, id, ends } = await bypassChat(t); await a.S.sendMessage('hello', { target: id }); await ends(a, 'none'); const mode = async () => (await h.api('/api/chat/active')).modes.find(m => m.chatId === id).mode;
   const post = async message => { const r = await fetch(h.base + '/api/chat/stream', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: id, message, mode: 'plan', modeN: 1, remoteModel: h.model }) }); return (await r.text()).split('\n').filter(Boolean).map(x => JSON.parse(x)); };
-  const frames = await post('SCRIPT:tool narrow.txt yes'); assert.deepEqual([frames.find(f => f.type === 'start').mode, readdirSync(h.home, { recursive: true }).some(f => String(f).endsWith('narrow.txt')), await mode()], ['plan', false, 'bypass']);
+  const frames = await post('SCRIPT:tool narrow.txt yes'); assert.deepEqual([frames.find(f => f.type === 'start').mode, readdirSync(h.home, { recursive: true }).some(f => String(f).endsWith('narrow.txt')), await mode()], ['plan', false, FULL]);
   await post('/goal write narrow.txt'); assert.equal(await mode(), 'plan'); assert.ok(!readdirSync(h.home, { recursive: true }).some(f => String(f).endsWith('narrow.txt')));
 });
 
 test('a mode is picked in one window: the other one hears it at once, and when it was away it finds it when it is back', opt, async t => {
-  const { a, b, id, sleep, wake } = await twoWindows(t); assert.equal(a.chat(id).preferences.mode, 'bypass');
+  const { a, b, id, sleep, wake } = await twoWindows(t); assert.equal(a.chat(id).preferences.mode, FULL);
   b.S.setChatPreferences(id, { mode: 'plan' }); await until(() => a.chat(id).preferences.mode === 'plan', 'the event', 5000);
   await sleep(); b.S.setChatPreferences(id, { mode: 'manual' }); await wait(500); assert.equal(a.chat(id).preferences.mode, 'plan', 'it sleeps');
   wake(); await until(() => a.chat(id).preferences.mode === 'manual', 'the list', 20_000); assert.deepEqual([a.S.getState().toasts, b.S.getState().toasts].flat().filter(x => x.title.includes('mode') || x.title.includes('permission')), []);
@@ -78,7 +80,7 @@ test('a mode is picked in one window: the other one hears it at once, and when i
 test('Plan is picked in one window while the other one sleeps, and the app starts again: both windows show Plan, and the next message of the one that slept writes nothing', opt, async t => {
   const { h, a, b, id, ends, sleep, wake } = await twoWindows(t); await sleep();
   b.S.setChatPreferences(id, { mode: 'plan' }); await until(async () => (await h.api('/api/chat/active')).modes.some(m => m.chatId === id && m.mode === 'plan'), 'the pick', 10_000); await b.S.flushSessions();
-  await h.stop(); await h.start(); assert.equal(a.chat(id).preferences.mode, 'bypass', 'it slept');
+  await h.stop(); await h.start(); assert.equal(a.chat(id).preferences.mode, FULL, 'it slept');
   // The page says its older word again before it has heard anything: the host knows the newer one.
   const sent = await h.api('/api/chat/mode', { sessionId: id, mode: 'bypass', n: Date.now() - 60_000 }); assert.equal(sent.mode, 'plan');
   wake(); await until(() => a.S.getState().connection === 'live' && a.chat(id).preferences.mode === 'plan', 'the window is back', 30_000);
