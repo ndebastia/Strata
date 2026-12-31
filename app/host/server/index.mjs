@@ -3539,18 +3539,12 @@ const MIME = {
 
 async function staticFile(req, res, path) {
   if (!existsSync(DIST)) {
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(
-      `<!doctype html><meta charset="utf-8"><title>Cereb</title>
-       <body style="font:16px/1.6 -apple-system,system-ui;background:#0e1113;color:#eef1f3;padding:48px">
-       <h1 style="margin:0 0 8px">Cereb host is running</h1>
-       <p style="color:#8e979f">No built web app found at <code>${DIST}</code>.</p>
-       <p>For development run <code>npm run dev</code> (Vite on :5199 proxies /api here).<br>
-       For a single port run <code>npm run build:web &amp;&amp; npm run serve</code>.</p>
-       <p style="color:#8e979f">API: <a style="color:#4ade80" href="/api/health">/api/health</a> ·
-       <a style="color:#4ade80" href="/api/hardware">/api/hardware</a> ·
-       <a style="color:#4ade80" href="/v1/models">/v1/models</a></p></body>`,
-    );
+    // Cereb (patch 0154): this answer named the folder and listed the API, and a relative read it from afar (2026-12-31).
+    // The folder goes to the log; the reader is told to come back, the same words as the entry says for a restart.
+    console.error(`[host] no built web app at ${DIST}`);
+    res.writeHead(503, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' });
+    res.end('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="20"><meta name="viewport" content="width=device-width"><title>Cereb</title>'
+      + '<body style="font:1.2rem system-ui;display:grid;place-items:center;min-height:90vh"><p>Cereb red\u00e9marre, r\u00e9essaie dans une minute.</p></body>');
     return;
   }
 
