@@ -1874,7 +1874,7 @@ async function refreshModelsAndEngine() {
   if (state.connection !== 'live') return;
   const [library, engine] = await Promise.all([
     api.get<ModelLibrary>('/api/models').catch(() => null),
-    api.get<EngineConfig>('/api/engine').catch(() => null),
+    isRemote() ? Promise.resolve(null) : api.get<EngineConfig>('/api/engine').catch(() => null),
   ]);
   const patch: Partial<AppState> = {};
   if (library && Array.isArray(library.variants)) patch.library = libraryResponse(library);

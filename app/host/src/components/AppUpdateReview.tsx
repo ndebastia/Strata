@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/client';
+import { isRemote } from '../lib/cereb-remote';
 import { bytesLabel, isActive, useDownloads } from '../lib/files';
 import { tr } from '../lib/i18n';
 import { useNative } from '../lib/native';
@@ -73,7 +74,9 @@ export function AppUpdateReview() {
     window.addEventListener('strata:review-update', show);
     return () => window.removeEventListener('strata:review-update', show);
   });
+  // Cereb patch 0163: the door keeps this route closed from afar.
   useEffect(() => {
+    if (isRemote()) return undefined;
     let alive = true;
     void api.get<Stage>('/api/updates/status').then(s => { if (alive && s.id) setStage(s); }).catch(() => undefined);
     return () => { alive = false; };

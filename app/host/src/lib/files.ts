@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { api } from './client';
+import { isRemote } from './cereb-remote';
 import { decimals, unit } from './format';
 
 export type Verified = 'yes' | 'size' | 'not_pinned' | 'mismatch';
@@ -143,8 +144,10 @@ function schedule() {
 }
 
 /** Coalesce reads from the sidebar, dialog and file picker. An acknowledgement
- * forces a new read, even if a poll that cannot see the change is still running. */
+ * forces a new read, even if a poll that cannot see the change is still running.
+ * Cereb patch 0163: model downloads are this computer's; from afar the door keeps them closed and nothing is asked. */
 export function refreshDownloads(force = false): Promise<DownloadSnapshot> {
+  if (isRemote()) return Promise.resolve(value);
   if (pending && !force) return pending;
   const request: Promise<DownloadSnapshot> = api.get<DownloadList>('/api/native/downloads', AbortSignal.timeout?.(12000))
     .then(next => { if (pending === request) updateList(next); })
