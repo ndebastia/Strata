@@ -80,7 +80,7 @@ import { CopyBtn } from '../components/CopyBtn';
 import { AnswerThumbs } from '../components/CerebThumbs';
 import { CerebShare } from '../components/CerebShare';
 import { CerebStatus } from '../components/CerebStatus';
-import { shownAttached } from '../lib/cereb-attachments';
+import { attachedText, shownAttached } from '../lib/cereb-attachments';
 import { CerebWelcome } from '../components/CerebWelcome';
 import { MemoriesUsed } from '../components/CerebMemories';
 import { joinDraft } from '../lib/cereb-share';
@@ -717,7 +717,7 @@ export function ChatScreen() {
         }
         const names = numberedNames(attachments ?? []);
         const labeled = attachments?.map(file => file.kind === 'text' && names.has(file.id) && file.original !== undefined
-            ? { ...file, content: `File: ${names.get(file.id)}\n\n${file.original}` } : file);
+            ? { ...file, content: attachedText(names.get(file.id)!, file.original, file.saved || undefined) } : file);
         const words = rawDraft.trim();
         const pdfNote = (attachments ?? []).filter(a => a.kind === 'pdf').map(a => `Attached ${/\.pdf$/i.test(a.name) ? 'PDF' : 'document'}: .strata/attachments/${a.name}`).join('\n');
         const extraText = (labeled ?? []).filter(a => a.kind === 'text' && a.content).map(a => a.content).join('\n\n');
@@ -1119,6 +1119,7 @@ interface ComposerAttachment {
     size?: number;
     original?: string;
     content?: string;
+    saved?: string;
 }
 // Only retain a fallback when the per-window store refuses a write.
 const unsavedWindowDrafts = new Map<string, string>();
@@ -1308,9 +1309,14 @@ function Composer({ blank, welcome, chooseFolder, composerRef, loaded, streaming
             pushToast('info', tr('Wait for this reply before sending documents.'));
             return;
         }
-        if (session && files.some(f => f.kind === 'pdf')) {
-            if (awaitingQuestion) { onSubmit(draftRef.current, actions); return; }
-            if (!canChat || disputed || getState().connection !== 'live') {
+        // Cereb patch 0161: an attached text is saved beside the chat as a document is, when nothing stands in the way; unlike a
+        // document it is in the message too, so what fails here never holds the message.
+        const pdfs = files.some(f => f.kind === 'pdf');
+        const unsavedText = (f: (typeof files)[number]) => f.kind === 'text' && !!f.source && f.saved === undefined;
+        const texts = !streaming && !awaitingQuestion && canChat && !disputed && getState().connection === 'live' && files.some(unsavedText);
+        if (session && (pdfs || texts)) {
+            if (pdfs && awaitingQuestion) { onSubmit(draftRef.current, actions); return; }
+            if (pdfs && (!canChat || disputed || getState().connection !== 'live')) {
                 pushToast('info', tr('Wait until the chat is ready before sending files.'));
                 return;
             }
@@ -1328,22 +1334,25 @@ function Composer({ blank, welcome, chooseFolder, composerRef, loaded, streaming
                 // The first upload needs a saved chat, also when Send was faster than the save of the workspace.
                 const saved = await flushSessions();
                 if (saved.failed.some(f => f.id === id) || !await loadFolder(id) || !effectiveFolder(id)) {
-                    if (composerRef.current === actions) setFileError(tr('Could not confirm the project folder. Check the folder and try again.'));
-                    return;
-                }
-                if (!current() || !await prepareDraftPdfs(id, files, current)) {
+                    if (pdfs) {
+                        if (composerRef.current === actions) setFileError(tr('Could not confirm the project folder. Check the folder and try again.'));
+                        return;
+                    }
+                } else if (!current() || !await prepareDraftPdfs(id, files, current)) {
                     if (composerRef.current === actions) pushToast('info', tr('The draft changed. Review it before sending.'));
                     return;
                 }
             } catch (error) {
-                if (composerRef.current === actions && error instanceof Error) setFileError(error.message);
-                return;
+                if (pdfs) {
+                    if (composerRef.current === actions && error instanceof Error) setFileError(error.message);
+                    return;
+                }
             }
             files = draftFiles(id).files;
         }
         const ready: ComposerAttachment[] = [];
-        for (const { id, name, size, kind, content, original } of files)
-            if (kind !== 'photo') ready.push({ id, name, size, kind, content, original });
+        for (const { id, name, size, kind, content, original, saved } of files)
+            if (kind !== 'photo') ready.push({ id, name, size, kind, content, original, saved });
         // Send can be faster than the wait of the typing. The draft is kept until the message is saved.
         writer.flush();
         onSubmit(draftRef.current, actions, ready);

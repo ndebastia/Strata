@@ -19,6 +19,8 @@ export interface DraftFile {
   original?: string;
   source?: File;
   uploaded?: boolean;
+  /** Cereb patch 0161: the name of an attached text's copy beside the chat; '' when it could not be saved. */
+  saved?: string;
   folder?: string;
 }
 
@@ -283,7 +285,7 @@ export async function addDraftFiles(owner: string, selected: File[], pictures: P
           continue;
         }
         if (original.includes('\u0000')) finish(owner, id, undefined, { id, name, reason: 'Binary data cannot be attached as text.' });
-        else finish(owner, id, { ...item, state: 'ready', content: attachedText(name, original), original });
+        else finish(owner, id, { ...item, state: 'ready', content: attachedText(name, original), original, source: directory ? undefined : file });
       }
     } catch (error) {
       const known = kind === 'photo' && error instanceof Error && /^(Attach |Choose |Could not store|This picture)/.test(error.message);
@@ -305,7 +307,9 @@ export async function prepareDraftPdfs(owner: string, selection: DraftFile[], cu
     return current() && files.length === selection.length && selection.every((f, i) => f.id === files[i].id);
   }
   for (const file of selection) {
-    if (file.kind !== 'pdf' || file.uploaded) continue;
+    // Cereb patch 0161: an attached text is saved too, so a program can work on it; its message carries it either way.
+    const text = file.kind === 'text' && !!file.source && file.saved === undefined;
+    if (!text && (file.kind !== 'pdf' || file.uploaded)) continue;
     if (!file.source || !unchanged() || jobs.has(file.id)) return false;
     const controller = new AbortController();
     jobs.set(file.id, controller);
@@ -313,9 +317,10 @@ export async function prepareDraftPdfs(owner: string, selection: DraftFile[], cu
     const timer = setTimeout(() => controller.abort(), 60_000 + file.source.size / 1000);   // a book from afar takes minutes
     try {
       const saved = await uploadChatFile(file.source, owner, fetch, controller.signal);
-      finish(owner, file.id, { ...file, name: saved.name, uploaded: true });
+      finish(owner, file.id, text ? { ...file, saved: saved.name, content: attachedText(file.name, file.original ?? '', saved.name) } : { ...file, name: saved.name, uploaded: true });
     } catch {
       if (!draftFiles(owner).files.some(f => f.id === file.id)) return false;
+      if (text) { finish(owner, file.id, { ...file, saved: '' }); continue; }
       finish(owner, file.id, file);
       throw new Error('Couldn’t attach the PDF. Your draft is still here. Send again or remove the file.');
     } finally {
