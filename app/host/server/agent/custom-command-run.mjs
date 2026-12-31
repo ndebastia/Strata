@@ -23,7 +23,8 @@ export const SHELLS = ['auto', 'cmd', 'powershell', 'bash', 'sh'];
 export const looksLikePowerShell = command => /(^|[\s;|(&])[A-Z][A-Za-z]+-[A-Z][A-Za-z]+\b|\$\w|\$\(|\$env:|@\(|\|\s*(?:%|\?)\s*\{/.test(String(command ?? ''));
 
 let powershellFound;
-/** pwsh when it is installed (PowerShell 7, native UTF-8), else Windows PowerShell 5.1 (decoded host-side without encoding preambles, #12270). */
+/** pwsh when it is installed (PowerShell 7), else Windows PowerShell 5.1. Both write to a pipe in the console's code page, so both are decoded host-side, without encoding preambles (#12270).
+ *  Cereb (patch 0156): pwsh was read as UTF-8, and on a Windows in French "K\u00e4se" came back as "K\ufffdse" (code page 850). */
 function powershellExe(platform) {
   if (powershellFound) return powershellFound;
   if (platform !== 'win32') return (powershellFound = 'pwsh');
@@ -79,7 +80,7 @@ export function runCommand({ command, input = '', cwd, callCwd, shell, timeoutSe
       if (head.length < OUT_HALF) head += text; else tail += text;
       if (tail.length > 2 * OUT_HALF) { cut += tail.length - OUT_HALF; tail = tail.slice(-OUT_HALF); }
     };
-    const decodeOem = plan.name === 'cmd.exe' || (process.platform === 'win32' && plan.file === 'powershell.exe');
+    const decodeOem = plan.name === 'cmd.exe' || (process.platform === 'win32' && plan.name === 'PowerShell');
     for (const stream of [child.stdout, child.stderr]) if (decodeOem) readBytes(stream, take); else stream.setEncoding('utf8').on('data', take);
     // 'close' comes only when every program that holds the output has ended. A program the command left in the background holds it for good.
     let lateTimer = null, open = false, exitCode = null;
