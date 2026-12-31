@@ -84,17 +84,8 @@ test('the counter shows the whole conversation: what the engine read, and what C
   assert.deepEqual([plain.used, plain.engineUsed], [29200, 29200]);
   const popover = await readFile(resolve(root, 'src/components/CerebContext.tsx'), 'utf8');
   assert.match(popover, /m\.engineUsed !== null && m\.used !== null && m\.engineUsed < m\.used \?/);
-  const store = await readFile(resolve(root, 'src/lib/store.ts'), 'utf8');
-  assert.match(store, /contextFolded: Number\(frame\.folded\) \|\| 0/);
-});
-
-test('the host writes the frame after a finished agent turn, and the page keeps it on the answer', async () => {
-  const index = await readFile(resolve(root, 'server/index.mjs'), 'utf8');
-  assert.match(index, /const read = await turnReading\(cerebRoot\(\), message, started\);\n\s+if \(read\.memories\.length \|\| read\.decisions\.length \|\| read\.folded \|\| read\.context \|\| read\.settings\) write\(\{ type: 'cereb-memories', \.\.\.read \}\);/);
-  const store = await readFile(resolve(root, 'src/lib/store.ts'), 'utf8');
-  assert.match(store, /type === 'cereb-memories' && Array\.isArray\(frame\.memories\)/);
-  const chat = await readFile(resolve(root, 'src/screens/Chat.tsx'), 'utf8');
-  assert.match(chat, /<MemoriesUsed message=\{m\}\/>/);
+  const reading = await readFile(resolve(root, 'src/lib/cereb-reading.ts'), 'utf8');
+  assert.match(reading, /contextFolded: Number\(read\.folded\) \|\| 0/);
 });
 
 const MEASURED = { consignes: 4000, outils: 12000, memoire: 900, echanges: 6000.4, resultats: 30000, lu: 52900, fenetre: 131072, replie: 80000, retires: 7, autre: 'x' };

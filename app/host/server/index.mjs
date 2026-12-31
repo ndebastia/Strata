@@ -101,6 +101,7 @@ import { createAppUi } from './app-ui.mjs';
 import { appVersionFrom, appVersionToShow } from './app-version.mjs';
 import { createImageModels } from './image-models.mjs';
 import { turnReading } from './cereb-memories.mjs';
+import { withTurnReading } from './cereb-done.mjs';
 import { createRuntimeModels } from './runtime-models.mjs';
 import { createNativeControl } from './native-control.mjs';
 import { createUpdateReview, updateBusy } from './update-review.mjs';
@@ -957,10 +958,11 @@ const pageOf = (write, res) => Object.assign(write, { away: () => res().away ===
 /** One agent turn, as the frames the chat shows. */
 async function runAgentTurn({ res, controller, chatId, body, message, workspaceId, images = [], journal, admission, modeN }) {
   const requestId = body.requestId;
-  const write = frame => {
-    journal?.frame(frame);
-    writeFrame(res, frame);
-  };
+  // Cereb patch 0160: the turn's `done` leaves with what the gateway did with it (memories, decisions, window, settings).
+  const asked = Date.now();
+  const held = withTurnReading(frame => { journal?.frame(frame); writeFrame(res, frame); },
+    () => controller.signal.aborted ? null : turnReading(cerebRoot(), message, asked));
+  const write = held.write;
   pageOf(write, () => res);
   const cwd = chatRoot(chatId, workspaceId);
   if (unreadSkills) { unreadSkills = false; try { skillState = skills(skillState); publishSkills(); } catch { unreadSkills = true; } }
@@ -986,7 +988,6 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
     write({ type: 'done', requestId, finishReason: 'aborted', cancelled: true, usageSource: 'unavailable' });
     return;
   }
-  const started = Date.now();
   try {
     const selected = body.stagedPdfs ? stagedPdfs(chatRoot(chatId), body.stagedPdfs) : [];
     // A new goal carries the attached files like a message; "/goal pause" and the others leave them for the next one.
@@ -1051,17 +1052,14 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
       : researchLine ? await agent.researchCommand({ ...turnOptions, line: researchLine[1] ?? '' })
       : planLine ? await agent.planCommand({ ...turnOptions, line: planLine[1] ?? '' })
       : goalLine ? await agent.goalCommand({ ...turnOptions, line: goalLine[1] ?? '', words: goalWords }) : await agent.runTurn(turnOptions);
-    // Cereb patch 0041: what the gateway put in front of the model, shown under the answer.
-    if (!result?.detached && !result?.error && !controller.signal.aborted) {
-      const read = await turnReading(cerebRoot(), message, started);
-      if (read.memories.length || read.decisions.length || read.folded || read.context || read.settings) write({ type: 'cereb-memories', ...read });
-    }
     admission?.finishCommand(result?.error ? 'interrupted' : 'completed');
     return result;
   } catch (err) {
     const plain = plainTurnFailure(err);
     write({ type: 'error', message: plain.message, ...(plain.details ? { details: plain.details } : {}), code: plain.code });
     return null;
+  } finally {
+    await held.settled();
   }
 }
 

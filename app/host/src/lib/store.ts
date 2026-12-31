@@ -1,3 +1,4 @@
+import { cerebReading } from './cereb-reading';
 import { recentlyAbsent, recordAbsent, saveAbsent } from './attach-misses';
 import { moveSessionToWorkspace, workspaceIdForSession } from './session-workspace';
 import { latestFinishedAt } from './tray-chat';
@@ -3724,9 +3725,6 @@ export async function sendMessage(text: string, options: {
         } else if (type === 'activity-group') {
           const group = readGroup(frame);
           if (group) patchAssistant(m => ({ ...m, blocks: upsertGroup(m.blocks ?? (m.content ? appendText(undefined, m.content) : undefined), group) }));
-        } else if (type === 'cereb-memories' && Array.isArray(frame.memories)) {
-          // Cereb patch 0041: the chip under the answer.
-          patchAssistant(m => ({ ...m, cerebMemories: frame.memories as ChatMessage['cerebMemories'], decisions: Array.isArray(frame.decisions) ? frame.decisions as string[] : undefined, contextFolded: Number(frame.folded) || 0, contextParts: (frame.context as ChatMessage['contextParts']) ?? undefined, cerebSettings: (frame.settings as ChatMessage['cerebSettings']) ?? undefined }));
         } else if (type === 'artifacts' && Array.isArray(frame.artifacts)) {
           patchAssistant(m => ({ ...m, artifacts: frame.artifacts as PreviewArtifact[] }));
         } else if (type === 'native-tool') {
@@ -3824,6 +3822,8 @@ export async function sendMessage(text: string, options: {
             model: typeof frame.model === 'string' && frame.model ? frame.model : m.model,
             // Cereb patch 0112: after /compact nothing is folded beside what is left, and the older breakdown no longer holds.
             ...(typeof frame.contextFolded === 'number' ? { contextFolded: frame.contextFolded, contextParts: undefined } : {}),
+            // Cereb patch 0160: what the gateway did with the turn comes in this last frame, the only place the page still reads.
+            ...cerebReading(frame.cereb),
             usageSource: frame.usageSource === 'reported' || frame.usageSource === 'demo' ? frame.usageSource : 'unavailable',
           }));
           turnFinished = complete;

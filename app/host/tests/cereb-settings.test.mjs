@@ -29,8 +29,6 @@ test('the settings a turn was served with come back as the gateway said them, or
     try { assert.deepEqual((await turnReading(g.root, 'question', 1)).settings, expected); } finally { await g.close(); }
   }
   assert.equal((await turnReading('', 'question', 1)).settings, null);
-  assert.match(source('server/index.mjs'), /read\.context \|\| read\.settings\) write\(\{ type: 'cereb-memories'/);
-  assert.match(source('src/lib/store.ts'), /cerebSettings: \(frame\.settings as ChatMessage\['cerebSettings'\]\) \?\? undefined/);
 });
 
 test('each served value is read with who set it', () => {
