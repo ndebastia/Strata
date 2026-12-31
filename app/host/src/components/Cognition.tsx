@@ -170,14 +170,14 @@ const ACCENTS: Record<string, string> = {
     hypothese: 'hypothèse', interesse: 'intéresse', geographie: 'géographie', mecanique: 'mécanique', mecanisme: 'mécanisme', mecanismes: 'mécanismes', desactive: 'désactivé', desactivee: 'désactivée',
     desactiver: 'désactiver', decouverts: 'découverts', frequence: 'fréquence', duree: 'durée', durees: 'durées', negatif: 'négatif', unite: 'unité', etats: 'états',
     priorite: 'priorité', editeur: 'éditeur', detaille: 'détaillé', cout: 'coût', piece: 'pièce', pieces: 'pièces', tete: 'tête', desormais: 'désormais',
-    temoin: 'témoin', temoins: 'témoins', retabli: 'rétabli', apparait: 'apparaît', especes: 'espèces', employe: 'employé', employes: 'employés', essaye: 'essayé',
+    reentrainement: 'réentraînement', entrainement: 'entraînement', temoin: 'témoin', temoins: 'témoins', retabli: 'rétabli', apparait: 'apparaît', especes: 'espèces', employe: 'employé', employes: 'employés', essaye: 'essayé',
     espacee: 'espacée', frere: 'frère', utilite: 'utilité', perimetre: 'périmètre', operateurs: 'opérateurs', prenom: 'prénom', age: 'âge', retire: 'retiré', retires: 'retirés', prive: 'privé', prives: 'privés', perception: 'perception', partagee: 'partagée', partagees: 'partagées', executee: 'exécutée', executees: 'exécutées',
 };
 
 /** Accented display text of a worker line or a report label. */
 export function frText(text: string | null | undefined): string {
     return String(text ?? '')
-        .replace(/\b(a|ont|avait|avoir|est|jamais) echoue\b/g, '$1 échoué').replace(/\bechoue\b/g, 'échoue').replace(/\ben tete\b/g, 'en tête').replace(/\bjamais indexe\b/g, 'jamais indexé').replace(/\b(correctif|remede|remède) propose\b/g, '$1 proposé')
+        .replace(/\b(a|ont|avait|avoir|est|jamais) echoue\b/g, '$1 échoué').replace(/\bechoue\b/g, 'échoue').replace(/\ben tete\b/g, 'en tête').replace(/\bbac a sable\b/g, 'bac à sable').replace(/\bjamais indexe\b/g, 'jamais indexé').replace(/\b(correctif|remede|remède) propose\b/g, '$1 proposé')
         .replace(/(?<![\w:.\/-])[A-Za-z]+(?![\w:.\/-])/g, (word) => ACCENTS[word] ?? word);
 }
 

@@ -184,13 +184,7 @@ export function thinInstruments(answer: Json): Json[] {
     return asArr<Json>(answer.instruments).filter((row) => { const n = num(row.n); return num(row.value) !== null && n !== null && n < THIN_N; });
 }
 
-/** A short duration for the agenda and the worker cycle (the header has its own `clock`). */
-export function spanText(seconds: number | null): string {
-    if (seconds === null) return '—';
-    if (seconds < 90) return `${Math.max(0, Math.round(seconds))} s`;
-    if (seconds < 5400) return `${Math.round(seconds / 60)} min`;
-    return `${(seconds / 3600).toFixed(1).replace('.', ',')} h`;
-}
+export { spanText } from '../lib/cereb-due';
 
 export const PROGRESSION_VERDICT: Record<string, PillTone> = { adopter: 'ok', "garder a l'essai": 'info', rejeter: 'danger' };
 

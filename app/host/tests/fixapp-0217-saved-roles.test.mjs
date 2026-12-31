@@ -56,7 +56,7 @@ test('#10912: the cards box names the selection in force and lets the user resol
   }));
   const conflict = render(true, true);
   assert.match(conflict, /gpu ≠ gpu_roles/);
-  assert.match(conflict, /Strata will use your GPU 1\./);
+  assert.match(conflict, /Cereb will use your GPU 1\./); // Cereb (patch 0078): the interface's copy says Cereb
   assert.doesNotMatch(conflict, /You changed the roles/);
   assert.match(render(false, true), /Back to recommended/);
   assert.doesNotMatch(render(false, false), /gpu ≠ gpu_roles|Back to recommended/);

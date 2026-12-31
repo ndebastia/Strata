@@ -1,12 +1,13 @@
 import { Pill } from './cereb-ui';
 import { Fragment, useState } from 'react';
 import { CognitionPanel, frText, Section } from './Cognition';
-import { asArr, asObj, Chip, coded, dim, Encourage, type Json, num, spanText, timeOfDay, txt, useRoute } from './CerebKit';
+import { asArr, asObj, Chip, coded, dim, Encourage, type Json, num, timeOfDay, txt, useRoute } from './CerebKit';
 import { isDaily } from '../lib/cereb-remote';
 import { useLocation } from '../lib/router';
 import { CerebSafetySections } from './CerebAdmin';
 import { CerebHeld } from './CerebHeld';
 import { askingGoals, heldGoals, type HeldGoal } from '../lib/cereb-goals';
+import { dueLine } from '../lib/cereb-due';
 
 /**
  * Cereb (patch 0004), view "Aujourd'hui": what waits for the person, what Cereb pursues and what it
@@ -49,13 +50,6 @@ function GoalsRow() {
 
 // A label that is a word or a number never breaks: on a phone the row wraps instead.
 const KEEP = { flexShrink: 0, whiteSpace: 'nowrap' } as const;
-
-/** What a due job still waits for: said, or "due now" read like a fault for as long as someone used the engine. */
-function dueText(row: Json, held: string): string {
-    if (row.due) return held ? `attend la fin de « ${held} »` : 'dès que le moteur est libre';
-    const dueIn = num(row.due_in_s);
-    return dueIn === null ? 'période inconnue' : `dans ${spanText(dueIn)}`;
-}
 
 /** 0.2333 is a fraction for the ranking, 23 % is what a person reads. */
 function measure(value: unknown): string {
@@ -139,8 +133,8 @@ function GoalsAgenda({ goals, agenda, after }: { goals: Json | null; agenda: Jso
                         <Fragment key={txt(row.action)}>
                             <span>{frText(txt(row.label) || txt(row.action))}</span>
                             <span style={{ opacity: 0.75 }}>
-                                {row.blocked_by_window ? 'attend la nuit ou votre absence' : dueText(row, held)}
-                                {row.last_when ? ` · dernier ${timeOfDay(row.last_run)}` : ' · jamais lancé'}
+                                {dueLine(row, held)}
+                                {row.last_when ? ` · dernier ${timeOfDay(row.last_run)}` : row.idle ? '' : ' · jamais lancé'}
                                 {Object.keys(unfinished).length ? ` · interrompu ${txt(unfinished.count || '?')} fois, il reprendra` : ''}
                             </span>
                         </Fragment>
