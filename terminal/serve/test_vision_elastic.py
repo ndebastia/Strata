@@ -539,6 +539,52 @@ class V0247AllGpuElastic(unittest.TestCase):
         self.assertFalse(v.gpu_unloaded)
         self.assertEqual(written, ["UNLOAD\n", "RELOAD\n"])
 
+    def _released(self, restored):
+        """A service whose reader answers UNLOAD, over an engine whose cache grows back to each figure of `restored` in turn."""
+        d = tempfile.mkdtemp()
+        tok = ByteTokenizer()
+        engine = VramEngine(tok)
+        engine.loaded = True
+        answers = iter(restored)
+
+        def vram(reserve_mib, timeout=120.0, device=None):
+            engine.calls.append(reserve_mib)
+            return {"expert_cache_mib": 4000 if reserve_mib and reserve_mib >= 2048 else next(answers), "expert_cache_full_mib": 6000}
+
+        engine.vram = vram
+        v = ElasticVision(d)
+        v.immediate_release = True
+        v.gpu_unloaded = False
+        v.unload_gpu = lambda: (setattr(v, "gpu_unloaded", True), True)[1]
+        svc = Service(engine, tok, ChatTemplate(ROOT / "serve/chat_template.jinja"), vision=v)
+        svc.free_vram_mib = lambda: 512
+        return svc, v, engine
+
+    def test_a_cache_that_grew_back_short_is_asked_again(self):
+        """cereb 0165: the first answer came milliseconds after the unload, about 1.1 GiB short; the engine then ended (#2090)."""
+        svc, v, engine = self._released([4900, 4900, 6000])
+        with mock.patch("serve.server.READER_BACK_STEP_S", 0.0):
+            svc.prepare([{"role": "user", "content": [{"type": "text", "text": "hi"}, IMAGE]}], None, {})
+        self.assertEqual(len(engine.calls), 4)              # room for the reader, then grow back until it is whole
+        self.assertEqual(v.unloads, 0)                      # the reader stays, a fast reload away
+        self.assertTrue(v.gpu_unloaded)
+        self.assertFalse(svc.vision_held)
+
+    def test_a_reader_that_still_keeps_its_vram_is_ended(self):
+        svc, v, engine = self._released([4900] * 50 + [6000, 6000])
+        with mock.patch("serve.server.READER_BACK_S", 0.05), mock.patch("serve.server.READER_BACK_STEP_S", 0.01):
+            svc.prepare([{"role": "user", "content": [{"type": "text", "text": "hi"}, IMAGE]}], None, {})
+        self.assertEqual(v.unloads, 1)                      # the process was ended: all of its VRAM is back
+        self.assertFalse(svc.vision_held)
+        self.assertLess(len(engine.calls), 12)              # bounded: a handful of asks, then the process
+
+    def test_a_cache_that_comes_back_whole_or_nearly_keeps_the_reader(self):
+        for restored in ([6000], [5400]):                   # whole; short by less than half of the reader's 2,048 MiB
+            svc, v, engine = self._released(restored)
+            svc.prepare([{"role": "user", "content": [{"type": "text", "text": "hi"}, IMAGE]}], None, {})
+            self.assertEqual(v.unloads, 0)
+            self.assertEqual(len(engine.calls), 2)
+
     def test_immediate_post_encode_reclaim_and_warm_keep_gate(self):
         d = tempfile.mkdtemp()
         tok = ByteTokenizer()

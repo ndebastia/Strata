@@ -876,6 +876,8 @@ ADMIT_MAX_WAIT_S = _timeout_env("STRATA_ADMIT_MAX_WAIT_S", 30.0) or 0.0
 
 VISION_READY_S = _timeout_env("STRATA_VISION_READY_S", 300.0)
 VISION_ENCODE_S = _timeout_env("STRATA_VISION_ENCODE_S", 300.0)
+# cereb 0165: how long, and how often, the expert cache is asked again to grow back after a picture (_reader_let_go)
+READER_BACK_S, READER_BACK_STEP_S = 1.5, 0.15
 ENGINE_READY_S = _timeout_env("STRATA_ENGINE_READY_S", 900.0)
 # #7060: ENGINE_READY_S (config "engine_ready_s", STRATA_ENGINE_READY_S) is how long a start may go WITHOUT A SIGN OF LIFE, not
 # how long it may take in all: a model read from a slow disk can need much longer than 15 minutes.  A sign of life is a new line in the
@@ -7667,12 +7669,40 @@ class Service:
         if self.vision_held and hasattr(self.engine, "vram") and self.loaded():
             try:
                 out = self._engine_vram_call(self._engine_reserve(), device=self._vision_target_device())
+                out = self._reader_let_go(v, out)
                 back = (f"; experts restored ({out.get('expert_cache_mib')} of "
                         f"{out.get('expert_cache_full_mib')} MiB)")
             except ValueError as e:
                 back = f" (expert restore skipped: {e})"
             self.vision_held = False
         print(f"[strata] images: elastic vision released immediately (0 MiB idle VRAM{back})", flush=True)
+
+    def _reader_let_go(self, v, out):
+        """cereb 0165: the cache is asked to grow back a few milliseconds after the reader's unload, and grows by the VRAM
+        the driver counts free at that instant: it came back about 1.1 GiB short after every picture, and nothing asked
+        again (2027-01-01, 16 GB card). With --resident-experts and parallel slots the prompt path borrows the top of the
+        expert cache; those slots were gone and the engine ended on the prompt read next (#2090), on the first picture
+        after every start. While the cache is short by half of what the reader asked for or more it is asked again,
+        READER_BACK_S at most; a reader that still holds its VRAM then has its process ended, which returns all of it,
+        and the next picture starts it again. -> the engine's figures after that."""
+        def short(figures) -> bool:
+            cur, full = (figures or {}).get("expert_cache_mib"), (figures or {}).get("expert_cache_full_mib")
+            return cur is not None and full is not None and full - cur >= getattr(v, "elastic_mib", 0) // 2
+
+        if not isinstance(out, dict) or not getattr(v, "gpu_unloaded", False) or not short(out):
+            return out
+        reserve, device, t0 = self._engine_reserve(), self._vision_target_device(), time.time()
+        first = f"{out.get('expert_cache_mib')} of {out.get('expert_cache_full_mib')} MiB"
+        while short(out) and time.time() - t0 < READER_BACK_S:
+            time.sleep(READER_BACK_STEP_S)
+            out = self._engine_vram_call(reserve, device=device)
+        how = f"asked again for {time.time() - t0:.2f} s"
+        if short(out):
+            v.unload()
+            out = self._engine_vram_call(reserve, device=device)
+            how = "the reader still held it, its process was ended"
+        print(f"[strata] images: the expert cache had grown back short ({first}): {how}", flush=True)
+        return out
 
     def _vision_room_check(self, v, note: str):
         """The expert cache cannot make room: the GPU reader goes into the VRAM that is free, if that is READER_NEEDS_MIB, else the
