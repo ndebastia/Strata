@@ -74,7 +74,7 @@ test('from afar, a picture Cereb made is shown through the page origin, once', a
   // Cereb patch 0051: a phone cannot reach the gateway's loopback address; the remote filter relays /cereb-gw.
   const { imagePlan, generatedMedia } = await load();
   const remote = `/cereb-gw/v1/images/files/ecf3089ea7895b702cad85236524aa4e.png`;
-  globalThis.location = { hostname: 'clan.cereb.ca' };
+  globalThis.location = { hostname: 'proches.example.org' };
   try {
     assert.deepEqual(imagePlan(PICTURE), { kind: 'img', src: remote });
     const done = { state: 'done', result: `affichage: ${PICTURE}`, args: { prompt: 'un phare' } };

@@ -12,13 +12,13 @@ test('gateway base is loopback locally and /cereb-gw remotely', () => {
     assert.equal(isRemote(host), false, host);
     assert.equal(gatewayBase(host), 'http://127.0.0.1:8012');
   }
-  assert.equal(isRemote('clan.cereb.ca'), true);
-  assert.equal(gatewayBase('clan.cereb.ca'), '/cereb-gw');
-  assert.equal(gatewayUrl('/api/voice/speak', 'clan.cereb.ca'), '/cereb-gw/api/voice/speak');
+  assert.equal(isRemote('proches.example.org'), true);
+  assert.equal(gatewayBase('proches.example.org'), '/cereb-gw');
+  assert.equal(gatewayUrl('/api/voice/speak', 'proches.example.org'), '/cereb-gw/api/voice/speak');
   assert.equal(gatewayUrl('/api/voice/speak', '127.0.0.1'), 'http://127.0.0.1:8012/api/voice/speak');
 });
 
-const here = '127.0.0.1', afar = 'clan.cereb.ca';
+const here = '127.0.0.1', afar = 'proches.example.org';
 const SCREENS = ['chat', 'tasks', 'cereb', 'settings', 'models', 'tuning', 'serving', 'monitor', 'skills', 'setup'];
 
 test(':8080 is the operator\'s page from afar: the same screens, settings and commands', () => {
@@ -149,10 +149,10 @@ test('a page without a host name was opened here: local, and nothing throws', ()
 test('generated image url rewritten remotely', () => {
   const name = `${'0123456789abcdef'.repeat(2)}.png`;
   const made = `http://127.0.0.1:8012/v1/images/files/${name}`;
-  assert.equal(localImageUrl(made, 'clan.cereb.ca'), `/cereb-gw/v1/images/files/${name}`);
+  assert.equal(localImageUrl(made, 'proches.example.org'), `/cereb-gw/v1/images/files/${name}`);
   assert.equal(localImageUrl(made, '127.0.0.1'), made);
   for (const other of ['https://example.org/a.png', 'http://127.0.0.1:8012/v1/images/files/../secret.png', 'http://127.0.0.1:8791/api/files/raw?path=x.png'])
-    assert.equal(localImageUrl(other, 'clan.cereb.ca'), other);
+    assert.equal(localImageUrl(other, 'proches.example.org'), other);
 });
 
 test('a phone is mobile, a desktop is not, whatever the browser tells', () => {
@@ -203,7 +203,7 @@ async function loadRouter() {
 
 test('from afar every administration screen is the chat, and Settings holds one\'s own preferences', async () => {
   const { parseLocation } = await loadRouter();
-  globalThis.location = { hostname: 'clan.cereb.ca' };
+  globalThis.location = { hostname: 'proches.example.org' };
   try {
     for (const hash of ['#/models', '#/cereb', '#/serving/x', '#/tasks'])
       assert.deepEqual([parseLocation(hash).route, parseLocation(hash).query.get('settings')], ['chat', null], hash);
@@ -229,10 +229,10 @@ test('from afar a turn never asks for the poste\'s open modes (bypass, Cereb): i
   // The remote filter refuses bypass and cereb (403): a chat left on one on the poste must still answer from the phone.
   // Auto (patch 0057) asks through the Strata gate, so it is relayed.
   for (const mode of ['bypass', 'cereb']) {
-    assert.equal(remoteMode(mode, 'clan.cereb.ca'), 'manual');
+    assert.equal(remoteMode(mode, 'proches.example.org'), 'manual');
     assert.equal(remoteMode(mode, '127.0.0.1'), mode);
   }
-  for (const mode of ['chat', 'manual', 'plan', 'auto']) assert.equal(remoteMode(mode, 'clan.cereb.ca'), mode);
+  for (const mode of ['chat', 'manual', 'plan', 'auto']) assert.equal(remoteMode(mode, 'proches.example.org'), mode);
   const store = source('lib/store.ts');
   assert.match(store, /return remoteMode\(chatModeOf\(modeShown\(\)\?\?state\.chatDefaults\.mode\)\);/);
   assert.match(store, /'\/api\/chat\/mode', \{ sessionId, mode: remoteMode\(mode\), n \}/);
@@ -249,7 +249,7 @@ test('from afar the poste opens no window, browser or camera of its own', () => 
 });
 
 test('from afar no model control is shown: the chat runs on the gateway, never on a poste model', () => {
-  // The operator saw the model menu on clan.cereb.ca and asked for no control at all (2026-12-21).
+  // The operator saw the model menu on the public address and asked for no control at all (2026-12-21).
   const picker = source('components/ChatModelPicker.tsx');
   assert.match(picker, /import \{ isDaily \} from '\.\.\/lib\/cereb-remote';/);
   assert.match(picker, /export function ChatModelPicker\(\) \{\n\s+if \(isDaily\(\)\) return <RemoteModelChoice \/>;/);
